@@ -44,7 +44,8 @@ npm prune --omit=dev --no-audit --no-fund || true
 # native modules (better-sqlite3 etc) must be built for Android. UNVERIFIED recipe from the nodejs-mobile docs.
 if [ -n "${ANDROID_NDK_HOME:-}" ]; then
   TC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-  for m in $(find . -name binding.gyp -not -path '*/node_modules/node-gyp/*' -exec dirname {} \;); do
+  # sharp is optional in FreeLLMAPI (lazy-loaded, falls back to pass-through) and its src/binding.gyp needs node-addon-api, so skip it.
+  for m in $(find . -name binding.gyp -not -path '*/node_modules/node-gyp/*' -not -path '*/node_modules/sharp/*' -exec dirname {} \;); do
     echo "building native module for android arm64: $m"
     ( cd "$m" && CC="$TC/aarch64-linux-android24-clang" CXX="$TC/aarch64-linux-android24-clang++" AR="$TC/llvm-ar" LINK="$TC/aarch64-linux-android24-clang++" \
       GYP_DEFINES="OS=android target_arch=arm64 host_os=linux android_ndk_path=$ANDROID_NDK_HOME" \
