@@ -1404,7 +1404,16 @@ async function route(req, res) {
 const server = http.createServer(async (req, res) => {
   try { await route(req, res); } catch (e) { if (res.headersSent) return res.end(); fail(res, e.status || 500, e.message); }
 });
-server.listen(C.port, C.host, () => {
+let listenTries = 0;
+server.on('error', (e) => {
+  // port still held by a previous run: wait and retry instead of silently never serving
+  if (e && e.code === 'EADDRINUSE' && listenTries++ < 30) {
+    console.error('Port ' + C.port + ' is busy, retrying in 2s (' + listenTries + '/30)');
+    setTimeout(() => server.listen(C.port, C.host), 2000);
+  } else { console.error('Server error: ' + (e && e.stack || e)); }
+});
+server.on('listening', () => {
   console.log('Pocket Code on http://' + C.host + ':' + C.port);
   console.log('Models: ' + C.llm + ' | commands: ' + (C.exec ? 'on' : 'off') + ' | GitHub: ' + (C.ghToken ? 'on' : 'off') + ' | token: ' + (C.token ? 'on' : 'off'));
 });
+server.listen(C.port, C.host);
