@@ -14,7 +14,9 @@ lib = app / 'libnode'; shutil.rmtree(lib, ignore_errors=True); shutil.copytree(r
 assets = app / 'src/main/assets'; assets.mkdir(parents=True, exist_ok=True); shutil.copy(root / 'build/nodejs-project.zip', assets / 'nodejs-project.zip')
 
 m = app / 'src/main/AndroidManifest.xml'; t = m.read_text()
-if 'usesCleartextTraffic' not in t: t = t.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+# The app loads its own server over http://127.0.0.1. Tauri's template sets this to a placeholder that is "false" in release builds, so overwrite it.
+t, n = re.subn(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="true"', t)
+if not n: t = t.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
 m.write_text(t)
 
 g = app / 'build.gradle.kts'; t = g.read_text()
