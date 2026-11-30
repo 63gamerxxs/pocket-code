@@ -26,7 +26,7 @@ if (fs.existsSync(entry)) {
 
 // 2. Pocket Code
 process.env.PORT = '8080'; process.env.HOST = '127.0.0.1';
-process.env.DATA_DIR = path.join(data, 'pocket'); process.env.ALLOW_EXEC = '0';
+process.env.DATA_DIR = path.join(data, 'pocket'); process.env.ALLOW_EXEC = '0'; process.env.ALLOW_PLUGIN_JS = '1';
 process.env.SKILLS_DIR = path.join(data, 'pocket', 'skills'); process.env.PLUGINS_DIR = path.join(data, 'pocket', 'plugins');
 process.env.FREELLM_BASE = 'http://127.0.0.1:3001/v1';
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });

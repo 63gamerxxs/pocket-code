@@ -29,6 +29,7 @@ const C = {
   llmKey: E.FREELLM_KEY || '',
   token: E.POCKET_TOKEN || '',
   exec: E.ALLOW_EXEC === '1',
+  pluginJs: E.ALLOW_EXEC === '1' || E.ALLOW_PLUGIN_JS === '1', // plugin.js tools only; does not allow agent shell commands
   data: path.resolve(E.DATA_DIR || path.join(__dirname, 'data')),
   skills: path.resolve(E.SKILLS_DIR || path.join(__dirname, 'skills')),
   plugins: path.resolve(E.PLUGINS_DIR || path.join(__dirname, 'plugins')),
@@ -779,12 +780,12 @@ async function installFromRepo(repo, p) {
   return { id, name: sk.name || id, description: sk.description, files: n };
 }
 function loadPluginJs(dir) {
-  if (!C.exec) return null;
+  if (!C.pluginJs) return null;
   try { const f = path.join(dir, 'plugin.js'); if (!fs.existsSync(f)) return null; delete require.cache[require.resolve(f)]; const m = require(f); return (m && m.default) || m; } catch (e) { return { error: e.message }; }
 }
 function pluginJsTools() {
   const defs = [], map = {}, notes = [];
-  if (!C.exec) return { defs, map, notes };
+  if (!C.pluginJs) return { defs, map, notes };
   let ids = []; try { ids = fs.readdirSync(C.plugins); } catch (e) { /* none */ }
   for (const id of ids.filter((i) => /^pl-[\w-]{1,60}$/.test(i))) {
     const mod = loadPluginJs(path.join(C.plugins, id)); if (!mod) continue;

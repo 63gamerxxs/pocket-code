@@ -53,6 +53,7 @@ Skills are folders with a `SKILL.md` (the same format Claude uses). In the app, 
 - **Write your own skill**: saved as a real `SKILL.md` on the server.
 - Installed skills are listed to the AI in every agent chat. It calls the `use_skill` tool when a task matches, which returns the instructions and copies the skill's files to `.skills/<id>/` in the project. Chatting with a skill's own agent loads it up front.
 - GitHub search allows about 10 requests a minute without a token. `GITHUB_TOKEN` raises that.
+- Plugins that ship a `plugin.js` (JavaScript tools) run when `ALLOW_PLUGIN_JS=1` or `ALLOW_EXEC=1`. `ALLOW_PLUGIN_JS=1` does not let agents run shell commands. The Android app turns it on. Only install plugins you trust: their code runs inside the app.
 - A skill can include scripts. Agents can only run them when `ALLOW_EXEC=1`. Install skills you trust.
 - Skills work through the agent, so Settings, API, Address must be `/v1` and "Let AIs use files and cloud jobs" must be on.
 - The built-in list (Frontend Design and so on) is a set of ready-made personas, not downloaded skills.
