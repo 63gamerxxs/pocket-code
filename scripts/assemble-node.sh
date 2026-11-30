@@ -56,5 +56,24 @@ cd "$ROOT"
 echo "{\"main\":\"$MAIN\"}" > build/nodejs-project/freellm-main.json
 mkdir -p build/nodejs-project/freellmapi
 ( cd build/freellm-src && tar --exclude=.git --exclude='*/test' --exclude=docs --exclude=desktop --exclude=client/src -cf - . ) | tar -xf - -C build/nodejs-project/freellmapi
-( cd build/nodejs-project && zip -qr ../nodejs-project.zip . )
+
+# ---- Trim what the phone never uses (same behaviour, smaller APK). Each step is safe to skip if it matches nothing.
+P=build/nodejs-project/freellmapi; NM="$P/node_modules"
+echo "== size before trimming"; du -sh build/nodejs-project; du -k -d4 "$P" | sort -rn | head -30
+# docs, type definitions, source maps inside node_modules
+find "$NM" -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.md' -o -name '*.markdown' -o -name '*.tsbuildinfo' \) -delete || true
+# test/docs/example folders that sit directly inside a package
+find "$NM" -type d -regex '.*/node_modules/\(@[^/]*/\)?[^/]*/\(test\|tests\|__tests__\|docs\|example\|examples\|benchmark\|\.github\)' -prune -exec rm -rf {} + 2>/dev/null || true
+# sharp (image resizing) ships a desktop libvips that cannot load on Android; the server already works without it
+rm -rf "$NM/sharp" "$NM/@img"
+# better-sqlite3: keep only the compiled .node file, drop the SQLite sources and build leftovers
+for d in $(find "$NM" -type d -name better-sqlite3 -path '*node_modules/better-sqlite3'); do
+  rm -rf "$d/deps" "$d/src" "$d/build/Release/obj" "$d/build/Release/obj.target" "$d/build/Release/.deps" "$d/build/deps" "$d/build/Release/test_extension.node"
+done
+# strip debug symbols from native modules
+if [ -n "${ANDROID_NDK_HOME:-}" ]; then
+  find "$P" -name '*.node' -exec "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded {} + 2>/dev/null || true
+fi
+echo "== size after trimming"; du -sh build/nodejs-project; du -k -d4 "$P" | sort -rn | head -15
+( cd build/nodejs-project && zip -qr9 ../nodejs-project.zip . )
 ls -la build/nodejs-project.zip
