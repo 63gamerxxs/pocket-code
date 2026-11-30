@@ -16,10 +16,17 @@ const encKey = fs.readFileSync(kf, 'utf8').trim();
 // 1. FreeLLMAPI (own worker so it keeps its own environment and port)
 const flDir = path.join(root, 'freellmapi'), entry = path.join(root, 'freellm-entry.js');
 if (fs.existsSync(entry)) {
+  // the worker's output goes to files/pocket.log (next to the app's own log) so a crash can be read
+  const logFile = path.join(path.dirname(data), 'pocket.log');
+  const flog = (s) => { try { fs.appendFileSync(logFile, '[freellm] ' + String(s).replace(/\n?$/, '\n')); } catch (_) {} };
+  const dbPath = path.join(data, 'freellmapi', 'freellmapi.db');
+  let tries = 0;
   const start = () => {
-    const w = new Worker(entry, { env: { ...process.env, PORT: '3001', HOST: '127.0.0.1', NODE_ENV: 'production', ENCRYPTION_KEY: encKey, FREELLM_DB: path.join(data, 'freellmapi', 'freellmapi.db'), FREELLM_ROOT: flDir }, stdout: false, stderr: false });
-    w.on('error', (e) => log('FreeLLMAPI error', e && e.message));
-    w.on('exit', (c) => { log('FreeLLMAPI stopped', c); setTimeout(start, 3000); });
+    const w = new Worker(entry, { env: { ...process.env, PORT: '3001', HOST: '127.0.0.1', NODE_ENV: 'production', ENCRYPTION_KEY: encKey, FREEAPI_DB_PATH: dbPath, FREELLM_DB: dbPath, FREELLM_ROOT: flDir }, stdout: true, stderr: true });
+    w.stdout.on('data', (d) => flog(d));
+    w.stderr.on('data', (d) => flog(d));
+    w.on('error', (e) => { log('FreeLLMAPI error', e && e.message); flog('error: ' + ((e && e.stack) || e)); });
+    w.on('exit', (c) => { log('FreeLLMAPI stopped', c); flog('stopped with code ' + c); setTimeout(start, Math.min(30000, 3000 * ++tries)); });
   };
   start();
 } else log('FreeLLMAPI is not bundled in this build');
