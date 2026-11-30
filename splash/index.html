@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pocket Code</title>
+<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b1220;color:#e8edf7;font:16px system-ui">
+<div style="text-align:center"><div style="width:34px;height:34px;margin:0 auto 14px;border-radius:50%;border:3px solid #4f8cff;border-right-color:transparent;animation:s .8s linear infinite"></div>
+<div id="m">Starting Pocket Code...</div><div id="e" style="margin-top:10px;font-size:13px;color:#8a97b3"></div></div>
+<style>@keyframes s{to{transform:rotate(360deg)}}</style>
+<script>
+// Waits for the built-in server, then opens it. The first start unpacks files and can take about a minute.
+var URL_='http://127.0.0.1:8080/',t0=Date.now();
+function tick(){
+  fetch(URL_+'api/config',{mode:'no-cors'}).then(function(){location.replace(URL_)}).catch(function(){
+    var s=Math.round((Date.now()-t0)/1000);
+    document.getElementById('e').textContent=s>20?'Still starting ('+s+'s). The first run unpacks everything.':'';
+    if(s>120)document.getElementById('m').textContent='The server did not start. Close the app and open it again.';
+    setTimeout(tick,700)});
+}
+tick();
+</script>
