@@ -59,7 +59,7 @@ mkdir -p build/nodejs-project/freellmapi
 
 # ---- Trim what the phone never uses (same behaviour, smaller APK). Each step is safe to skip if it matches nothing.
 P=build/nodejs-project/freellmapi; NM="$P/node_modules"
-echo "== size before trimming"; du -sh build/nodejs-project; du -k -d4 "$P" | sort -rn | head -30
+echo "== size before trimming"; du -sh build/nodejs-project; du -k -d4 "$P" | sort -rn | sed -n '1,30p'
 # docs, type definitions, source maps inside node_modules
 find "$NM" -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.md' -o -name '*.markdown' -o -name '*.tsbuildinfo' \) -delete || true
 # test/docs/example folders that sit directly inside a package
@@ -74,6 +74,6 @@ done
 if [ -n "${ANDROID_NDK_HOME:-}" ]; then
   find "$P" -name '*.node' -exec "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded {} + 2>/dev/null || true
 fi
-echo "== size after trimming"; du -sh build/nodejs-project; du -k -d4 "$P" | sort -rn | head -15
+echo "== size after trimming"; du -sh build/nodejs-project; du -k -d4 "$P" | sort -rn | sed -n '1,15p'
 ( cd build/nodejs-project && zip -qr9 ../nodejs-project.zip . )
 ls -la build/nodejs-project.zip
