@@ -2,7 +2,11 @@ package com.pocketcode.app
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
+import android.webkit.WebView
+import java.lang.ref.WeakReference
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
@@ -41,6 +45,29 @@ object NodeBridge {
     private fun set(s: String, m: String) { state = s; message = m; log("$s: $m") }
 
     private fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "'").replace("\r", " ").replace("\n", " ")
+
+    private var web: WeakReference<WebView>? = null
+    private var attachGen = 0
+    private fun jsEsc(s: String) = s.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ")
+
+    /**
+     * Talks to the splash page directly (no network request from the page): pushes status text into it and,
+     * once the server answers on 8080, opens the app. This works even if the page is not allowed to fetch http://127.0.0.1.
+     */
+    fun attach(w: WebView) {
+        web = WeakReference(w)
+        val gen = ++attachGen
+        val h = Handler(Looper.getMainLooper())
+        h.post(object : Runnable {
+            override fun run() {
+                if (gen != attachGen) return
+                val v = web?.get() ?: return
+                if (state == "ready") { log("opening http://127.0.0.1:8080/"); v.loadUrl("http://127.0.0.1:8080/"); return }
+                try { v.evaluateJavascript("window.__status&&window.__status('" + state + "','" + jsEsc(message) + "')", null) } catch (_: Throwable) {}
+                h.postDelayed(this, 700)
+            }
+        })
+    }
 
     /** Answers every request on 127.0.0.1:8079 with the current state as JSON (CORS open, so the splash can read it). */
     private fun serveStatus() {

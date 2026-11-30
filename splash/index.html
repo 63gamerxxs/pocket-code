@@ -6,18 +6,20 @@
 <style>@keyframes s{to{transform:rotate(360deg)}}</style>
 <script>
 // Waits for the built-in server, then opens it. The Android side reports progress and errors on port 8079.
-var URL_='http://127.0.0.1:8080/',ST='http://127.0.0.1:8079/',t0=Date.now();
+var URL_='http://127.0.0.1:8080/',ST='http://127.0.0.1:8079/',t0=Date.now(),native=false,lastErr='';
+// the Android side pushes status here directly (and opens the server itself when it is ready)
+window.__status=function(st,msg){native=true;show({state:st,message:msg})};
 var $=function(i){return document.getElementById(i)};
 function show(s){
   var secs=Math.round((Date.now()-t0)/1000),m=$('m'),e=$('e'),sp=$('sp');
   if(s&&s.state==='error'){m.textContent='Something went wrong';e.textContent=s.message;e.style.color='#ff8a8a';sp.style.display='none';return}
   sp.style.display='';e.style.color='#8a97b3';m.textContent='Starting Pocket Code...';
   if(s&&s.message)e.textContent=s.message+' ('+secs+'s)';
-  else e.textContent=secs>10?'Waiting for the app engine ('+secs+'s)...':'';
+  else e.textContent=secs>10?'Waiting for the app engine ('+secs+'s). Page: '+location.origin+(lastErr?' | '+lastErr:''):'';
 }
 function tick(){
   fetch(URL_+'api/config',{mode:'no-cors'}).then(function(){location.replace(URL_)}).catch(function(){
-    fetch(ST,{cache:'no-store'}).then(function(r){return r.json()}).then(show).catch(function(){show(null)});
+    fetch(ST,{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){if(!native)show(s)}).catch(function(err){lastErr=String(err);if(!native)show(null)});
     setTimeout(tick,700)});
 }
 tick();
