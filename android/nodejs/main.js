@@ -18,7 +18,11 @@ const flDir = path.join(root, 'freellmapi'), entry = path.join(root, 'freellm-en
 if (fs.existsSync(entry)) {
   // the worker's output goes to files/pocket.log (next to the app's own log) so a crash can be read
   const logFile = path.join(path.dirname(data), 'pocket.log');
-  const flog = (s) => { try { fs.appendFileSync(logFile, '[freellm] ' + String(s).replace(/\n?$/, '\n')); } catch (_) {} };
+  const ring = globalThis.__NEXA_LOGS || (globalThis.__NEXA_LOGS = []);
+  const flog = (s) => {
+    try { fs.appendFileSync(logFile, '[freellm] ' + String(s).replace(/\n?$/, '\n')); } catch (_) {}
+    try { for (const ln of String(s).split('\n')) { if (!ln.trim()) continue; globalThis.__NEXA_LOGN = (globalThis.__NEXA_LOGN || 0) + 1; ring.push({ n: globalThis.__NEXA_LOGN, t: Date.now(), src: 'freellm', ln: ln.slice(0, 600) }); } while (ring.length > 800) ring.shift(); } catch (_) {}
+  };
   const dbPath = path.join(data, 'freellmapi', 'freellmapi.db');
   let tries = 0;
   const start = () => {

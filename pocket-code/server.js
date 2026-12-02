@@ -22,6 +22,31 @@ function loadEnv(f) {
 }
 loadEnv(path.join(__dirname, '.env'));
 const E = process.env;
+
+/* ---------- terminal log (shown in the app under Tools > Terminal) ---------- */
+const LOGS = globalThis.__NEXA_LOGS || (globalThis.__NEXA_LOGS = []);
+let LOGN = globalThis.__NEXA_LOGN || 0;
+function LOG(src, text) {
+  for (const ln of String(text).split('\n')) { if (!ln.trim()) continue; LOGS.push({ n: ++LOGN, t: Date.now(), src, ln: ln.slice(0, 600) }); }
+  globalThis.__NEXA_LOGN = LOGN; while (LOGS.length > 800) LOGS.shift();
+}
+if (!console.__nexa) {
+  const ol = console.log.bind(console), oe = console.error.bind(console);
+  console.log = (...a) => { try { LOG('server', a.map(String).join(' ')); } catch (e) { /* ignore */ } ol(...a); };
+  console.error = (...a) => { try { LOG('server', a.map(String).join(' ')); } catch (e) { /* ignore */ } oe(...a); };
+  console.__nexa = true;
+}
+/* tool approvals: the agent loop waits here until the person answers in the app */
+const APPROVALS = new Map();
+function askApproval(emit, ac, id, info) {
+  return new Promise((ok) => {
+    const done = (v) => { clearTimeout(t); APPROVALS.delete(id); ok(v); };
+    const t = setTimeout(() => done('deny'), 5 * 60 * 1000);
+    APPROVALS.set(id, done);
+    ac.signal.addEventListener('abort', () => done('deny'), { once: true });
+    emit({ type: 'approval', id, ...info });
+  });
+}
 const C = {
   host: E.HOST || '127.0.0.1',
   port: +E.PORT || 8080,
@@ -322,11 +347,15 @@ async function agent(req, res) {
     const mc = await mcpTools(Array.isArray(b.connectors) ? b.connectors.filter((x) => typeof x === 'string').slice(0, 8) : []);
     const pj = pluginJsTools(); Object.assign(mc.map, pj.map);
     pj.notes.forEach((n) => { if (/^pl-/.test(n)) emit({ type: 'tool', name: 'Plugin problem: ' + n, args: {} }); else msgs[0] && msgs[0].role === 'system' && (msgs[0].content += '\n\nPlugin notes: ' + n); });
-    mc.notes.forEach((n) => emit({ type: 'tool', name: 'Connector problem: ' + n, args: {} }));
+    mc.notes.forEach((n) => {
+      const id = String(n).split(': ')[0], cfgc = cload().find((x) => x.id === id);
+      LOG('server', 'connector ' + n);
+      if (/sign in/i.test(n) && cfgc) emit({ type: 'auth', id, name: cfgc.name });
+    });
     // only offer the tools that can work: fewer tools means fewer tokens on every call
     const tools = TOOLS.filter((t) => { const n = t.function.name; return (C.exec || (C.runCloud && C.ghToken) || n !== 'run') && (C.ghToken || !/^cloud_/.test(n)) && (sks.length || n !== 'use_skill'); }).concat(mc.defs, pj.defs);
     for (; steps < max; steps++) {
-      emit({ type: 'status', step: steps + 1, max, text: steps ? 'Thinking about the result' : 'Thinking' });
+      emit({ type: 'status', step: steps + 1, max, text: steps ? ['Weighing the result', 'Checking what came back', 'Planning the next step'][steps % 3] : 'Thinking' });
       const call = () => llm({ model, messages: msgs, ...(useTools ? { tools } : {}) }, ac.signal, fwd);
       let r = await call();
       if (!r.ok && model !== AUTO && [400, 404, 422].includes(r.status) && /model/i.test(r.t)) { model = used = AUTO; r = await call(); }
@@ -348,7 +377,16 @@ async function agent(req, res) {
         for (const tc of msg.tool_calls) {
           let args = {}; try { args = JSON.parse(tc.function.arguments || '{}'); } catch (e) { /* bad args */ }
           emit({ type: 'tool', id: tc.id, name: tc.function.name, args });
-          const out = await runTool(root, tc.function.name, args, mc.map);
+          let out;
+          if (tc.function.name.startsWith('mcp__') && mc.map[tc.function.name]) {
+            const ent = mc.map[tc.function.name], cc = cload().find((x) => x.id === ent.id) || {};
+            let verdict = cc.perm === 'always' ? 'always' : cc.perm === 'deny' ? 'deny' : null;
+            if (!verdict) {
+              verdict = await askApproval(emit, ac, 'ap_' + tc.id, { connector: ent.id, name: cc.name || ent.id, tool: ent.tool });
+              if (verdict === 'always') { const l = cload(), x = l.find((y) => y.id === ent.id); if (x) { x.perm = 'always'; csave(l); } }
+            }
+            out = verdict === 'deny' ? 'Error: the user did not allow this connector tool. Do not retry it; tell the user what you could not do.' : await runTool(root, tc.function.name, args, mc.map);
+          } else out = await runTool(root, tc.function.name, args, mc.map);
           emit({ type: 'tool_result', id: tc.id, name: tc.function.name, out: cap(out).slice(0, 2000) });
           const wf = tc.function.name === 'write_file' || tc.function.name === 'edit_file', mi = tc.function.name === 'make_image' && /^Saved /.test(out), ap = mi ? out.replace(/^Saved /, '').split('\n')[0].trim() : args.path;
           if (((wf && /^(Wrote|Edited) /.test(out)) || mi) && ap && !/^\.?\/?\.skills\//.test(String(ap))) { try { const fp = inside(root, ap); emit({ type: 'file', project: b.project, name: path.basename(fp), path: String(ap).replace(/^\.?\//, ''), size: fs.statSync(fp).size }); } catch (e) { /* ignore */ } }
@@ -369,7 +407,7 @@ async function agent(req, res) {
     }
     emit({ type: 'done', model: used, steps: steps + 1, usage: { in: tin, out: tout } });
   } catch (e) {
-    if (!ac.signal.aborted) emit({ type: 'error', message: e.status ? e.message : 'Cannot reach the model server at ' + C.llm + ': ' + e.message });
+    if (!ac.signal.aborted) { LOG('server', 'agent: ' + e.message); emit({ type: 'error', message: e.status ? e.message : 'Cannot reach the model server at ' + C.llm + ': ' + e.message }); }
   }
   res.end();
 }
@@ -900,7 +938,7 @@ function saveCustomSkill(b) {
 const CF = () => path.join(C.data, 'connectors.json');
 const cload = () => { try { return JSON.parse(fs.readFileSync(CF(), 'utf8')); } catch (e) { return []; } };
 const csave = (l) => { fs.writeFileSync(CF() + '.tmp', JSON.stringify(l, null, 1)); fs.renameSync(CF() + '.tmp', CF()); };
-const pubC = (c) => ({ id: c.id, name: c.name, desc: c.desc || '', type: c.url ? 'remote' : 'local', keys: Object.keys(c.env || c.headers || {}), signed: !!(c.oauth && c.oauth.access) });
+const pubC = (c) => ({ id: c.id, name: c.name, desc: c.desc || '', type: c.url ? 'remote' : 'local', keys: Object.keys(c.env || c.headers || {}), signed: !!(c.oauth && c.oauth.access), perm: ['always', 'deny'].includes(c.perm) ? c.perm : 'ask' });
 const CONNS = new Map();
 const OA = new Map(); // pending sign-ins by state
 const b64u = (b) => Buffer.from(b).toString('base64url');
@@ -917,12 +955,12 @@ async function oauthStart(id, origin) {
     if (g.j && g.j.authorization_endpoint && g.j.token_endpoint) { meta = g.j; break; }
   }
   if (!meta) meta = { authorization_endpoint: iu.origin + '/authorize', token_endpoint: iu.origin + '/token', registration_endpoint: iu.origin + '/register' };
-  let o = cfg.oauth && cfg.oauth.clientId && cfg.oauth.redirect === redirect && cfg.oauth.tokenUrl === meta.token_endpoint ? cfg.oauth : null;
+  let o = cfg.oauth && cfg.oauth.clientId && cfg.oauth.cname === 'Nexa' && cfg.oauth.redirect === redirect && cfg.oauth.tokenUrl === meta.token_endpoint ? cfg.oauth : null;
   if (!o) {
     if (!meta.registration_endpoint) throw httpErr(400, 'This server does not allow automatic sign-in setup');
-    const g = await jf(meta.registration_endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'Pocket Code', redirect_uris: [redirect], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' }) });
+    const g = await jf(meta.registration_endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'Nexa', redirect_uris: [redirect], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' }) });
     if (!g.j || !g.j.client_id) throw httpErr(502, 'Sign-in setup was refused (' + g.r.status + ')');
-    o = { clientId: g.j.client_id, secret: g.j.client_secret || '', redirect, tokenUrl: meta.token_endpoint };
+    o = { clientId: g.j.client_id, secret: g.j.client_secret || '', redirect, tokenUrl: meta.token_endpoint, cname: 'Nexa' };
   }
   const verifier = b64u(crypto.randomBytes(32)), state = b64u(crypto.randomBytes(16));
   for (const [k, v] of OA) if (Date.now() - v.t > 6e5) OA.delete(k);
@@ -1072,6 +1110,7 @@ function saveConn(b) {
   const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (!name) throw httpErr(400, 'Give the connector a name');
   const o = { id: /^[\w-]{1,40}$/.test(b.id || '') ? b.id : slug(name).slice(0, 24), name, desc: String(b.desc || '').slice(0, 300) };
+  { const was = cload().find((x) => x.id === o.id); if (was && was.perm) o.perm = was.perm; }
   const kv = (x) => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter(([k, v]) => /^[\w-]{1,80}$/.test(k) && typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 2000)]));
   const prev = b.merge ? cload().find((x) => x.id === o.id) : null;
   if (prev) { b.url = b.url || prev.url; b.command = b.command || prev.command; if (!b.args) b.args = prev.args; }
@@ -1287,6 +1326,7 @@ function serveStatic(req, res, p) {
 async function route(req, res) {
   const u = new URL(req.url, 'http://x'), p = u.pathname, q = u.searchParams, m = req.method;
   if (p === '/api/health') return send(res, 200, { ok: true });
+  if (p.startsWith('/api/') && !/^\/api\/(logs|state|health)/.test(p)) LOG('web', m + ' ' + p);
   if (req.headers.origin && (p.startsWith('/api/') || p.startsWith('/v1'))) { // block other websites from using your server
     let same = false; try { same = new URL(req.headers.origin).host === req.headers.host; } catch (e) { /* bad origin */ }
     if (!same) return fail(res, 403, 'Cross-site request blocked');
@@ -1382,6 +1422,17 @@ async function route(req, res) {
       if (!/^x-[\w-]{1,60}$/.test(id)) throw httpErr(400, 'Bad skill id');
       fs.rmSync(path.join(SKD(), id), { recursive: true, force: true });
       return send(res, 200, { ok: true });
+    }
+    if (p === '/api/logs' && m === 'GET') {
+      const since = +q.get('since') || 0; let up = false;
+      try { const r = await fetch(C.llm + '/models', { signal: AbortSignal.timeout(1500) }); up = r.status < 500; } catch (e) { up = false; }
+      return send(res, 200, { lines: LOGS.filter((x) => x.n > since && (!q.get('src') || x.src === q.get('src'))), next: LOGN, freellm: up });
+    }
+    if (p === '/api/approve' && m === 'POST') { const b = await jbody(req), f = APPROVALS.get(String(b.id)); if (f) f(b.verdict === 'always' ? 'always' : b.verdict === 'once' ? 'once' : 'deny'); return send(res, 200, { ok: !!f }); }
+    if (p === '/api/connectors/perm' && m === 'POST') {
+      const b = await jbody(req), l = cload(), x = l.find((y) => y.id === b.id);
+      if (!x) return fail(res, 404, 'Unknown connector');
+      x.perm = ['always', 'deny'].includes(b.perm) ? b.perm : 'ask'; csave(l); return send(res, 200, pubC(x));
     }
     if (p === '/api/connectors' && m === 'GET') return send(res, 200, { connectors: cload().map(pubC) });
     if (p === '/api/connectors' && m === 'POST') return send(res, 200, saveConn(await jbody(req)));

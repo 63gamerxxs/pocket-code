@@ -37,7 +37,7 @@ button:active:not(:disabled),.chip:active,.btn:active,.ibtn:active,.crow:active,
 #bAgents.busy .ic{color:var(--accent);animation:beat 1.1s infinite}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style></head><body>
-<title>Pocket Code</title>
+<title>Nexa</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap">
 <style>
@@ -818,7 +818,7 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
   <aside class="side" id="side" aria-label="Chats and projects">
     <div class="brand">
       <div class="logo"><svg class="ic"><use href="#i-zap"/></svg></div>
-      <div class="brandname">Pocket Code</div>
+      <div class="brandname">Nexa</div>
       <button class="ibtn menu" data-act="closeSide" aria-label="Close sidebar"><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
     <div class="seg full" id="stabs"></div>
@@ -978,6 +978,30 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
 
 <div class="toast" id="toast" role="status"></div>
 
+<script id="nx-core">
+/* Nexa greetings: 120 headings x 5 sub-lines = 600 combinations. {n} becomes ", Name" (or nothing). */
+window.NX={
+  H:{
+    m:["Good morning{n}","Morning{n}. Ready when you are","Rise and shine{n}","Fresh start today{n}?","Good morning{n}. Coffee first?","A new day, a clean slate{n}","Morning{n}, what's the plan?","Hello{n}. Let's make today count","Early start{n}?","Good morning{n}. What's first?","Bright and early{n}","Welcome to the morning{n}","Morning{n}. Let's get going","Hope you slept well{n}","Today looks good{n}","Start the day strong{n}","Good morning{n}. What are we building?","Morning light, big ideas{n}","Up and at it{n}","New day, new ideas{n}"],
+    a:["Good afternoon{n}","Afternoon{n}. What's next?","Hope your day's going well{n}","Halfway there{n}","Good afternoon{n}. Let's get something done","Back at it{n}?","Afternoon check-in{n}","Midday{n}. What can I help with?","How's the day treating you{n}?","Good afternoon{n}. Ready to build?","Keep the momentum{n}","Afternoon focus time{n}","Still plenty of day left{n}","Let's make the afternoon count{n}","Hey{n}, good afternoon","Taking a break{n}? Or diving in?","Good afternoon{n}. Where shall we start?","Afternoon ideas{n}?","A good time to build something{n}","The day's wide open{n}"],
+    e:["Good evening{n}","Evening{n}. What's on your mind?","Winding down{n}?","Good evening{n}. Let's make something","Hope your day went well{n}","Evening session{n}?","Welcome back this evening{n}","Golden hour{n}. Big ideas","Good evening{n}. One more thing?","Tonight's project{n}?","How was your day{n}?","Evening{n}. Ready when you are","Let's finish the day well{n}","Quiet evening, good for building{n}","Good evening{n}. What are we making?","The evening is yours{n}","Settling in{n}?","Nice to see you this evening{n}","Good evening{n}. Shall we start?","The night is young{n}"],
+    n:["Burning the midnight oil{n}?","Still up{n}?","Late night ideas{n}?","Night owl hours{n}","Good night owl{n}","Quiet hours, clear thoughts{n}","Late one{n}. What's on your mind?","The world is quiet{n}. Let's build","Midnight thoughts{n}?","After-hours{n}","Hello, night owl{n}","The best ideas come late{n}","Working late{n}?","Don't forget to rest{n}. But first, what's up?","Stars are out{n}","Late night session{n}","Everything's calm{n}. Ask away","Nighttime focus{n}","Still here{n}. Let's go","Good night{n}. One last thing?"],
+    x:["Hey{n}","Hello{n}","Welcome back{n}","Hi{n}. What's on your mind?","Nice to see you{n}","What's on your mind{n}?","What are we making today{n}?","Ready when you are{n}","How can I help{n}?","Let's get started{n}","What should we build{n}?","Good to have you here{n}","Hey{n}. Got a question?","Tell me what you need{n}","Let's make something{n}","Ask me anything{n}","What's the plan{n}?","At your service{n}","Hello again{n}","Let's dive in{n}","Where to{n}?","Got an idea{n}?","What's new{n}?","I'm all ears{n}","Let's figure it out{n}","Start with anything{n}","What shall we explore{n}?","Go ahead{n}, I'm listening","A blank page{n}. Fill it","Happy to help{n}","Let's get to work{n}","Think out loud{n}","What are you curious about{n}?","Need a hand{n}?","Let's solve something{n}","Pick a topic{n}","Big idea or small question{n}?","Let's talk{n}","What's the task{n}?","Welcome{n}"]
+  },
+  SUB:["Ask anything. Chats are for questions. Use a project for code.","Ask me anything, or open a project to build something.","I can write, plan, explain and build. Just type below.","Pick a starter below or type your own.","Questions, drafts, ideas, code. Start wherever you like."],
+  last:'',
+  period(){const h=new Date().getHours();return h>=5&&h<12?'m':h<18?'a':h<22?'e':'n'},
+  greet(c){
+    if(!c.g){
+      const pool=NX.H[NX.period()].concat(NX.H.x);let h;
+      do{h=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>1&&h===NX.last);
+      NX.last=h;c.g={h,s:NX.SUB[Math.floor(Math.random()*NX.SUB.length)]};
+    }
+    let nm='';try{nm=((S.profile&&S.profile.name)||'').trim().split(/\s+/)[0]}catch(e){}
+    return{h:c.g.h.replace(/\{n\}/g,nm?', '+nm:''),s:c.g.s};
+  }
+};
+</script>
 <script>
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -1405,8 +1429,8 @@ function renderFeed(){
     items.push({id:'mem',h:`<div class="ahdr"><div style="display:flex">${sh.map((id,i)=>`<span style="margin-left:${i?-10:0}px;display:grid;border-radius:50%;box-shadow:0 0 0 2px var(--panel)">${avatar(id,30)}</span>`).join('')}${ms.length>7?`<span class="pav" style="margin-left:-10px;width:30px;height:30px;font-size:11px;background:var(--surface2);color:var(--fg)">+${ms.length-7}</span>`:''}</div><div class="tx"><b>Everyone is here</b><small>You, Lead${ms.length?', '+ms.map(agentName).join(', '):''}</small></div><span class="badge">${wk?wk+' working':(ms.length+2)+' here'}</span></div>`})}
   if(!th.msgs.length){
     const st=k==='team'?['What is everyone doing?','Who is editing what?']:c.dm?['What can you do?','Help me with my project','Show me your latest work']:c.pid?(k==='lead'?['Plan the next step','Review my code','Write tests','Make a preview page']:['What are you working on?','Show me your notes','Send a file']):['Explain tool calls simply','Plan my week','Write a short email','Make a PDF summary'];
-    const t1=k==='team'?'Team channel':c.dm?'Chat with '+agentFirst(c.dm):c.pid?(k==='lead'?'What should we build?':nameOf(c,k)+' is ready'):'What is on your mind?';
-    const t2=k==='team'?'Everyone who is working is here. Type @ to give an agent a job. Everyone sees it.':c.dm?(skillOf(c.dm)||{desc:''}).desc:c.pid?(k==='lead'?'Describe the goal. Run a skill and it joins as an agent tab.':'Talk to this agent directly. It can see what the other agents did.'):'Ask anything. Chats are for questions. Use a project for code.';
+    const t1=k==='team'?'Team channel':c.dm?'Chat with '+agentFirst(c.dm):c.pid?(k==='lead'?'What should we build?':nameOf(c,k)+' is ready'):NX.greet(c).h;
+    const t2=k==='team'?'Everyone who is working is here. Type @ to give an agent a job. Everyone sees it.':c.dm?(skillOf(c.dm)||{desc:''}).desc:c.pid?(k==='lead'?'Describe the goal. Run a skill and it joins as an agent tab.':'Talk to this agent directly. It can see what the other agents did.'):NX.greet(c).s;
     items.push({id:'hero',h:`<div class="hero">${c.dm?`<div style="display:grid;place-items:center;margin-bottom:18px">${avatar(c.dm,64)}</div>`:`<div class="logo">${ic(c.pid?'code':'sparkles')}</div>`}<h1>${esc(t1)}</h1><p>${esc(t2)}</p><div class="starters">${st.map(s=>`<button class="chip" data-act="starter" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`});
   }
   const lastAi=[...th.msgs].reverse().find(m=>m.r==='ai');
@@ -1987,7 +2011,7 @@ async function askAgent(c,key,th,model,sys,inTok,cn){
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='',files=[],used=model,err='';
   for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
     let i;while((i=buf.indexOf('\n\n'))>=0){const ln=buf.slice(0,i);buf=buf.slice(i+2);if(ln.slice(0,6)!=='data: ')continue;let e;try{e=JSON.parse(ln.slice(6))}catch(x){continue}
-      if(e.type==='text')text+=e.text;else if(e.type==='error')err=e.message;else if(e.type==='status')liveSet(th,{status:e.text,step:e.step,max:e.max});else if(e.type==='thought')liveSet(th,{plan:e.text});else if(e.type==='tool_result')liveDone(th,e);else if(e.type==='file'){const rf=remoteFile(e);if(!files.some(x=>x.url===rf.url)){files.push(rf);if(th._m){th._m.files=files.slice();renderAll()}if(rf.type==='html'&&!isOpen('viewm')){VF=rf;const pl=$('#vpill');pl.querySelector('span').textContent='Preview: '+rf.name;pl.hidden=false}}}else if(e.type==='tool')liveTool(th,e);else if(e.type==='done')used=e.model||used}}
+      if(e.type==='text')text+=e.text;else if(e.type==='error')err=e.message;else if(e.type==='status')liveSet(th,{status:e.text,step:e.step,max:e.max});else if(e.type==='thought')liveSet(th,{plan:e.text});else if(e.type==='tool_result')liveDone(th,e);else if(e.type==='file'){const rf=remoteFile(e);if(!files.some(x=>x.url===rf.url)){files.push(rf);if(th._m){th._m.files=files.slice();renderAll()}if(rf.type==='html'&&!isOpen('viewm')){VF=rf;const pl=$('#vpill');pl.querySelector('span').textContent='Preview: '+rf.name;pl.hidden=false}}}else if(e.type==='tool')liveTool(th,e);else if(e.type==='approval')nexaApprove(e,th);else if(e.type==='auth')nexaAuth(e);else if(e.type==='done')used=e.model||used}}
   if(!text&&!files.length&&err)throw new Error(err);
   record(used,inTok,est(text));
   return{t:text||(files.length?'Done. The files are below.':'Done.'),model:used,files};
@@ -2116,9 +2140,9 @@ async function work(c,key,prompt,o){
   const m={id:uid(),r:'ai',t:'',live:true,tools:[],files:[]};th._m=m;th.msgs.push(m);renderAll();save();
   const ag=c.pid&&key!=='lead'&&key!=='team';
   try{await respond(c,key,th,m,prompt,o);memHarvest(c,m);lg(th,'Replied');if(ag)teamSay(c,key,'Done. '+(m.files&&m.files.length?'Files: '+m.files.map(f=>f.name).join(', '):'No files.'))}
-  catch(e){m.live=false;if(!m.t)m.t=th._stop?'Stopped.':th._tmo?'The model took too long to answer. Try again or pick another model.':'Something went wrong: '+e.message;lg(th,th._stop?'Stopped':'Error')}
+  catch(e){m.live=false;if(!m.t&&!th._stop&&NX.offline(e)){th.msgs=th.msgs.filter(x=>x!==m);NX.setOff(true)}else if(!m.t)m.t=th._stop?'Stopped.':th._tmo?'The model took too long to answer. Try again or pick another model.':'Something went wrong: '+e.message;lg(th,th._stop?'Stopped':'Error')}
   if(c._claims)for(const f in c._claims)if(c._claims[f]===key)delete c._claims[f];
-  clearTimeout(to);th._m=null;m.status='';m.plan='';th.busy=false;th.task='';th.st=th._stop?'idle':'done';m.live=false;renderAll();save();
+  clearTimeout(to);th._m=null;m.status='';m.plan='';m.hist=null;th.busy=false;th.task='';th.st=th._stop?'idle':'done';m.live=false;renderAll();save();
   if(th.q.length&&!th._stop){const n=th.q.shift();work(c,key,n.prompt,n.o)}
   else th.q=[];
   return m;
@@ -2587,5 +2611,306 @@ new MutationObserver(pill).observe(st,{childList:true,subtree:true,attributes:tr
 new MutationObserver(swap).observe(sl,{childList:true});
 pill()})();
 
+</script>
+<style id="nexa-v4">
+/* ===== Nexa v4: calm motion, ElevenLabs-style surfaces, terminal, approvals ===== */
+:root{
+  --spring:cubic-bezier(.25,.8,.25,1);--spring2:cubic-bezier(.22,.8,.3,1);--out:cubic-bezier(.2,.8,.2,1);--ease:cubic-bezier(.3,.7,.2,1);
+  --r:14px;--nx-orange:#e0623a;
+}
+/* light surfaces like ElevenLabs: warm white page, soft grey cards, black pills */
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#fcfbfa;--surface:#ffffff;--surface2:#f3f2f0;--line:rgba(20,16,10,.08);--muted:#76716a}}
+:root[data-theme="light"]{--bg:#fcfbfa;--surface:#ffffff;--surface2:#f3f2f0;--line:rgba(20,16,10,.08);--muted:#76716a}
+body{letter-spacing:-.005em}
+.btn,.chip,.ins,.mkadd{border-radius:999px}
+.btn.pri,.ins:not(.done){font-weight:600}
+.box,.composer .box{border-radius:26px}
+.dlg,.sheet,.win,.dock{border-radius:22px}
+.crow,.prow,.arow{border-radius:12px}
+.hero h1{font-weight:500;letter-spacing:-.035em}
+
+/* no jelly: take the bounce out of presses, hovers and pops */
+@keyframes selPop{from{opacity:.6}to{opacity:1}}
+@media (hover:hover){
+  button:not(:disabled):hover>.ic,.dbtn:hover .di .ic,.chip:hover .ic,
+  button:hover .ic:has(use[href="#i-plus"]),button:hover .ic:has(use[href="#i-send"]),button:hover .ic:has(use[href="#i-settings"]),
+  button:hover .ic:has(use[href="#i-menu"]),button:hover .ic:has(use[href="#i-trash"]),button:hover .ic:has(use[href="#i-edit"]),
+  button:hover .ic:has(use[href="#i-pin"]),button:hover .ic:has(use[href="#i-mic"]),button:hover .ic:has(use[href="#i-x"]){transform:none!important}
+  .ibtn:hover:not(:active){transform:none}
+}
+.btn:active,.chip:active,.ibtn:active,.mini:active,.ins:active{transform:scale(.98)}
+@keyframes beat{50%{opacity:.5}}
+
+/* navbar takes the whole screen on phones */
+@media (max-width:860px){
+  .side{inset:0!important;width:100vw!important;max-width:none!important;height:100dvh;border-radius:0!important;border-right:0}
+  .side .brand{padding-top:max(14px,env(safe-area-inset-top,0px))}
+}
+
+/* chat text fades out at the top edge */
+.feed{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 46px);mask-image:linear-gradient(to bottom,transparent 0,#000 46px)}
+
+/* long messages: show more / show less */
+.msg.user .bub.nx-clamp{max-height:168px;overflow:hidden;position:relative;transition:max-height .38s var(--ease)}
+.msg.user .bub.nx-clamp::after{content:'';position:absolute;left:0;right:0;bottom:0;height:72px;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--surface2));transition:opacity .3s var(--ease)}
+.msg.user .bub.nx-clamp.open::after{opacity:0}
+.nx-more{align-self:flex-end;border:0;background:none;color:var(--muted);font:600 .84em var(--bf);padding:4px 6px;cursor:pointer}
+.nx-more:hover{color:var(--fg)}
+
+/* loading icon: round chip with three pulsing dots */
+.nl{display:inline-grid;grid-auto-flow:column;gap:4px;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--nx-orange) 12%,transparent);border:1px solid color-mix(in srgb,var(--nx-orange) 35%,transparent);flex:none}
+.nl b{width:5px;height:5px;border-radius:50%;background:var(--nx-orange);animation:nlp 1.2s ease-in-out infinite}
+.nl b:nth-child(2){animation-delay:.16s}.nl b:nth-child(3){animation-delay:.32s}
+.nl.s{width:20px;height:20px;gap:2px;border:0;background:none}.nl.s b{width:4px;height:4px}
+@keyframes nlp{0%,80%,100%{opacity:.25;transform:scale(.75)}40%{opacity:1;transform:scale(1)}}
+.nxbusy{position:sticky;bottom:10px;display:grid;place-items:center;pointer-events:none;height:0;overflow:visible}
+.nxbusy .nl{width:44px;height:44px;background:var(--surface);box-shadow:0 6px 22px rgba(0,0,0,.14);transform:translateY(-44px)}
+.nxbusy .nl b{width:6px;height:6px}
+.wk .now{display:flex;align-items:center;gap:10px}
+.wk .now span{color:var(--fg);font-weight:500}
+.nxh{display:flex;flex-direction:column;gap:3px;margin:0 0 8px 44px;color:var(--muted);font-size:.86em;line-height:1.35;animation:nxIn .4s var(--out) both}
+.nxh span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nxh span:nth-last-child(2){opacity:.8}.nxh span:nth-last-child(3){opacity:.6}.nxh span:nth-last-child(4){opacity:.4}.nxh span:nth-last-child(5){opacity:.25}
+@keyframes nxIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* tool cards: bash is coloured */
+.tool .st .nl.s{vertical-align:middle}
+.tool .st.bad{color:var(--danger)}
+.tool.term .tb{border-top:1px solid var(--line);background:#14151a;color:#e6e8ee}
+.tool.term .tbh{display:flex;padding:7px 14px 0;font:600 .68em var(--mf);letter-spacing:.08em;text-transform:uppercase;color:#7b8190}
+.tool.term pre{border:0;background:transparent;color:#e6e8ee;margin:0;padding:6px 14px 12px;font:.8em/1.55 var(--mf);white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
+.tool.term pre.out{color:#a9aebb;padding-top:4px}
+.hk{color:#7aa2f7;font-weight:600}.hf{color:#e0af68}.hs{color:#9ece6a}.ho{color:#bb9af7}.hp{color:#7dcfff}.hv{color:#ff9e64}.hc{color:#565f89}.he{color:#f7768e}
+
+/* approval sheet */
+.nxask{position:fixed;inset:0;z-index:120;display:grid;align-items:end;background:rgba(0,0,0,0);pointer-events:none;transition:background .3s var(--ease)}
+.nxask.show{background:rgba(0,0,0,.45);pointer-events:auto}
+.nxask .card{margin:0 auto;width:min(440px,100%);background:#1e1e1e;color:#f1f1f1;border-radius:26px 26px 0 0;padding:26px 22px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;align-items:stretch;transform:translateY(100%);transition:transform .38s var(--out)}
+.nxask.show .card{transform:none}
+.nxask .ico{width:48px;height:48px;border-radius:14px;background:#2b2b2b;display:grid;place-items:center;margin:0 auto 4px}
+.nxask .ttl{text-align:center;font-size:1.08em;line-height:1.45;margin-bottom:6px}
+.nxask button{border:0;border-radius:12px;padding:13px;font:600 .95em var(--bf);background:#3a3a3a;color:#f1f1f1;cursor:pointer}
+.nxask button.go{background:#f1f1f1;color:#111}
+
+/* plugin run-code warning */
+.nxwarn{display:flex;gap:10px;background:color-mix(in srgb,#d4a017 14%,transparent);border-radius:12px;padding:12px 14px;line-height:1.45}
+.nxwarn .ic{color:#d4a017;flex:none;margin-top:2px}
+
+/* terminal */
+.nxterm{display:flex;flex-direction:column;max-height:88vh}
+.nxterm .sh .nxst{margin-left:auto;margin-right:8px;font-size:.78em;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--surface2)}
+.nxterm .nxst.on{color:var(--ok)}.nxterm .nxst.off{color:var(--danger)}
+.nxtabs{display:flex;gap:6px;align-items:center;padding:0 16px 10px;flex-wrap:wrap}
+.nxlog{flex:1;min-height:260px;margin:0 12px 14px;padding:12px;background:#0d0e11;color:#cfd3dc;border-radius:14px;overflow:auto;font:.74em/1.55 var(--mf);white-space:pre-wrap;word-break:break-all}
+.nxlog .t{color:#5b6170}.nxlog .s-freellm{color:#bb9af7}.nxlog .s-web{color:#7dcfff}.nxlog .s-server{color:#9ece6a}.nxlog .e{color:#f7768e}.nxlog .w{color:#e0af68}
+#bDock.nx-offdot{position:relative}#bDock.nx-offdot::after{content:'';position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--danger)}
+.nxpol{line-height:1.6;font-size:.94em}.nxpol h2{font-size:1.05em;margin:1.1em 0 .3em}.nxpol p,.nxpol li{color:var(--muted)}
+.permb{font-size:.72em;padding:0 8px;gap:4px;display:inline-flex;align-items:center;width:auto}
+</style>
+<script id="nexa-v4-js">
+/* ===== Nexa v4 ===== */
+(()=>{
+const q1=s=>document.querySelector(s);
+
+/* ---- live activity: verbs, history, coloured bash ---- */
+function nxHist(m,t){m.hist=m.hist||[];if(t&&m.hist[m.hist.length-1]!==t)m.hist.push(t);m.hist=m.hist.slice(-12)}
+const VERB={read:['Checking','Checked'],edit:['Fixing','Fixed'],term:['Running','Ran'],search:['Looking through','Looked through'],zap:['Using','Used']};
+const VB={read_file:['Checking','Checked'],write_file:['Writing','Wrote'],edit_file:['Fixing','Fixed'],run:['Running','Ran'],list_files:['Looking through','Looked through'],use_skill:['Loading skill','Loaded skill'],cloud_run:['Starting cloud job','Started cloud job'],cloud_status:['Checking cloud job','Checked cloud job']};
+function hl(src){
+  const toks=String(src).match(/"(?:[^"\\]|\\.)*"?|'[^']*'?|#.*$|&&|\|\||[|;]|>>?|<|\$\{?\w+\}?|\s+|[^\s|;&<>"']+/gm)||[];
+  let first=true,out='';
+  for(const t of toks){
+    const e=esc(t);
+    if(/^\s+$/.test(t)){out+=e;if(t.includes('\n'))first=true;continue}
+    if(/^["']/.test(t))out+=`<span class="hs">${e}</span>`;
+    else if(t[0]==='#')out+=`<span class="hc">${e}</span>`;
+    else if(/^(&&|\|\||[|;]|>>?|<)$/.test(t)){out+=`<span class="ho">${e}</span>`;first=true}
+    else if(t[0]==='$')out+=`<span class="hv">${e}</span>`;
+    else if(first){out+=`<span class="hk">${e}</span>`;first=false}
+    else if(t[0]==='-')out+=`<span class="hf">${e}</span>`;
+    else if(/[\/.]/.test(t))out+=`<span class="hp">${e}</span>`;
+    else out+=e;
+  }
+  return out;
+}
+const outHl=s=>String(s).split('\n').map(l=>/^\s*(error|fatal|npm err|traceback)|\b(not found|permission denied|failed)\b/i.test(l)?`<span class="he">${esc(l)}</span>`:esc(l)).join('\n');
+const LOAD='<i class="nl"><b></b><b></b><b></b></i>';
+toolHtml=function(t){
+  const v=t.vb||VERB[t.k]||VERB.zap,verb=t.run?v[0]:v[1];
+  const st=t.run?`<span class="st run"><i class="nl s"><b></b><b></b><b></b></i></span>`:t.err?`<span class="st bad">${ic('x','s')}Failed</span>`:`<span class="st">${ic('check','s')}Done</span>`;
+  const icn={read:'file',edit:'edit',term:'code',search:'search'}[t.k]||'zap';
+  if(t.k==='term'){
+    const cmd=t.cmd||t.arg||'';
+    return`<details class="tool term"${t.run?' open':''}><summary>${ic(icn)}<span class="tn">${esc(verb)}</span><span class="arg">${esc(String(cmd).split('\n')[0])}</span>${st}</summary><div class="tb"><div class="tbh">bash</div><pre class="cmd"><code>${hl(cmd)}</code></pre>${t.out?`<div class="tbh">output</div><pre class="out">${outHl(t.out)}</pre>`:''}</div></details>`;
+  }
+  return`<details class="tool"><summary>${ic(icn)}<span class="tn">${esc(verb)}</span><span class="arg">${esc(t.arg||'')}</span>${st}</summary>${t.out?`<pre>${t.k==='edit'?t.out:esc(t.out)}</pre>`:''}</details>`;
+};
+liveSet=function(th,o){const m=th._m;if(!m)return;Object.assign(m,o);if(o.status)nxHist(m,o.status);if(o.plan){lg(th,'Plan: '+o.plan.slice(0,60));nxHist(m,'Weighing: '+o.plan.slice(0,70))}liveRender()};
+liveTool=function(th,e){
+  const m=th._m,a=e.args||{},mcp=e.name.startsWith('mcp__');
+  const kd=KIND[e.name]||['zap',mcp?'Connector':e.name.slice(0,24)];
+  const vb=VB[e.name]||['Using','Used'];
+  const arg=String(a.path||a.cmd||a.name||(mcp?e.name.split('__').slice(1).join(' / ').replace(/_/g,' '):''));
+  lg(th,kd[1]+' '+arg.slice(0,50));
+  if(!m)return;
+  m.tools.push({id:e.id,k:kd[0],nm:kd[1],vb,arg:arg.slice(0,120),cmd:a.cmd?String(a.cmd).slice(0,3000):'',out:'',run:true});
+  m.status=vb[0]+' '+arg.slice(0,50);nxHist(m,m.status);m.plan='';liveRender();
+};
+liveDone=function(th,e){
+  const m=th._m;if(!m)return;const t=m.tools.find(x=>x.id===e.id);
+  if(t){t.run=false;t.out=t.k==='edit'?esc(e.out||''):(e.out||'');t.err=/^Error/.test(e.out||'')}
+  m.status=t&&t.err?'Fixing the problem':'Weighing the result';nxHist(m,m.status);liveRender();
+};
+const _mh=msgHtml;
+msgHtml=function(m){
+  let h=_mh.apply(this,arguments);
+  if(m.live&&h.includes('<div class="wk"><div class="now"><i class="spin"></i>')){
+    const past=(m.hist||[]).slice(0,-1).slice(-5).map(x=>`<span>${esc(x)}</span>`).join('');
+    h=h.replace('<div class="wk"><div class="now"><i class="spin"></i>',`<div class="wk">${past?`<div class="nxh">${past}</div>`:''}<div class="now">${LOAD}`);
+  }
+  return h;
+};
+const _rf=renderFeed;
+renderFeed=function(){
+  const r=_rf.apply(this,arguments);
+  try{
+    const f=q1('#feed');let b=q1('#nxBusy');
+    if(f&&!b){f.insertAdjacentHTML('beforeend',`<div class="nxbusy" id="nxBusy" hidden>${LOAD}</div>`);b=q1('#nxBusy')}
+    const c=chat(),th=T(c,curKey(c));if(b){b.hidden=!th.busy;if(!b.hidden&&b.parentNode===f)f.appendChild(b)}
+  }catch(e){}
+  return r;
+};
+
+/* ---- long messages: show more / show less ---- */
+const OPEN=new Set(),CH=168;
+function clamp(){
+  document.querySelectorAll('#feedIn .msg.user .bub').forEach(b=>{
+    if(b.dataset.nx)return;
+    const msg=b.closest('.msg'),cp=msg&&msg.querySelector('[data-act="copyMsg"]'),id=cp?cp.dataset.id:'';
+    if(b.scrollHeight<=CH+28)return;
+    b.dataset.nx='1';b.classList.add('nx-clamp');
+    const on=OPEN.has(id);
+    if(on){b.classList.add('open');b.style.maxHeight=b.scrollHeight+'px'}
+    b.insertAdjacentHTML('afterend',`<button class="nx-more" data-act="nxMore">${on?'Show less':'Show more'}</button>`);
+  });
+}
+A.nxMore=function(btn){
+  const b=btn.previousElementSibling;if(!b)return;
+  const cp=btn.closest('.msg').querySelector('[data-act="copyMsg"]'),id=cp?cp.dataset.id:'';
+  if(b.classList.contains('open')){b.style.maxHeight=b.scrollHeight+'px';requestAnimationFrame(()=>{b.classList.remove('open');b.style.maxHeight=CH+'px'});btn.textContent='Show more';OPEN.delete(id)}
+  else{b.classList.add('open');b.style.maxHeight=b.scrollHeight+'px';btn.textContent='Show less';OPEN.add(id)}
+};
+let ct;const fi=q1('#feedIn');
+if(fi)new MutationObserver(()=>{clearTimeout(ct);ct=setTimeout(clamp,60)}).observe(fi,{childList:true,subtree:true});
+
+/* ---- connector permission prompts and sign-in ---- */
+const AQ=[];let cur=null;
+document.body.insertAdjacentHTML('beforeend',`<div class="nxask" id="nxAsk"><div class="card"><div class="ico">${ic('plug')}</div><div class="ttl" id="nxAskT"></div><button data-act="nxDeny">Deny</button><button data-act="nxAlways">Always allow</button><button class="go" data-act="nxOnce">Allow once</button></div></div>`);
+window.nexaApprove=function(e,th){AQ.push({e,th});next()};
+function next(){
+  if(cur||!AQ.length)return;cur=AQ.shift();
+  const nice=String(cur.e.tool||'').replace(/_/g,' ');
+  q1('#nxAskT').innerHTML=`Nexa wants to use<br><b>${esc(nice)}</b> from <b>${esc(cur.e.name)}</b>`;
+  q1('#nxAsk').classList.add('show');
+}
+async function answer(v){
+  const c=cur;if(!c)return;cur=null;q1('#nxAsk').classList.remove('show');
+  try{await skApi('/api/approve',{method:'POST',body:JSON.stringify({id:c.e.id,verdict:v})})}catch(e){toast(e.message)}
+  if(v==='always'){const cc=CL.find(x=>x.id===c.e.connector);if(cc)cc.perm='always'}
+  setTimeout(next,260);
+}
+A.nxDeny=()=>answer('deny');A.nxAlways=()=>answer('always');A.nxOnce=()=>answer('once');
+setInterval(()=>{if(cur&&cur.th&&!cur.th.busy){cur=null;q1('#nxAsk').classList.remove('show');setTimeout(next,260)}},1500);
+const AUTHED=new Set();
+window.nexaAuth=function(e){
+  if(AUTHED.has(e.id))return;AUTHED.add(e.id);
+  dlg({title:e.name+' needs you to sign in',body:'Nexa will open the '+esc(e.name)+' website. Sign in there, then tap Allow so Nexa can use your account.',ok:'Sign in',cancel:'Later',onOk:()=>{A.cAuth({dataset:{id:e.id}})}});
+};
+A.cPerm=async function(b){
+  const c=CL.find(x=>x.id===b.dataset.id);if(!c)return;
+  const nx={ask:'always',always:'deny',deny:'ask'}[c.perm||'ask'];
+  try{const j=await skApi('/api/connectors/perm',{method:'POST',body:JSON.stringify({id:c.id,perm:nx})});c.perm=j.perm||nx;renderWinList();
+    toast({ask:'Nexa will ask before using '+c.name,always:'Always allowed for '+c.name,deny:'Never allowed for '+c.name}[c.perm])}catch(e){toast(e.message)}
+};
+const _cm=connMine;
+connMine=function(){
+  return _cm.apply(this,arguments).replace(/<button class="ins [^"]*" data-act="cToggle" data-id="([^"]+)">/g,(m,id)=>{
+    const c=CL.find(x=>x.id===id)||{},p=c.perm||'ask',lab={ask:'Ask',always:'Always',deny:'Never'}[p];
+    return`<button class="mini permb" data-act="cPerm" data-id="${id}" aria-label="Permission: ${lab}" title="Permission">${ic('shield','s')}${lab}</button>`+m;
+  });
+};
+
+/* ---- offline model server: hide the error, show a small dot ---- */
+NX.offline=e=>/Cannot reach the model server|Failed to fetch|NetworkError|ECONNREFUSED/i.test(String((e&&e.message)||e));
+NX.setOff=on=>{const b=q1('#bDock');if(b)b.classList.toggle('nx-offdot',!!on)};
+
+/* ---- terminal ---- */
+document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="termm"><div class="sheet nxterm"><div class="sh"><h2 class="hd">Terminal</h2><span class="nxst" id="nxSt">...</span><button class="ibtn sm" data-act="closeModal" data-v="termm" aria-label="Close terminal">${ic('x')}</button></div><div class="nxtabs"><button class="chip on" data-act="nxTab" data-v="freellm">FreeLLMAPI</button><button class="chip" data-act="nxTab" data-v="web">Website</button><button class="chip" data-act="nxTab" data-v="all">All</button><span style="flex:1"></span><button class="mini" data-act="nxClear">Clear</button><button class="mini" data-act="nxCopyLog">Copy</button></div><pre class="nxlog" id="nxLog">Waiting for output...</pre></div></div>`);
+let LINES=[],SINCE=0,TAB='freellm';
+const hh=t=>new Date(t).toTimeString().slice(0,8);
+function drawLog(){
+  const el=q1('#nxLog');if(!el)return;
+  const near=el.scrollHeight-el.scrollTop-el.clientHeight<60;
+  const ls=LINES.filter(l=>TAB==='all'||(TAB==='freellm'?l.src==='freellm':l.src==='web'||l.src==='server'));
+  el.innerHTML=ls.length?ls.slice(-300).map(l=>{const cls=/error|fail|cannot|refused|uncaught/i.test(l.ln)?'e':/warn/i.test(l.ln)?'w':'';return`<span class="t">${hh(l.t)}</span> <span class="s-${l.src}">${l.src}</span> <span class="${cls}">${esc(l.ln)}</span>`}).join('\n'):(TAB==='freellm'?'No FreeLLMAPI output yet. It starts with the app.':'No server output yet.');
+  if(near)el.scrollTop=el.scrollHeight;
+}
+async function poll(){
+  if(!ONSRV)return;
+  try{
+    const j=await skApi('/api/logs?since='+SINCE);
+    if(j.lines&&j.lines.length){LINES=LINES.concat(j.lines).slice(-600)}
+    if(j.next<SINCE)LINES=[];SINCE=j.next;
+    const st=q1('#nxSt');if(st){st.textContent=j.freellm?'FreeLLMAPI online':'FreeLLMAPI offline';st.className='nxst '+(j.freellm?'on':'off')}
+    NX.setOff(!j.freellm);
+    if(q1('#termm').classList.contains('show'))drawLog();
+  }catch(e){}
+}
+let tick=0;setInterval(()=>{tick++;if(q1('#termm').classList.contains('show')||tick%3===0)poll()},1500);
+poll();
+A.dockTerm=()=>{A.dockClose();openModal('termm');drawLog();poll()};
+A.nxTab=b=>{TAB=b.dataset.v;document.querySelectorAll('.nxtabs .chip').forEach(c=>c.classList.toggle('on',c===b));drawLog()};
+A.nxClear=()=>{LINES=[];drawLog()};
+A.nxCopyLog=()=>{const t=q1('#nxLog').textContent;try{navigator.clipboard.writeText(t);toast('Copied')}catch(e){toast('Could not copy')}};
+const dg=q1('.dgrid');
+if(dg)dg.insertAdjacentHTML('beforeend',`<button class="dbtn" data-act="dockTerm"><span class="di">${ic('code')}</span>Terminal<small>FreeLLMAPI + website</small></button>`);
+
+/* ---- plugin run-code warning ---- */
+function warn(name,go){
+  dlg({title:'The '+name+' plugin may include components that run code',html:`<div class="nxwarn">${ic('shield')}<span>In sessions that run on your phone, it can run code there without asking.</span></div><p class="hint">Only turn on plugins from people you trust.</p>`,ok:'Continue',cancel:'Cancel',onOk:()=>{go()}});
+}
+const _mp=A.mPlugin;
+A.mPlugin=function(b){const it=((MKT.d.plugins||{}).items||[])[+b.dataset.i];if(!it||mkDone('plugins',it)||INSTALLING.has('mk:'+mkId('plugins',it)))return _mp.call(A,b);warn(it.name,()=>_mp.call(A,b))};
+const _gp=A.ghPlugin;
+A.ghPlugin=function(b){if(INSTALLING.has(b.dataset.repo+'#'+b.dataset.root))return;warn(String(b.dataset.root||b.dataset.repo||'this').split('/').pop(),()=>_gp.call(A,b))};
+const _up=uploadPlugin;
+uploadPlugin=function(f){if(/\.(js|mjs|cjs|zip)$/i.test(f.name)){warn(f.name.replace(/\.\w+$/,''),()=>_up(f));return}return _up(f)};
+
+/* ---- Skills & plugins: Add button works on every tab ---- */
+const _rw=renderWin;
+renderWin=function(){
+  _rw.apply(this,arguments);
+  const wl=q1('#wl');
+  if(wl&&MKT.add)wl.insertAdjacentHTML('beforebegin',`<div class="mk-panel"><button type="button" class="btn" data-act="addCustom">${ic('plus','s')}Write a skill</button><button type="button" class="btn" data-act="addConn">${ic('plug','s')}Connector by address</button><button type="button" class="btn" data-act="plugFile">${ic('upload','s')}Plugin file</button><button type="button" class="btn ${MKT.gh?'pri':''}" data-act="mGh">${ic('github','s')}From GitHub</button></div>`);
+};
+const _rwl=renderWinList;
+renderWinList=function(){
+  _rwl.apply(this,arguments);
+  const wl=q1('#wl');if(wl)wl.querySelectorAll('.mk-panel').forEach(p=>{if(p.querySelector('[data-act="addCustom"]'))p.remove()});
+};
+const _mg=A.mGh;
+A.mGh=function(){if(WT!=='discover'&&WT!=='cdiscover')WT=WM==='skills'?'discover':'cdiscover';_mg.apply(this,arguments);renderWin()};
+const _ma=A.mAdd;
+A.mAdd=function(){_ma.apply(this,arguments)};
+
+/* ---- Privacy tab in Settings ---- */
+STABS.push(['privacy','shield','Privacy']);
+const _th=tabHtml;
+tabHtml=function(){
+  if(STAB!=='privacy')return _th.apply(this,arguments);
+  setTimeout(()=>{fetch('/privacy.html').then(r=>r.text()).then(t=>{const m=t.match(/<main[^>]*>([\s\S]*)<\/main>/i),el=q1('#nxPol');if(el)el.innerHTML=m?m[1]:'Could not load the policy.'}).catch(()=>{const el=q1('#nxPol');if(el)el.textContent='Could not load the policy.'})},60);
+  return`<section><h3>Privacy policy</h3><div class="nxpol" id="nxPol">Loading...</div></section>`;
+};
+})();
 </script>
 </body></html>
