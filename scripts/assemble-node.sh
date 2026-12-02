@@ -17,6 +17,7 @@ ls build/libnode/bin
 
 echo "== Pocket Code"
 cp -r pocket-code build/nodejs-project/pocket-code
+cp app-icon.png build/nodejs-project/pocket-code/public/logo.png
 cp android/nodejs/main.js android/nodejs/freellm-entry.js build/nodejs-project/
 
 echo "== FreeLLMAPI"

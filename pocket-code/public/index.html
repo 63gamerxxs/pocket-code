@@ -39,6 +39,7 @@ button:active:not(:disabled),.chip:active,.btn:active,.ibtn:active,.crow:active,
 </style></head><body>
 <title>Nexa</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="/logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap">
 <style>
 /* Layout: persistent sidebar on wide screens, drawer on phones. Main column: top bar, agent tabs (projects only), feed, suggestions, composer. The skills window floats above and snaps to a corner bubble. */
@@ -817,7 +818,7 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
 <div class="app">
   <aside class="side" id="side" aria-label="Chats and projects">
     <div class="brand">
-      <div class="logo"><svg class="ic"><use href="#i-zap"/></svg></div>
+      <span class="nxlogo"><img src="/logo.png" alt="" draggable="false"></span>
       <div class="brandname">Nexa</div>
       <button class="ibtn menu" data-act="closeSide" aria-label="Close sidebar"><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
@@ -980,6 +981,7 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
 
 <script id="nx-core">
 /* Nexa greetings: 120 headings x 5 sub-lines = 600 combinations. {n} becomes ", Name" (or nothing). */
+window.NXLOGO='<span class="nxlogo"><img src="/logo.png" alt="" draggable="false"></span>';
 window.NX={
   H:{
     m:["Good morning{n}","Morning{n}. Ready when you are","Rise and shine{n}","Fresh start today{n}?","Good morning{n}. Coffee first?","A new day, a clean slate{n}","Morning{n}, what's the plan?","Hello{n}. Let's make today count","Early start{n}?","Good morning{n}. What's first?","Bright and early{n}","Welcome to the morning{n}","Morning{n}. Let's get going","Hope you slept well{n}","Today looks good{n}","Start the day strong{n}","Good morning{n}. What are we building?","Morning light, big ideas{n}","Up and at it{n}","New day, new ideas{n}"],
@@ -1418,7 +1420,7 @@ function msgHtml(m,c,k,last){
   }
   if(m.r==='peer')return`<div class="msg">${skillOf(m.from)?avatar(m.from,32):`<div class="av peer">${ic(m.from==='user'?'user':'users','s')}</div>`}<div class="body"><div class="who">${k==='team'?'':'From '}${esc(nameOf(c,m.from))}</div><div class="prose">${md(m.t)}</div></div></div>`;
   const aid=c.dm||(k!=='lead'?k:null),sk=aid?skillOf(aid):null,tools=(m.tools||[]).map(toolHtml).join(''),files=(m.files||[]).map(fileCard).join('');
-  return`<div class="msg">${aid&&sk?avatar(aid,32):`<div class="av">${ic('sparkles','s')}</div>`}<div class="body"><div class="who"><span>${esc(c.dm?nameOf(c,'lead'):k==='lead'?(c.pid?'Lead':'Assistant'):nameOf(c,k))}</span>${m.model?`<span class="badge">${esc(m.model)}${m.demo?' · sample':''}</span>`:''}</div>${tools}${m.live?`<div class="wk"><div class="now"><i class="spin"></i><span>${esc(m.status||'Starting')}</span></div>${m.plan?`<div class="plan"><b>Next:</b>${esc(m.plan)}</div>`:''}</div>`:''}<div class="prose${m.typing?' typing':''}" data-p="${m.id}">${m.t?md(m.t):(m.live&&!tools&&!m.status?'<div class="dots"><i></i><i></i><i></i></div>':'')}</div>${files}${m.note?`<div class="note">${esc(m.note)}</div>`:''}${m.live?'':`<div class="macts"><button class="mini" data-act="copyMsg" data-id="${m.id}" aria-label="Copy">${ic('copy','s')}</button><button class="mini" data-act="speak" data-id="${m.id}" aria-label="Read aloud"><svg class="ic s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>${last&&!m.sys?`<button class="mini" data-act="regen" data-id="${m.id}" aria-label="Try again">${ic('refresh','s')}</button>`:''}</div>`}</div></div>`;
+  return`<div class="msg">${aid&&sk?avatar(aid,32):`<div class="av">${NXLOGO}</div>`}<div class="body"><div class="who"><span>${esc(c.dm?nameOf(c,'lead'):k==='lead'?(c.pid?'Lead':'Assistant'):nameOf(c,k))}</span>${m.model?`<span class="badge">${esc(m.model)}${m.demo?' · sample':''}</span>`:''}</div>${tools}${m.live?`<div class="wk"><div class="now"><i class="spin"></i><span>${esc(m.status||'Starting')}</span></div>${m.plan?`<div class="plan"><b>Next:</b>${esc(m.plan)}</div>`:''}</div>`:''}<div class="prose${m.typing?' typing':''}" data-p="${m.id}">${m.t?md(m.t):(m.live&&!tools&&!m.status?'<div class="dots"><i></i><i></i><i></i></div>':'')}</div>${files}${m.note?`<div class="note">${esc(m.note)}</div>`:''}${m.live?'':`<div class="macts"><button class="mini" data-act="copyMsg" data-id="${m.id}" aria-label="Copy">${ic('copy','s')}</button><button class="mini" data-act="speak" data-id="${m.id}" aria-label="Read aloud"><svg class="ic s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>${last&&!m.sys?`<button class="mini" data-act="regen" data-id="${m.id}" aria-label="Try again">${ic('refresh','s')}</button>`:''}</div>`}</div></div>`;
 }
 function renderFeed(){
   const c=chat(),k=curKey(c),th=T(c,k),feed=$('#feed'),box=$('#feedIn'),fk=c.id+'|'+k;
@@ -1431,7 +1433,7 @@ function renderFeed(){
     const st=k==='team'?['What is everyone doing?','Who is editing what?']:c.dm?['What can you do?','Help me with my project','Show me your latest work']:c.pid?(k==='lead'?['Plan the next step','Review my code','Write tests','Make a preview page']:['What are you working on?','Show me your notes','Send a file']):['Explain tool calls simply','Plan my week','Write a short email','Make a PDF summary'];
     const t1=k==='team'?'Team channel':c.dm?'Chat with '+agentFirst(c.dm):c.pid?(k==='lead'?'What should we build?':nameOf(c,k)+' is ready'):NX.greet(c).h;
     const t2=k==='team'?'Everyone who is working is here. Type @ to give an agent a job. Everyone sees it.':c.dm?(skillOf(c.dm)||{desc:''}).desc:c.pid?(k==='lead'?'Describe the goal. Run a skill and it joins as an agent tab.':'Talk to this agent directly. It can see what the other agents did.'):NX.greet(c).s;
-    items.push({id:'hero',h:`<div class="hero">${c.dm?`<div style="display:grid;place-items:center;margin-bottom:18px">${avatar(c.dm,64)}</div>`:`<div class="logo">${ic(c.pid?'code':'sparkles')}</div>`}<h1>${esc(t1)}</h1><p>${esc(t2)}</p><div class="starters">${st.map(s=>`<button class="chip" data-act="starter" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`});
+    items.push({id:'hero',h:`<div class="hero">${c.dm?`<div style="display:grid;place-items:center;margin-bottom:18px">${avatar(c.dm,64)}</div>`:`${NXLOGO}`}<h1>${esc(t1)}</h1></div>`});
   }
   const lastAi=[...th.msgs].reverse().find(m=>m.r==='ai');
   th.msgs.forEach(m=>items.push({id:m.id,h:msgHtml(m,c,k,m===lastAi&&!th.busy)}));
@@ -2945,6 +2947,115 @@ document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()});
 /* no sideways drift: pin horizontal scroll at 0 on every scroll area */
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.scrollLeft&&t.closest&&!t.closest('.atabs,.tscroll,.sg,.stabs,.tbl,.mk-pills,pre,code'))t.scrollLeft=0},true);
+})();
+</script>
+<style id="nexa-v6">
+/* ===== Nexa v6: one logo, left aligned, spacing, background, keyboard ===== */
+.nxlogo{display:inline-block;overflow:hidden;border-radius:22%;flex:none;aspect-ratio:1;background:#4f8cff;vertical-align:middle}
+.nxlogo img{display:block;width:123%;height:123%;max-width:none;margin:-11.5%;pointer-events:none}
+.brand .nxlogo{width:36px;height:36px}
+.hero .nxlogo{width:56px;height:56px;margin:0 0 18px}
+.av{background:transparent;overflow:hidden;border-radius:10px}
+.av .nxlogo{width:100%;height:100%}
+.starters,.hero p,.dbtn small{display:none!important}
+
+/* everything reads from the left */
+body,.hero,.dlg,.dlg h2,.dlg p,.sheet,.win,.dock,.note,.hint,.nxask .ttl,.nxwarn{text-align:left}
+.hero{display:flex;flex-direction:column;align-items:flex-start;padding:11vh 4px 3vh}
+.hero h1{margin:0}
+.dbtn{align-items:flex-start;justify-content:flex-start;text-align:left;padding:14px}
+.dbtn .di{margin:0}
+.nxask .ico{margin:0 0 4px}
+
+/* spacing */
+.feed{padding:12px 16px}
+.feed-in{gap:22px}
+.top{padding:8px 12px}
+.composer{padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+html.kb .composer{padding-bottom:10px}
+.dlg{padding:22px;gap:16px}
+.sheet .sh{padding:16px 18px}
+.brand{padding:16px 16px 12px;gap:12px}
+.search{margin:4px 14px 10px}
+.slist{padding:0 12px 8px}
+.crow,.prow,.arow{padding:11px 12px;margin:1px 0}
+.sec{padding:14px 12px 6px}
+
+/* keyboard: the composer sits right on top of it */
+html.kb .app{height:var(--vvh,100%)}
+html.kb body{height:var(--vvh,100%)}
+
+/* sidebar: not slidable, hidden while closed */
+@media (max-width:860px){
+  .side{touch-action:pan-y;overflow-x:hidden;transition:transform .45s var(--out),visibility 0s linear .45s}
+  .side:not(.open){visibility:hidden}
+  .side.open{visibility:visible;transition:transform .45s var(--out),visibility 0s}
+}
+
+/* background image: blurred ahead of time (see script), panels let it show */
+#bg{filter:none!important;inset:0}
+html.hasbg,html.hasbg body,html.hasbg .app,html.hasbg .main,html.hasbg .top,html.hasbg .feed,html.hasbg .composer{background:transparent}
+</style>
+<script id="nexa-v6-js">
+/* ===== Nexa v6 ===== */
+(()=>{
+const q1=s=>document.querySelector(s);
+
+/* ---- keyboard ---- */
+const vv=window.visualViewport;let base=innerHeight;
+function kb(){
+  base=Math.max(base,innerHeight);
+  const h=vv?vv.height:innerHeight,open=base-h>120;
+  const r=document.documentElement;
+  r.classList.toggle('kb',open);r.style.setProperty('--vvh',Math.round(h)+'px');
+  if(open){window.scrollTo(0,0);const i=q1('#inp');if(i&&document.activeElement===i)setTimeout(()=>{try{i.scrollIntoView({block:'end'})}catch(e){}},60)}
+}
+if(vv){vv.addEventListener('resize',kb);vv.addEventListener('scroll',()=>{if(vv.offsetTop)window.scrollTo(0,0)})}
+addEventListener('resize',kb);
+const inp=q1('#inp');if(inp)inp.addEventListener('focus',()=>setTimeout(kb,250));
+
+/* ---- a new chat only shows in the history once you write in it ---- */
+const empty=c=>c&&!c.pid&&!c.dm&&!c.inc&&!c.pinned&&!(c.msgs&&c.msgs.length)&&!Object.values(c.ag||{}).some(a=>a&&a.msgs&&a.msgs.length);
+const _rs=renderSide;
+renderSide=function(){
+  for(let i=D.chats.length-1;i>=0;i--){const c=D.chats[i];if(D.chats.length>1&&c.id!==D.cur&&empty(c))D.chats.splice(i,1)}
+  const r=_rs.apply(this,arguments);
+  document.querySelectorAll('#slist .crow.on').forEach(row=>{const c=D.chats.find(x=>x.id===row.dataset.id);if(c&&empty(c))row.remove()});
+  return r;
+};
+const _nc=A.newChat;
+A.newChat=function(){
+  const c=chat();
+  if(c&&empty(c)&&!D.openP){c.g=null;D.tab='chats';closeSide();renderAll();const i=q1('#inp');if(i)i.focus();return}
+  return _nc.apply(this,arguments);
+};
+
+/* ---- background blur: done on a canvas, so it works in every WebView ---- */
+let bgKey='',bgOut='',bt;
+function blurBg(){
+  const el=q1('#bg');if(!el||!S.bgImg)return;
+  const px=+S.bgBlur||0,key=S.bgImg.length+':'+S.bgImg.slice(-48)+':'+px;
+  if(key===bgKey&&bgOut){el.style.backgroundImage='url('+bgOut+')';return}
+  const im=new Image();
+  im.onload=()=>{
+    const w=im.naturalWidth,h=im.naturalHeight;
+    if(!px||!w||!h){bgKey=key;bgOut=S.bgImg;el.style.backgroundImage='url('+S.bgImg+')';return}
+    const step=(src,sw,sh,dw,dh)=>{const c=document.createElement('canvas');c.width=Math.max(4,dw);c.height=Math.max(4,dh);const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(src,0,0,sw,sh,0,0,c.width,c.height);return c};
+    const f=Math.max(2,px/1.6),sw=Math.round(w/f),sh=Math.round(h/f);
+    let c=step(im,w,h,sw,sh);
+    c=step(c,c.width,c.height,Math.round(c.width/2),Math.round(c.height/2));
+    c=step(c,c.width,c.height,c.width*2,c.height*2);
+    c=step(c,c.width,c.height,c.width*2,c.height*2);
+    const outW=Math.min(w,960);
+    c=step(c,c.width,c.height,outW,Math.round(outW*h/w));
+    bgKey=key;bgOut=c.toDataURL('image/jpeg',.82);el.style.backgroundImage='url('+bgOut+')';
+  };
+  im.src=S.bgImg;
+}
+const _ap=applyS;
+applyS=function(){const r=_ap.apply(this,arguments);clearTimeout(bt);bt=setTimeout(blurBg,90);return r};
+blurBg();
+kb();
 })();
 </script>
 </body></html>
