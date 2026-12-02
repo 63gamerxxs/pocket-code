@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 /* ---- v2: smooth everything, live work, scroll-to-bottom, textareas ---- */
 textarea{resize:vertical;max-width:100%;min-width:0;overflow-x:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
 .box textarea{resize:none;width:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;transition:height .18s var(--ease)}
@@ -1253,7 +1253,7 @@ function makeHtmlFile(title){
 
 .vfx.zl{width:46%;max-width:300px}
 .zpane{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column}
-</style>\n<main><h1>${esc(title)}</h1><p>Made by Pocket Code. This is a sample page.</p><button onclick="this.textContent='It works'">Try it</button></main>\n</html>`;
+</style>\n<main><h1>${esc(title)}</h1><button onclick="this.textContent='It works'">Try it</button></main>\n</html>`;
   return mkFile(slug(title)+'.html','html','text/html',dataUrlText(html,'text/html'),html.length);
 }
 function makeTextFile(name,text){return mkFile(name,'text','text/plain',dataUrlText(text,'text/plain'),text.length)}
@@ -1597,7 +1597,7 @@ function yoursHtml(full){
   const show=full?rows:rows.slice(0,4);
   return`<div class="mk-sec"><h3>Your plugins</h3>${!full&&rows.length>4?`<button data-act="wtab" data-v="installed">Show all &rarr;</button>`:''}</div>`+show.map((r,i)=>`<div class="mrow" style="--k:${i}"><div class="mi">${ic('puzzle')}</div><div class="tx"><b><span class="n">${esc(r.name)}</span></b><small>${esc(r.sub)}</small>${r.desc?`<small class="dsc">${esc(r.desc)}</small>`:''}</div>${r.btn}</div>`).join('')}
 function mkHtml(){
-  if(!ONSRV)return'<div class="note" style="padding:10px">Open the app from Termux to browse the marketplace.</div>';
+  if(!ONSRV)return'<div class="note" style="padding:10px">This is not available right now. Restart Nexa and try again.</div>';
   mkEnsure();const q=WQ.trim();
   let h=`<div class="mk-pills">${[['all','All'],['plugins','Plugins'],['connectors','Connectors'],['skills','Skills']].map(([k,n])=>`<button class="${MKT.tab===k?'on':''}" data-act="mTab" data-v="${k}">${n}</button>`).join('')}</div>`;
   if(MKT.add)h+=`<div class="mk-panel"><button class="btn" data-act="addCustom">${ic('plus','s')}Write a skill</button><button class="btn" data-act="addConn">${ic('plug','s')}Connector by address</button><button class="btn" data-act="plugFile">${ic('upload','s')}Plugin file</button><button class="btn ${MKT.gh?'pri':''}" data-act="mGh">${ic('github','s')}From GitHub</button></div>`;
@@ -1640,13 +1640,13 @@ function renderWinList(){
 let CL=[],CGH={st:'idle',items:[],err:''};
 async function loadConn(){if(!ONSRV)return;try{CL=(await skApi('/api/connectors')).connectors||[];D.conn=D.conn.filter(id=>CL.some(c=>c.id===id))}catch(e){}if($('#wl')&&(WT==='cmine'||WT==='cdiscover'))renderWinList()}
 function connMine(){
-  if(!ONSRV)return'<div class="note" style="padding:8px 2px">Open the app from Termux to use connectors.</div>';
+  if(!ONSRV)return'<div class="note" style="padding:8px 2px">This is not available right now. Restart Nexa and try again.</div>';
   const q=WQ.trim().toLowerCase(),hit=s=>!q||[s.name,s.desc||''].join(' ').toLowerCase().includes(q);
   return`<div class="hint" style="margin:0 0 8px">Turn a connector On to let the AI use its tools. The lightning button tests it.</div>`+(CL.filter(hit).map(s=>{const on=D.conn.includes(s.id);
     return itemHtml({name:s.name,desc:s.desc||(s.type==='remote'?'Remote server':'Runs on this phone'),kind:s.type,ic:'plug',tags:s.keys},`<span class="row" style="gap:4px;flex-wrap:nowrap;flex:none"><button class="ins ${on?'done':''}" data-act="cToggle" data-id="${s.id}">${ic(on?'check':'plug','s')}${on?'On':'Off'}</button>${s.type==='remote'?`<button class="mini ${s.signed?'act':''}" data-act="cAuth" data-id="${s.id}" aria-label="Sign in" title="Sign in">${ic('user','s')}</button>`:''}<button class="mini" data-act="cTest" data-id="${s.id}" aria-label="Test">${ic('zap','s')}</button><button class="mini" data-act="cDel" data-id="${s.id}" aria-label="Remove">${ic('trash','s')}</button></span>`)}).join('')||'<div class="note" style="padding:10px">None yet. Open Discover to add one.</div>');
 }
 function connDiscover(){
-  if(!ONSRV)return'<div class="note" style="padding:8px 2px">Open the app from Termux to use connectors.</div>';
+  if(!ONSRV)return'<div class="note" style="padding:8px 2px">This is not available right now. Restart Nexa and try again.</div>';
   const q=WQ.trim().toLowerCase(),hit=s=>!q||[s.name,s.desc||''].join(' ').toLowerCase().includes(q),sc=`style="padding-left:2px"`;
   let h='';
   h+=`<div class="sec" ${sc}>MCP registry</div><div class="row" style="gap:6px;margin-bottom:8px"><button class="btn" data-act="cSearch">${ic('search','s')}${WQ.trim()?'Search registry':'Browse registry'}</button><button class="btn" data-act="addConn">${ic('plus','s')}Add by address</button></div><div class="hint" style="margin:0 0 8px">Remote ones work right away. Local ones need npx or uv and ALLOW_EXEC=1. Keys stay on the server.</div>`;
@@ -1712,7 +1712,7 @@ ${q&&q.limit?`<div class="bar"><div class="mrow"><span>FreeLLMAPI budget</span><
 <section><h3>By model</h3>${rows.map(r=>`<div class="bar"><div class="mrow"><span>${esc(r.m)}</span><span>${fmtN(r.t)} (in ${fmtN(r.i)}, out ${fmtN(r.o)})</span></div><div class="meter"><i style="width:${tot?r.t/tot*100:0}%"></i></div></div>`).join('')||'<p class="hint">Nothing used yet today.</p>'}</section>
 <section><button class="btn" data-act="resetUsage">Reset app counter</button></section>`;
   }
-  return`<section><h3>FreeLLMAPI</h3><p class="hint">Use /v1 when the page is served from Termux: the server passes requests on to FreeLLMAPI (its address is FREELLM_BASE in .env). Leave empty to use sample replies.</p>${txt('apiBase','Address','/v1')}${sw('useAgent','Let AIs use files and cloud jobs (needs the server)')}${txt('apiKey','Key (optional)','','password')}<button class="btn" data-act="apiTest">${ic('zap','s')}Test connection</button> <button class="btn" data-act="apiChat">${ic('chat','s')}Send test message</button></section><section><p class="hint">The Key is sent to the server. If FREELLM_KEY is set in .env, that one is used instead. If you set POCKET_TOKEN, put that value here.</p></section>`;
+  return`<section><h3>FreeLLMAPI</h3><p class="hint">Keep the address as /v1 to use the built-in model service.</p>${txt('apiBase','Address','/v1')}${sw('useAgent','Let AIs use files and cloud jobs (needs the server)')}${txt('apiKey','Key (optional)','','password')}<button class="btn" data-act="apiTest">${ic('zap','s')}Test connection</button> <button class="btn" data-act="apiChat">${ic('chat','s')}Send test message</button></section><section><p class="hint">The Key is sent to the server. Leave it empty unless your model service asks for a key.</p></section>`;
 }
 /* ---------- v4 motion: settings ---------- */
 const REDUCE=matchMedia('(prefers-reduced-motion:reduce)');
@@ -1812,7 +1812,7 @@ async function loadEnvV(){try{ENVV=(await skApi('/api/env')).keys}catch(e){ENVV=
 function backupHtml(){return'<section><h3>Backup</h3><p class="hint">Save all chats and projects to a file, or load them from one. Existing chats are kept.</p><button class="btn" data-act="exportAll">'+ic('download','s')+'Export chats</button> <button class="btn" data-act="importAll">'+ic('upload','s')+'Import chats</button></section>'}
 function keysHtml(){return keysHtml0()+backupHtml()}
 function keysHtml0(){
-  if(!ONSRV)return'<section><p class="hint">Open the app from Termux (http://127.0.0.1:8080) to edit keys.</p></section>';
+  if(!ONSRV)return'<section><p class="hint">This is not available right now. Restart Nexa and try again.</p></section>';
   if(!ENVV){loadEnvV();return'<section><p class="hint"><i class="spin"></i> Loading...</p></section>'}
   if(ENVV.err)return`<section><p class="hint">${esc(ENVV.err)}</p></section>`;
   return`<section><h3>Server keys</h3><p class="hint">Saved to your .env and used right away, no restart. A secret field left empty keeps its saved value.</p><div class="row" style="margin:0 0 12px"><button class="btn" data-act="openFree">${ic('globe','s')}Open FreeLLMAPI dashboard</button></div>`+ENVV.map(e=>`<label>${esc(e.label)}${e.secret&&e.set?' <small>(saved)</small>':''}<input class="fld" data-env="${e.k}" type="${e.secret?'password':'text'}" value="${e.secret?'':esc(e.value)}" placeholder="${e.secret?(e.set?'••••••••':''):esc(e.ph||'')}" autocomplete="off"></label>`).join('')+`<button class="btn pri" data-act="saveEnv" style="margin-top:12px">Save keys</button></section>`;
@@ -1833,7 +1833,7 @@ function mcpSetup(list){
       try{await skApi('/api/connectors',{method:'POST',body:JSON.stringify({id:x.id,name:x.name,merge:true,env:v,headers:v})});await loadConn();toast(x.name+' saved. Tap the lightning button to test it');if(need.length>1)mcpSetup(need.slice(1))}catch(e){toast('Could not save: '+e.message)}}})
 }
 async function uploadPlugin(f){
-  if(!ONSRV){toast('Open the app from Termux to add plugins');return}
+  if(!ONSRV){toast('This is not available right now. Restart Nexa and try again');return}
   if(!/\.(zip|md|txt|js|mjs|cjs|json)$/i.test(f.name)){toast('Use SKILL.md, plugin.js, plugin.json or a .zip');return}
   toast('Adding '+f.name+'...');
   try{const r=await fetch('/api/plugins/file?name='+encodeURIComponent(f.name),{method:'POST',headers:authH(),body:f}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||'HTTP '+r.status);
@@ -1892,7 +1892,7 @@ async function showZip(f){
 }
 function renderRender(){
   const f=PEND;if(!f)return;const b=$('#rbody');
-  if(!ONSRV){b.innerHTML='<p class="hint" style="margin:0">Open the app from Termux (http://127.0.0.1:8080) to publish pages. This copy is not connected to the server.</p>';return}
+  if(!ONSRV){b.innerHTML='<p class="hint" style="margin:0">This is not available right now. Restart Nexa and try again.</p>';return}
   const nm=slug(f.name.replace(/\.html?$/,''));
   b.innerHTML=`<p class="hint" style="margin:0">Publishes this page to GitHub Pages, using the GITHUB_TOKEN in your server's .env.</p><label>Page name<input id="rname" class="fld" type="text" value="${esc(nm)}" maxlength="60" autocomplete="off"></label><div class="row" style="margin-top:10px"><button class="btn pri" data-act="doRender" id="rgo">${ic('github','s')}Publish</button></div><div id="rres" class="hint" style="margin-top:10px"></div>`;
 }
@@ -1959,22 +1959,6 @@ function sysPrompt(c,key,extra,prompt){
   else if(/\b(theme|dark|light|colou?r|font|corner|round|accent|look|text size|bigger|smaller)\b/i.test(prompt||''))s+='\nYou can change this app\'s look when asked. Reply briefly, then add a fenced block: '+FENCE+'ui {"theme":"graphite","accent":"#2f6bff","fs":16,"radius":20}'+FENCE+' using only keys theme, accent, fb, fs, radius.';
   return s+(extra?'\n'+extra:'');
 }
-function demoReply(prompt,c,key){
-  const l=prompt.toLowerCase(),sk=key!=='lead'?skillOf(key):(c.dm?skillOf(c.dm):null),files=[];
-  const want=(re)=>re.test(l);
-  const sid=sk&&sk.id;
-  if(want(/\bpdf|report\b/)||sid==='pdf')files.push(makePdfFile(makeTitle(prompt).slice(0,30)||'Report',['Made by Pocket Code (sample).','','1. Goal: '+prompt.slice(0,70),'2. Plan: three short steps','3. Result: ready to review']));
-  if(want(/\b(image|picture|logo|chart|diagram)\b/)||sid==='data-analyst')files.push(makeImageFile(sid==='data-analyst'?'Token usage':'Sample image'));
-  if(want(/\b(website|web page|landing|preview|html)\b/)||['frontend-design','motion-polish','seo-toolkit'].includes(sid))files.push(makeHtmlFile(sk?sk.name+' preview':'Page preview'));
-  if(want(/\b(readme|notes)\b/)||sid==='doc-writer')files.push(makeTextFile('README.md','# Pocket Code\n\nStart the server in Termux:\n\n    node server.js\n\nThen open http://127.0.0.1:8080.\n'));
-  let t;
-  if(sk&&c.dm){t=`Hi, I'm the ${agentFirst(sk.id)} (${sk.name}). You said: "${prompt.slice(0,80)}"\n\nI would start with \`${sk.w.file}\`.\n\nSample reply. Add your FreeLLMAPI address in Settings to get real work.`}
-  else if(sk){const w=sk.w;t=`**${agentFirst(sk.id)}** (${sk.name}) here. Task: ${prompt.slice(0,90)}\n\n- Looked at \`${w.file}\`\n- Made the change\n- Left notes for the next agent\n\nSample reply. Add your FreeLLMAPI address in Settings to get real work.`}
-  else if(files.length)t=`Done. I made ${files.length===1?'a file':files.length+' files'} you can open below.\n\nSample reply. Add your FreeLLMAPI address in Settings to get real answers.`;
-  else if(want(/\b(code|function|script|bug|error)\b/))t='Here is a small example:\n\n'+FENCE+'js\nconst first = models[0]?.id ?? "auto";\nconsole.log(first);\n'+FENCE+'\n\nSample reply. Add your FreeLLMAPI address in Settings to get real answers.';
-  else t=`This is a sample reply because no model is connected yet.\n\nYou asked: "${prompt.slice(0,80)}"\n\nOpen **Settings → API** and enter your FreeLLMAPI address, for example \`http://127.0.0.1:3001/v1\`.`;
-  return{t,files};
-}
 function buildMsgs(c,key,th,sys){
   const live=th.msgs.filter(m=>!m.live&&(m.t||(m.atts||[]).length)).slice(-20);
   const withImg=live.map((m,i)=>m.r==='user'&&(m.atts||[]).some(a=>a.type==='image'&&a.url)?i:-1).filter(i=>i>=0).slice(-2);
@@ -2037,8 +2021,7 @@ async function ask(c,key,th,prompt,extra){
       record(j.model||used,inTok,est(t));return{t:(dropped?'Note: this model could not see your image. Pick a model that supports images in the model menu.\n\n':'')+t,model:via||j.model||used,files:[]};
     }catch(e){if(stop(e))throw e;throw new Error(keyMsg(e.message)+(e1&&e1.message!==e.message?' (agent said: '+keyMsg(e1.message)+')':''))}
   }
-  await sleep(EFF[S.effort].d*.6);if(th._stop)throw new Error('stopped');
-  const d=demoReply(prompt,c,key);record(model,inTok,est(d.t));return{...d,model,demo:true};
+  if(th._stop)throw new Error('stopped');throw new Error('No model is connected. Open Settings, then API, and set the address to /v1.');
 }
 const lg=(th,s)=>{th.log.push({t:Date.now(),s});th.log=th.log.slice(-40)};
 async function typeOut(m,th,full){
@@ -2230,7 +2213,7 @@ function download(f){
 function signIn(v){
   const n=v==='gh'?'GitHub':'Google';
   if(S.acc[v]){dlg({title:'Sign out of '+n+'?',body:'Rendering on GitHub will ask you to sign in again.',ok:'Sign out',danger:true,onOk:()=>{S.acc[v]=null;save();renderAcc();if(isOpen('settings'))renderSettings();if(isOpen('rmodal'))renderRender()}});return}
-  dlg({title:'Sign in with '+n,body:'This is a sample sign-in: it only saves a name on this phone. The Termux server will use the real '+n+' login.',input:{label:v==='gh'?'GitHub username':'Google email',ph:v==='gh'?'octocat':'you@gmail.com',max:60},ok:'Continue',onOk:val=>{if(!val){toast('Enter a name first');return false}S.acc[v]=val;save();renderAcc();if(isOpen('settings'))renderSettings();if(isOpen('rmodal'))renderRender();toast('Signed in with '+n)}});
+  dlg({title:'Sign in with '+n,body:'Enter the name to show for this account. It is saved on this phone only.',input:{label:v==='gh'?'GitHub username':'Google email',ph:v==='gh'?'octocat':'you@gmail.com',max:60},ok:'Continue',onOk:val=>{if(!val){toast('Enter a name first');return false}S.acc[v]=val;save();renderAcc();if(isOpen('settings'))renderSettings();if(isOpen('rmodal'))renderRender();toast('Signed in with '+n)}});
 }
 const A={
   dockTog(){const w=$('#dockwrap');if(!w.hidden){A.dockClose();return}
@@ -2383,7 +2366,7 @@ const A={
   async cSearch(){CGH={st:'load',items:[],err:''};renderWinList();try{CGH={st:'ok',items:(await skApi('/api/connectors/search?q='+encodeURIComponent(WQ.trim()))).items||[],err:''}}catch(e){CGH={st:'err',items:[],err:e.message}}renderWinList()},
   cAddReg(b){connAdd(CGH.items[+b.dataset.i])},
   addConn(){dlg({title:'Add a connector',body:'Give it a name and the address of a remote MCP server.',input:{label:'Name',ph:'My server'},html:'<label for="dlgI2">Server address<input id="dlgI2" class="fld" type="text" placeholder="https://example.com/mcp" autocomplete="off"></label>',ok:'Add',onOk:v=>{const url=($('#dlgI2').value||'').trim();if(!v.trim()||!/^https?:\/\//i.test(url)){toast('Enter a name and an http(s) address');return false}connAdd({id:slug(v).slice(0,24),name:v.trim(),desc:url,url})}})},
-  addCustom(){dlg({title:'Write your own skill',body:'Give it a name and tell the AI what to do. It is saved as a real skill on your server.',input:{label:'Skill name',ph:'Release notes',max:60},html:'<label for="dlgI2">What should it do?<textarea id="dlgI2" class="fld" rows="5" placeholder="Steps, rules and style the AI should follow"></textarea></label>',ok:'Save',onOk:v=>{const name=v.trim(),body=($('#dlgI2').value||'').trim();if(!name){toast('Give it a name');return false}if(!body){toast('Describe what it should do');return false}if(!ONSRV){toast('Open the app from Termux to save skills');return false}
+  addCustom(){dlg({title:'Write your own skill',body:'Give it a name and tell the AI what to do. It is saved as a real skill on your server.',input:{label:'Skill name',ph:'Release notes',max:60},html:'<label for="dlgI2">What should it do?<textarea id="dlgI2" class="fld" rows="5" placeholder="Steps, rules and style the AI should follow"></textarea></label>',ok:'Save',onOk:v=>{const name=v.trim(),body=($('#dlgI2').value||'').trim();if(!name){toast('Give it a name');return false}if(!body){toast('Describe what it should do');return false}if(!ONSRV){toast('This is not available right now. Restart Nexa and try again');return false}
     skApi('/api/skills/custom',{method:'POST',body:JSON.stringify({name,body})}).then(j=>{addGhSkill(j,{custom:1});renderAll();renderWinList();save();toast(j.name+' saved')}).catch(e=>toast('Could not save: '+e.message))}})},
   ghSearch(){ghSearch()},
   ghBrowse(b){ghBrowse(b.dataset.repo)},
@@ -2436,7 +2419,7 @@ const A={
   async zipDl(b){const en=ZP&&ZP.files[+b.dataset.i];if(!en)return;try{const by=await zipGet(ZP.z,en),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([by]));a.download=en.name.split('/').pop();a.click()}catch(e){toast(e.message)}},
   speak(b){const el=document.querySelector('[data-p="'+b.dataset.id+'"]');if(!el||!window.speechSynthesis){toast('This browser cannot read aloud');return}if(speechSynthesis.speaking){speechSynthesis.cancel();return}speechSynthesis.speak(new SpeechSynthesisUtterance(el.innerText.slice(0,4000)))},
   exportAll(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'pocket-code',chats:D.chats,projects:D.projects})],{type:'application/json'}));a.download='pocket-code-backup.json';a.click()},
-  importAll(){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const j=JSON.parse(await i.files[0].text());if(j.app!=='pocket-code')throw new Error('Not a Pocket Code backup');let n=0;(j.projects||[]).forEach(p=>{if(!D.projects.some(x=>x.id===p.id))D.projects.push(p)});(j.chats||[]).forEach(c=>{if(D.chats.some(x=>x.id===c.id))return;c.busy=false;(c.msgs||[]).forEach(m=>{m.live=false});Object.values(c.ag||{}).forEach(t=>{t.busy=false;(t.msgs||[]).forEach(m=>{m.live=false})});D.chats.push(c);n++});save();renderAll();toast(n+' chats imported')}catch(e){toast('Import failed: '+e.message)}};i.click()},
+  importAll(){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const j=JSON.parse(await i.files[0].text());if(j.app!=='pocket-code')throw new Error('Not a Nexa backup');let n=0;(j.projects||[]).forEach(p=>{if(!D.projects.some(x=>x.id===p.id))D.projects.push(p)});(j.chats||[]).forEach(c=>{if(D.chats.some(x=>x.id===c.id))return;c.busy=false;(c.msgs||[]).forEach(m=>{m.live=false});Object.values(c.ag||{}).forEach(t=>{t.busy=false;(t.msgs||[]).forEach(m=>{m.live=false})});D.chats.push(c);n++});save();renderAll();toast(n+' chats imported')}catch(e){toast('Import failed: '+e.message)}};i.click()},
   noop(){}
 };
 function closeModal(id){$('#'+id).classList.remove('show');if(id==='viewm'){$('#vB').innerHTML='';$('#vpill').hidden=true;$('#vMenu').hidden=true}if(id==='rmodal')PEND=null}
@@ -2911,6 +2894,57 @@ tabHtml=function(){
   setTimeout(()=>{fetch('/privacy.html').then(r=>r.text()).then(t=>{const m=t.match(/<main[^>]*>([\s\S]*)<\/main>/i),el=q1('#nxPol');if(el)el.innerHTML=m?m[1]:'Could not load the policy.'}).catch(()=>{const el=q1('#nxPol');if(el)el.textContent='Could not load the policy.'})},60);
   return`<section><h3>Privacy policy</h3><div class="nxpol" id="nxPol">Loading...</div></section>`;
 };
+})();
+</script>
+<style id="nexa-v5">
+/* ===== Nexa v5: native feel, no page-like behaviour, tidy buttons ===== */
+:root{--ov:cubic-bezier(.25,.8,.25,1)}
+html,body{overscroll-behavior:none;touch-action:pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overflow:hidden}
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;scrollbar-width:none;-ms-overflow-style:none}
+input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+*::-webkit-scrollbar{display:none;width:0;height:0}
+.feed,.slist,.scr,.sb,.sheet,.dlg,.win,.nxlog,#wb,#wl{overscroll-behavior:contain;overflow-x:hidden}
+.feed{touch-action:pan-y}
+img,svg{-webkit-user-drag:none;user-drag:none}
+a{-webkit-user-drag:none}
+::selection{background:transparent}
+input::selection,textarea::selection{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+
+/* buttons: same margins, centred content, no squashing */
+button{margin:0;-webkit-appearance:none;appearance:none;box-sizing:border-box;font-family:inherit;line-height:1.2}
+.btn,.chip,.ins{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;box-sizing:border-box;white-space:nowrap;margin:0}
+.btn{min-height:44px}
+.chip{min-height:36px}
+.ins{min-height:36px}
+.ibtn{width:44px;height:44px;display:inline-grid;place-items:center;flex:none;margin:0}
+.ibtn.sm{width:40px;height:40px}
+.mini{width:36px;height:36px;display:inline-grid;place-items:center;flex:none;margin:0}
+.mini.permb{width:auto;min-width:36px;height:36px;padding:0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dlg>.row,.dlg .row:last-child{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+.dlg>.row .btn,.dlg .row:last-child .btn{width:100%}
+.dgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.dbtn{min-height:92px;margin:0}
+.mk-panel .btn{flex:1 1 auto}
+.mk-bar{display:flex;gap:8px;align-items:center}
+.mkadd{min-width:44px;min-height:44px}
+.sact{display:flex;gap:8px;padding:10px 14px calc(8px + env(safe-area-inset-bottom,0px))}
+.sact .btn{flex:1 1 0;min-width:0}
+</style>
+<script id="nexa-v5-js">
+/* ===== Nexa v5: behave like an app, not a web page ===== */
+(()=>{
+const ed=t=>t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]');
+document.addEventListener('contextmenu',e=>{if(!ed(e.target))e.preventDefault()});
+document.addEventListener('selectstart',e=>{if(!ed(e.target))e.preventDefault()});
+document.addEventListener('dragstart',e=>e.preventDefault());
+['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
+document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()});
+/* no sideways drift: pin horizontal scroll at 0 on every scroll area */
+document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.scrollLeft&&t.closest&&!t.closest('.atabs,.tscroll,.sg,.stabs,.tbl,.mk-pills,pre,code'))t.scrollLeft=0},true);
 })();
 </script>
 </body></html>

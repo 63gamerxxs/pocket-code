@@ -55,7 +55,7 @@ fi
 cd "$ROOT"
 echo "{\"main\":\"$MAIN\"}" > build/nodejs-project/freellm-main.json
 mkdir -p build/nodejs-project/freellmapi
-( cd build/freellm-src && tar --exclude=.git --exclude='*/test' --exclude=docs --exclude=desktop --exclude=client/src -cf - . ) | tar -xf - -C build/nodejs-project/freellmapi
+( cd build/freellm-src && tar --exclude=.git --exclude='./test' --exclude='./server/test' --exclude='./server/src' --exclude=./docs --exclude=./desktop --exclude=client/src -cf - . ) | tar -xf - -C build/nodejs-project/freellmapi
 
 # ---- Trim what the phone never uses (same behaviour, smaller APK). Each step is safe to skip if it matches nothing.
 P=build/nodejs-project/freellmapi; NM="$P/node_modules"

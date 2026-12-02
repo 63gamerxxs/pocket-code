@@ -1,11 +1,11 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Pocket Code",
+  "productName": "Nexa",
   "version": "1.0.0",
   "identifier": "com.pocketcode.app",
   "build": { "frontendDist": "../splash" },
   "app": {
-    "windows": [{ "title": "Pocket Code", "url": "index.html" }],
+    "windows": [{ "title": "Nexa", "url": "index.html" }],
     "security": { "csp": null }
   },
   "bundle": {
