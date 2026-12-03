@@ -42,11 +42,11 @@ object Log {
 
 object Gh {
   private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
-  private fun get(u: String): String? = try {
-    http.newCall(Request.Builder().url(u).header("Accept", "application/vnd.github+json").build()).execute().use { if (it.isSuccessful) it.body!!.string() else null }
+  fun get(u: String, accept: String = "application/vnd.github+json"): String? = try {
+    http.newCall(Request.Builder().url(u).header("Accept", accept).build()).execute().use { if (it.isSuccessful) it.body!!.string() else null }
   } catch (e: Exception) { null }
 
-  private fun parse(text: String, fallback: String): Skill {
+  fun parse(text: String, fallback: String): Skill {
     var name = fallback; var desc = ""; var body = text
     if (text.startsWith("---")) {
       val end = text.indexOf("\n---", 3)
@@ -61,24 +61,32 @@ object Gh {
     return Skill(slug(name), name, desc, body)
   }
 
-  /** Returns the skills found and how many code files sit next to them. The code is never downloaded or run. */
+  class Scan(val o: String, val r: String, val b: String, val skills: List<String>, val code: Int)
+
+  /** Looks at a repository folder without downloading any code. Counts script files so the user can be told. */
+  fun scan(o: String, r: String, branch: String?, sub: String): Scan {
+    val b = branch?.ifEmpty { null } ?: JSONObject(get("https://api.github.com/repos/$o/$r") ?: throw IOException("Couldn't open that repository.")).getString("default_branch")
+    val tree = JSONObject(get("https://api.github.com/repos/$o/$r/git/trees/$b?recursive=1") ?: throw IOException("Couldn't read that repository.")).getJSONArray("tree")
+    val s = sub.trim('/')
+    val paths = (0 until tree.length()).map { tree.getJSONObject(it) }.filter { it.optString("type") == "blob" }.map { it.getString("path") }.filter { s.isEmpty() || it.startsWith("$s/") }
+    val skillPaths = paths.filter { it.endsWith("SKILL.md") }.take(20)
+    if (skillPaths.isEmpty()) throw IOException("No skills found there.")
+    return Scan(o, r, b, skillPaths, paths.count { Regex("\\.(js|mjs|cjs|ts|py|sh|rb|jar|exe)$").containsMatchIn(it) })
+  }
+
+  fun load(sc: Scan): List<Skill> {
+    val skills = sc.skills.mapNotNull { p ->
+      val text = get("https://raw.githubusercontent.com/${sc.o}/${sc.r}/${sc.b}/${p.replace(" ", "%20")}") ?: return@mapNotNull null
+      parse(text, p.substringBeforeLast('/', sc.r).substringAfterLast('/'))
+    }
+    if (skills.isEmpty()) throw IOException("Couldn't read the skills.")
+    return skills
+  }
+
   fun install(input: String): Pair<List<Skill>, Int> {
     val m = Regex("github\\.com/([^/]+)/([^/#?]+?)(?:\\.git)?(?:/tree/([^/]+)(?:/(.*))?)?").matchEntire(input.trim().removeSuffix("/").substringAfter("://"))
       ?: throw IOException("Enter a GitHub address.")
-    val o = m.groupValues[1]; val r = m.groupValues[2]; val sub = m.groupValues[4].trim('/')
-    val b = m.groupValues[3].ifEmpty {
-      JSONObject(get("https://api.github.com/repos/$o/$r") ?: throw IOException("Couldn't open that repository.")).getString("default_branch")
-    }
-    val tree = JSONObject(get("https://api.github.com/repos/$o/$r/git/trees/$b?recursive=1") ?: throw IOException("Couldn't read that repository.")).getJSONArray("tree")
-    val paths = (0 until tree.length()).map { tree.getJSONObject(it) }.filter { it.optString("type") == "blob" }.map { it.getString("path") }.filter { sub.isEmpty() || it.startsWith("$sub/") }
-    val skillPaths = paths.filter { it.endsWith("SKILL.md") }.take(20)
-    if (skillPaths.isEmpty()) throw IOException("No skills found at that address.")
-    val code = paths.count { Regex("\\.(js|mjs|cjs|ts|py|sh|rb|jar|exe)$").containsMatchIn(it) }
-    val skills = skillPaths.mapNotNull { p ->
-      val text = get("https://raw.githubusercontent.com/$o/$r/$b/${p.replace(" ", "%20")}") ?: return@mapNotNull null
-      parse(text, p.substringBeforeLast('/', r).substringAfterLast('/'))
-    }
-    if (skills.isEmpty()) throw IOException("Couldn't read the skills.")
-    return skills to code
+    val sc = scan(m.groupValues[1], m.groupValues[2], m.groupValues[3], m.groupValues[4])
+    return load(sc) to sc.code
   }
 }

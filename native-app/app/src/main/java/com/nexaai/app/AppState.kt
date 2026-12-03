@@ -13,6 +13,8 @@ import java.util.UUID
 
 class AskReq(val conn: String, val tool: String, val args: String, val answer: CompletableDeferred<Int>)
 
+class Confirm(val title: String, val text: String, val yes: String, val onYes: () -> Unit)
+
 class Att(val name: String, val text: String?, val dataUrl: String?)
 
 class AppState(val store: Store, private val app: Context) {
@@ -33,6 +35,10 @@ class AppState(val store: Store, private val app: Context) {
   var accepted by mutableStateOf(store.accepted)
   var accent by mutableStateOf(store.accent)
   var round by mutableStateOf(store.round)
+  var themeMode by mutableStateOf(store.themeMode)
+  var customAccent by mutableStateOf(store.customAccent)
+  var customBg by mutableStateOf(store.customBg)
+  var confirmReq by mutableStateOf<Confirm?>(null)
 
   init { if (store.bgOn) loadBg() }
 
@@ -93,6 +99,10 @@ class AppState(val store: Store, private val app: Context) {
   fun accept() { store.accepted = true; accepted = true }
   fun pickAccent(i: Int) { store.accent = i; accent = i }
   fun pickRound(v: Float) { store.round = v; round = v }
+  fun pickMode(m: Int) { store.themeMode = m; themeMode = m }
+  fun setCustomAccent(c: Int) { store.customAccent = c; customAccent = c }
+  fun setCustomBg(c: Int) { store.customBg = c; customBg = c }
+  fun confirm(title: String, text: String, yes: String, onYes: () -> Unit) { confirmReq = Confirm(title, text, yes, onYes) }
 
   /** A new chat only joins the history once something is sent in it. */
   fun newChat() { if (!busy && current.msgs.isNotEmpty()) current = Chat(); error = null }
@@ -103,7 +113,7 @@ class AppState(val store: Store, private val app: Context) {
     if (current.id == c.id) current = Chat()
   }
   fun wipe() {
-    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; accent = 0; round = 1f; error = null
+    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; accent = 0; round = 1f; themeMode = 0; customAccent = 0; customBg = 0; error = null
   }
   fun stop() { job?.cancel() }
 
@@ -192,6 +202,26 @@ class AppState(val store: Store, private val app: Context) {
     if (name.isBlank() || body.isBlank()) { notice = "Add a name and the instructions"; return }
     upSkill(Skill(slug(name), name.trim(), "", body.trim()))
   }
+  /** Installs the skills in a repository folder. If the folder also has script files, asks first and says they never run. */
+  fun installRepo(owner: String, repo: String, root: String, name: String) {
+    notice = "Looking at $name"
+    scope.launch {
+      try {
+        val sc = withContext(Dispatchers.IO) { Gh.scan(owner, repo, null, root) }
+        val go = {
+          scope.launch {
+            try {
+              val l = withContext(Dispatchers.IO) { Gh.load(sc) }
+              l.forEach { upSkill(it) }
+              Log.add("Added ${l.size} skill(s) from $name"); notice = "Added $name"
+            } catch (e: Exception) { notice = e.message ?: "Couldn't add that" }
+          }; Unit
+        }
+        if (sc.code > 0) { notice = null; confirm("$name includes code", "It has ${sc.code} script files. Nexa adds only its instructions. The scripts are never run.", "Add anyway") { go() } } else go()
+      } catch (e: Exception) { notice = e.message ?: "Couldn't add that" }
+    }
+  }
+
   fun installSkills(url: String) {
     notice = "Looking for skills"
     scope.launch {

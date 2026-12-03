@@ -16,15 +16,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 data class Provider(val id: String, val name: String, val base: String, val model: String, val key: String = "", val on: Boolean = true)
 
-/** Starting points only. Model names change over time, so each one can be edited in Settings. */
-val DefaultProviders = listOf(
-  Provider("groq", "Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
-  Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "meta-llama/llama-3.3-70b-instruct:free"),
-  Provider("cerebras", "Cerebras", "https://api.cerebras.ai/v1", "llama-3.3-70b"),
-  Provider("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.0-flash"),
-  Provider("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-small-latest"),
-  Provider("custom", "Custom endpoint", "http://127.0.0.1:3001/v1", "auto", on = false)
-)
+/** Nexa only talks to FreeLLMAPI. */
+val DefaultProviders = listOf(Provider("freellm", "FreeLLMAPI", "http://127.0.0.1:3001/v1", "auto"))
 
 /** AES-GCM with a key that never leaves the Android Keystore. */
 object Crypto {
@@ -61,6 +54,7 @@ fun providersToJson(l: List<Provider>): String {
 fun providersFromJson(s: String?): List<Provider> = try {
   val a = JSONArray(s ?: "")
   (0 until a.length()).map { val o = a.getJSONObject(it); Provider(o.getString("id"), o.getString("n"), o.getString("b"), o.getString("m"), Crypto.dec(o.optString("k")), o.optBoolean("on", true)) }
+.let { l -> listOf(l.firstOrNull { it.id == "freellm" } ?: DefaultProviders[0]) }
 } catch (e: Exception) { DefaultProviders }
 
 class NoProvider : Exception("no provider")
@@ -70,7 +64,7 @@ object Router {
   private val rest = ConcurrentHashMap<String, Long>()
   suspend fun stream(list: List<Provider>, msgs: org.json.JSONArray, tools: org.json.JSONArray?, onDelta: (String) -> Unit): List<Api.ToolCall> {
     val now = System.currentTimeMillis()
-    val cands = list.filter { it.on && (it.key.isNotEmpty() || it.id == "custom") && (rest[it.id] ?: 0L) < now }
+    val cands = list.filter { it.on && (it.key.isNotEmpty() || it.id == "freellm") && (rest[it.id] ?: 0L) < now }
     if (cands.isEmpty()) throw NoProvider()
     var last: Exception? = null
     for (p in cands) {

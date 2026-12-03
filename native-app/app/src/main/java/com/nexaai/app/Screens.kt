@@ -3,6 +3,10 @@ package com.nexaai.app
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,6 +41,11 @@ fun Root(st: AppState) {
       LaunchedEffect(n) { kotlinx.coroutines.delay(3000); if (st.notice == n) st.notice = null }
       Text(n, color = p.text, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 24.dp, end = 24.dp)
         .clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).padding(horizontal = 18.dp, vertical = 10.dp))
+    }
+    st.confirmReq?.let { c ->
+      AlertDialog(onDismissRequest = { st.confirmReq = null }, title = { Text(c.title) }, text = { Text(c.text) },
+        confirmButton = { TextButton({ st.confirmReq = null; c.onYes() }) { Text(c.yes, color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) } },
+        dismissButton = { TextButton({ st.confirmReq = null }) { Text("Cancel") } })
     }
     st.ask?.let { a ->
       androidx.compose.ui.window.Dialog({ st.answer(2) }) {
@@ -117,24 +126,22 @@ fun Home(st: AppState) {
             Row(Modifier.fillMaxWidth().clip(rs(12)).background(if (c.id == st.current.id) p.surface else p.bg)
               .pressable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
               Text(c.title, color = p.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
-              IconButton({ renaming = c; newName = c.title }) { Icon(Icons.Default.Edit, "Rename", tint = p.muted, modifier = Modifier.size(18.dp)) }
-              IconButton({ st.delete(c) }) { Icon(Icons.Default.Delete, null, tint = p.muted, modifier = Modifier.size(18.dp)) }
+              IconButton({ renaming = c; newName = c.title }) { Lucide("pencil", p.muted, 18.dp) }
+              IconButton({ st.confirm("Delete chat?", "\"${c.title}\" will be removed from this phone.", "Delete") { st.delete(c) } }) { Lucide("trash", p.muted, 18.dp) }
             }
           }
         }
-        Row(Modifier.fillMaxWidth().clip(rs(12)).pressable { screen = 3; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Default.Star, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Skills", color = p.text, fontSize = 15.sp)
-        }
-        Row(Modifier.fillMaxWidth().clip(rs(12)).pressable { screen = 2; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Default.Build, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Connectors", color = p.text, fontSize = 15.sp)
-        }
-        Row(Modifier.fillMaxWidth().clip(rs(12)).pressable { screen = 1; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Default.Settings, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Settings", color = p.text, fontSize = 15.sp)
-        }
+        DrawerRow("compass", "Discover") { screen = 5; scope.launch { drawer.close() } }
+        DrawerRow("sparkles", "Skills") { screen = 3; scope.launch { drawer.close() } }
+        DrawerRow("layout-grid", "Connectors") { screen = 2; scope.launch { drawer.close() } }
+        DrawerRow("square-terminal", "Terminal") { screen = 4; scope.launch { drawer.close() } }
+        DrawerRow("settings", "Settings") { screen = 1; scope.launch { drawer.close() } }
       }
     }
   }) {
-    when (screen) { 1 -> SettingsScreen(st, { screen = 4 }) { screen = 0 }; 2 -> ConnectorsScreen(st) { screen = 0 }; 3 -> SkillsScreen(st) { screen = 0 }; 4 -> LogScreen { screen = 1 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
+    AnimatedContent(screen, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }, label = "screen") { sc ->
+      when (sc) { 1 -> SettingsScreen(st, { screen = 4 }) { screen = 0 }; 2 -> ConnectorsScreen(st) { screen = 0 }; 3 -> SkillsScreen(st) { screen = 0 }; 4 -> LogScreen { screen = 0 }; 5 -> DiscoverScreen(st) { screen = 0 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
+    }
   }
   renaming?.let { c ->
     AlertDialog(onDismissRequest = { renaming = null }, title = { Text("Rename chat") }, text = { Field("Name", newName) { newName = it } },
@@ -159,9 +166,9 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
 
   Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding().statusBarsPadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      IconButton(openDrawer) { Icon(Icons.Default.Menu, "Menu", tint = p.text) }
+      IconButton(openDrawer) { Lucide("menu", p.text, 24.dp) }
       Text(if (c.msgs.isEmpty()) "Nexa" else c.title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
-      IconButton({ st.newChat(); text = "" }) { Icon(Icons.Default.Add, "New chat", tint = p.text) }
+      IconButton({ st.newChat(); text = "" }) { Lucide("plus", p.text, 24.dp) }
     }
     if (c.msgs.isEmpty()) {
       Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
@@ -171,7 +178,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
     } else {
       Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-          items(c.msgs.size) { i -> Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } }
+          items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2) { Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
         }
         Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.bg, androidx.compose.ui.graphics.Color.Transparent))))
       }
@@ -190,7 +197,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
     }
     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
       Box(Modifier.padding(bottom = 2.dp).size(44.dp).clip(rs(48)).border(1.dp, p.line, rs(48)).pressable { pick.launch("*/*") }, contentAlignment = Alignment.Center) {
-        Icon(Icons.Default.Add, "Attach", tint = p.text, modifier = Modifier.size(20.dp))
+        Lucide("plus", p.text, 20.dp)
       }
       Spacer(Modifier.width(8.dp))
       val shape = rs(24)
@@ -209,7 +216,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
       }, contentAlignment = Alignment.Center) {
         if (st.busy) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent))
         else if (mic) MicIcon(p.onAccent)
-        else Icon(Icons.Default.Send, "Send", tint = p.onAccent, modifier = Modifier.size(20.dp))
+        else Lucide("arrow-up", p.onAccent, 20.dp)
       }
     }
   }
@@ -250,63 +257,61 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
   fun save() { st.store.providers = ps; st.store.name = name }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton({ save(); back() }) { Icon(Icons.Default.ArrowBack, "Back", tint = p.text) }
+      IconButton({ save(); back() }) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Settings", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     }
     Spacer(Modifier.height(16.dp))
     Field("Your name", name) { name = it }
-    Text("Providers", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-    Text("Add a key for any provider. Nexa tries them in order and moves on when one is busy.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-    ps.forEachIndexed { i, pr ->
-      val shape = rs(16)
-      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(pr.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-          Switch(pr.on, { ps = ps.toMutableList().also { l -> l[i] = pr.copy(on = it) } })
-        }
-        Spacer(Modifier.height(10.dp))
-        if (pr.id == "custom") Field("Address", pr.base) { v -> ps = ps.toMutableList().also { l -> l[i] = pr.copy(base = v) } }
-        Field("API key", pr.key, secret = true) { v -> ps = ps.toMutableList().also { l -> l[i] = pr.copy(key = v) } }
-        Field("Model", pr.model) { v -> ps = ps.toMutableList().also { l -> l[i] = pr.copy(model = v) } }
+    Text("FreeLLMAPI", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Text("Nexa gets its replies from FreeLLMAPI. Paste the API key from your FreeLLMAPI dashboard.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+    ps.firstOrNull()?.let { fl ->
+      Field("Address", fl.base) { v -> ps = listOf(fl.copy(base = v)) }
+      Field("API key", fl.key, secret = true) { v -> ps = listOf(fl.copy(key = v)) }
+      Field("Model", fl.model) { v -> ps = listOf(fl.copy(model = v)) }
+    }
+    Spacer(Modifier.height(20.dp))
+    Text("Appearance", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(12.dp))
+    Text("Theme", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m) { st.pickMode(m) } } }
+    Spacer(Modifier.height(18.dp))
+    Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+      Accents.forEachIndexed { i, (_, col) ->
+        val sel = st.customAccent == 0 && st.accent == i
+        Box(Modifier.size(38.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(col)).border(if (sel) 3.dp else 1.dp, if (sel) p.text else p.line, rs(48)).pressable { st.setCustomAccent(0); st.pickAccent(i) })
       }
     }
-    Spacer(Modifier.height(8.dp))
-    Text("Corners", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    var accOpen by remember { mutableStateOf(false) }
     Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("Sharp" to 0.2f, "Soft" to 0.6f, "Round" to 1f).forEach { (label, v) ->
-        val sel = kotlin.math.abs(st.round - v) < 0.05f
-        Text(label, color = if (sel) p.onAccent else p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(if (sel) p.accent else p.surface)
-          .border(1.dp, if (sel) p.accent else p.line, rs(40)).pressable { st.pickRound(v) }.padding(horizontal = 18.dp, vertical = 9.dp))
-      }
-    }
-    Spacer(Modifier.height(24.dp))
-    Text("Background", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Chip(if (st.customAccent != 0) "Custom colour on" else "Custom colour", st.customAccent != 0 || accOpen) { accOpen = !accOpen }
+    if (accOpen) ColorPicker(st.customAccent, { st.setCustomAccent(it) }, { st.setCustomAccent(0) })
+    Spacer(Modifier.height(18.dp))
+    Text("Background colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
+    var bgOpen by remember { mutableStateOf(false) }
+    Chip(if (st.customBg != 0) "Custom" else "Default", st.customBg != 0 || bgOpen) { bgOpen = !bgOpen }
+    if (bgOpen) ColorPicker(st.customBg, { st.setCustomBg(it) }, { st.setCustomBg(0) })
+    Spacer(Modifier.height(18.dp))
+    Text("Corner roundness  ${(st.round * 100).toInt()}%", color = p.muted, fontSize = 13.sp)
+    Slider(st.round, { st.round = it }, valueRange = 0f..1.6f, onValueChangeFinished = { st.pickRound(st.round) }, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent))
+    Spacer(Modifier.height(10.dp))
+    Text("Background image", color = p.muted, fontSize = 13.sp)
     Row { TextButton({ pickBg.launch("image/*") }, contentPadding = PaddingValues(end = 16.dp)) { Text("Choose image", color = p.text) }
       if (st.bg != null) TextButton({ st.clearBg() }) { Text("Remove", color = p.muted) } }
     if (st.bg != null) {
       var bl by remember { mutableStateOf(st.store.bgBlur.toFloat()) }
-      Text("Blur", color = p.muted, fontSize = 13.sp)
+      Text("Image blur", color = p.muted, fontSize = 13.sp)
       Slider(bl, { bl = it }, valueRange = 0f..100f, onValueChangeFinished = { st.setBlur(bl.toInt()) }, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent))
-    }
-    Spacer(Modifier.height(16.dp))
-    Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-      Accents.forEachIndexed { i, (_, col) ->
-        Box(Modifier.size(38.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(col)).border(if (st.accent == i) 3.dp else 1.dp, if (st.accent == i) p.text else p.line, rs(48)).pressable { st.pickAccent(i) })
-      }
     }
     Spacer(Modifier.height(28.dp))
     TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
     TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
     TextButton({ save(); openLog() }, contentPadding = PaddingValues(0.dp)) { Text("Activity log", color = p.text) }
-    TextButton({ confirm = true }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+    TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
     Spacer(Modifier.height(16.dp))
     Pill("Save") { save(); back() }
   }
   doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
-  if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Delete all data?") }, text = { Text("This removes every chat and setting on this phone.") },
-    confirmButton = { TextButton({ confirm = false; st.wipe() }) { Text("Delete") } }, dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })
 }
 
 @Composable
@@ -329,7 +334,7 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
   var url by remember { mutableStateOf("") }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton(back) { Icon(Icons.Default.ArrowBack, "Back", tint = p.text) }
+      IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Connectors", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     }
     Text("Let Nexa use your apps. You sign in on the service's own website.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
@@ -350,7 +355,7 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
         }
         Row(Modifier.padding(top = 6.dp)) {
           TextButton({ st.connect(c.id) }, contentPadding = PaddingValues(end = 16.dp)) { Text(if (on) "Sign in again" else "Sign in", color = p.text) }
-          TextButton({ st.removeConn(c) }) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+          TextButton({ st.confirm("Remove ${c.name}?", "Nexa will stop using it and forget your sign-in.", "Remove") { st.removeConn(c) } }) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
         }
       }
     }
@@ -375,7 +380,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit) {
   var body by remember { mutableStateOf("") }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton(back) { Icon(Icons.Default.ArrowBack, "Back", tint = p.text) }
+      IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Skills", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     }
     Text("Skills are instructions Nexa follows. They never run code.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
@@ -389,7 +394,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit) {
           }
           Switch(s.on, { st.toggleSkill(s) })
         }
-        TextButton({ st.removeSkill(s) }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+        TextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
     }
     Spacer(Modifier.height(8.dp))
@@ -413,7 +418,7 @@ fun LogScreen(back: () -> Unit) {
   val p = LocalPal.current
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton(back) { Icon(Icons.Default.ArrowBack, "Back", tint = p.text) }
+      IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Activity log", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
       TextButton({ Log.clear() }) { Text("Clear", color = p.text) }
     }
@@ -423,5 +428,49 @@ fun LogScreen(back: () -> Unit) {
       if (Log.lines.isEmpty()) Text("Nothing yet.", color = p.muted, fontSize = 13.sp)
       Log.lines.forEach { Text(it, color = p.text, fontSize = 12.sp, lineHeight = 18.sp, fontFamily = FontFamily.Monospace) }
     }
+  }
+}
+
+@Composable
+fun Chip(label: String, sel: Boolean, onClick: () -> Unit) {
+  val p = LocalPal.current
+  Text(label, color = if (sel) p.onAccent else p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(if (sel) p.accent else p.surface)
+    .border(1.dp, if (sel) p.accent else p.line, rs(40)).pressable(onClick).padding(horizontal = 18.dp, vertical = 9.dp))
+}
+
+@Composable
+fun DrawerRow(icon: String, label: String, onClick: () -> Unit) {
+  val p = LocalPal.current
+  Row(Modifier.fillMaxWidth().clip(rs(12)).pressable(onClick).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Lucide(icon, p.text, 20.dp); Spacer(Modifier.width(12.dp)); Text(label, color = p.text, fontSize = 15.sp)
+  }
+}
+
+/** Plays a short fade and rise the first time a message shows. */
+@Composable
+fun Appear(animate: Boolean, content: @Composable () -> Unit) {
+  val a = remember { Animatable(if (animate) 0f else 1f) }
+  LaunchedEffect(Unit) { if (animate) a.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
+  Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 18f }) { content() }
+}
+
+@Composable
+fun ColorPicker(value: Int, onChange: (Int) -> Unit, onReset: () -> Unit) {
+  val p = LocalPal.current
+  val init = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(if (value != 0) value else 0xFFD97757.toInt(), it) } }
+  var h by remember { mutableStateOf(init[0]) }
+  var sat by remember { mutableStateOf(init[1]) }
+  var v by remember { mutableStateOf(init[2]) }
+  fun push() { onChange(android.graphics.Color.HSVToColor(floatArrayOf(h, sat, v))) }
+  val cols = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent)
+  Column(Modifier.padding(top = 10.dp)) {
+    Box(Modifier.fillMaxWidth().height(36.dp).clip(rs(12)).background(androidx.compose.ui.graphics.Color(android.graphics.Color.HSVToColor(floatArrayOf(h, sat, v)))).border(1.dp, p.line, rs(12)))
+    Text("Hue", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    Slider(h, { h = it; push() }, valueRange = 0f..360f, colors = cols)
+    Text("Saturation", color = p.muted, fontSize = 12.sp)
+    Slider(sat, { sat = it; push() }, valueRange = 0f..1f, colors = cols)
+    Text("Brightness", color = p.muted, fontSize = 12.sp)
+    Slider(v, { v = it; push() }, valueRange = 0f..1f, colors = cols)
+    TextButton(onReset, contentPadding = PaddingValues(0.dp)) { Text("Reset to default", color = p.muted) }
   }
 }

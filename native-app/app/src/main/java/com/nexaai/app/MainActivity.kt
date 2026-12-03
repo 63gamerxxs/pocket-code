@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     st = Holder.s ?: AppState(Store(applicationContext), applicationContext).also { Holder.s = it }
-    setContent { NexaTheme(st.accent, st.round) { Root(st) } }
+    setContent { NexaTheme(st.accent, st.customAccent, st.customBg, st.themeMode, st.round) { Root(st) } }
     handle(intent)
   }
 

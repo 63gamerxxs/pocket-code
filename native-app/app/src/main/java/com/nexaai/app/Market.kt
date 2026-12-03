@@ -1,0 +1,131 @@
+package com.nexaai.app
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import java.io.IOException
+import java.net.URLEncoder
+
+/** kind: 0 connector, 1 skill, 2 plugin. For connectors a is the address. For skills and plugins a is owner/repo and b is the folder. */
+class DItem(val kind: Int, val name: String, val desc: String, val a: String, val b: String = "", val tag: String = "")
+
+object Market {
+  private var skillCache: List<DItem>? = null
+  private var pluginCache: List<DItem>? = null
+
+  fun connectors(q: String): List<DItem> {
+    val u = "https://registry.modelcontextprotocol.io/v0.1/servers?version=latest&limit=30" + if (q.isNotBlank()) "&search=" + URLEncoder.encode(q.trim(), "UTF-8") else ""
+    val arr = JSONObject(Gh.get(u, "application/json") ?: throw IOException("Couldn't reach the connector list.")).optJSONArray("servers") ?: return emptyList()
+    val seen = HashSet<String>(); val out = ArrayList<DItem>()
+    for (i in 0 until arr.length()) {
+      val o = arr.getJSONObject(i); val s = o.optJSONObject("server") ?: o
+      val rem = s.optJSONArray("remotes") ?: continue
+      var url = ""
+      for (k in 0 until rem.length()) {
+        val r = rem.getJSONObject(k); val u2 = r.optString("url")
+        if (u2.isNotEmpty() && !u2.contains('{') && r.optString("type").contains("http", true) && (url.isEmpty() || r.optString("type").contains("streamable", true))) url = u2
+      }
+      val name = s.optString("name").substringAfterLast('/')
+      if (url.isNotEmpty() && name.isNotEmpty() && seen.add(url)) out.add(DItem(0, name, s.optString("description").take(220), url))
+    }
+    return out
+  }
+
+  suspend fun skills(q: String): List<DItem> {
+    val all = skillCache ?: coroutineScope {
+      val sc = withContext(Dispatchers.IO) { Gh.scan("anthropics", "skills", null, "") }
+      sc.skills.map { path -> async(Dispatchers.IO) {
+        val t = Gh.get("https://raw.githubusercontent.com/anthropics/skills/${sc.b}/${path.replace(" ", "%20")}", "text/plain") ?: return@async null
+        val sk = Gh.parse(t.take(6000), path.substringBeforeLast('/', "skill").substringAfterLast('/'))
+        DItem(1, sk.name, sk.desc.take(300), "anthropics/skills", path.substringBeforeLast('/', ""))
+      } }.awaitAll().filterNotNull()
+    }.also { skillCache = it }
+    val ql = q.trim().lowercase()
+    return all.filter { ql.isEmpty() || (it.name + " " + it.desc).lowercase().contains(ql) }
+  }
+
+  suspend fun plugins(q: String): List<DItem> {
+    val all = pluginCache ?: withContext(Dispatchers.IO) {
+      val j = JSONObject(Gh.get("https://raw.githubusercontent.com/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json", "application/json") ?: throw IOException("Couldn't reach the plugin list."))
+      val arr = j.optJSONArray("plugins") ?: return@withContext emptyList()
+      val out = ArrayList<DItem>()
+      for (i in 0 until arr.length()) {
+        val p = arr.getJSONObject(i); val src = p.opt("source")
+        var repo = ""; var root = ""
+        if (src is String) { repo = "anthropics/claude-plugins-official"; root = src.removePrefix("./").trim('/') }
+        else if (src is JSONObject) {
+          val url = src.optString("url"); val m = Regex("github\\.com[/:]([\\w.-]+)/([\\w.-]+?)(?:\\.git)?/?$").find(url)
+          if (m != null) { repo = m.groupValues[1] + "/" + m.groupValues[2]; root = src.optString("path").removePrefix("./").trim('/') }
+          else if (src.optString("repo").isNotEmpty()) { repo = src.optString("repo"); root = src.optString("path").removePrefix("./").trim('/') }
+        }
+        if (repo.isEmpty()) continue
+        out.add(DItem(2, p.optString("displayName").ifEmpty { p.optString("name") }, p.optString("description").take(300), repo, root, p.optString("category")))
+      }
+      out.sortedBy { it.name.lowercase() }
+    }.also { pluginCache = it }
+    val ql = q.trim().lowercase()
+    return all.filter { ql.isEmpty() || (it.name + " " + it.desc + " " + it.tag).lowercase().contains(ql) }
+  }
+}
+
+@Composable
+fun DiscoverScreen(st: AppState, back: () -> Unit) {
+  val p = LocalPal.current
+  var tab by remember { mutableStateOf(0) }
+  var q by remember { mutableStateOf("") }
+  var items by remember { mutableStateOf<List<DItem>>(emptyList()) }
+  var loading by remember { mutableStateOf(true) }
+  var err by remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(tab, q) {
+    if (q.isNotEmpty()) delay(400)
+    loading = true; err = null
+    try {
+      items = when (tab) { 0 -> withContext(Dispatchers.IO) { Market.connectors(q) }; 1 -> Market.skills(q); else -> Market.plugins(q) }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { items = emptyList(); err = e.message ?: "Couldn't load this list." }
+    loading = false
+  }
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      androidx.compose.material3.IconButton(back) { Lucide("arrow-left", p.text) }
+      Text("Discover", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("Connectors", "Skills", "Plugins").forEachIndexed { i, l -> Chip(l, tab == i) { tab = i } }
+    }
+    Spacer(Modifier.height(12.dp))
+    Field("Search", q) { q = it }
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+      if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PulseLogo(30.dp) }
+      else if (err != null || items.isEmpty()) Text(err ?: "Nothing found.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+      else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+        items(items, key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
+          val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> false }
+          val shape = rs(16)
+          Column(Modifier.fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(d.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+              Spacer(Modifier.width(10.dp))
+              if (added) Text("Added", color = p.muted, fontSize = 14.sp)
+              else Text("Add", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
+                if (d.kind == 0) st.addConn(d.name, d.a) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name)
+              }.padding(horizontal = 18.dp, vertical = 8.dp))
+            }
+            if (d.desc.isNotEmpty()) Text(d.desc, color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.padding(top = 6.dp))
+          }
+        }
+      }
+    }
+  }
+}
