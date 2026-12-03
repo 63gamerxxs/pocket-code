@@ -1,8 +1,6 @@
-name: Build Android APK
+name: Build Android APK (old WebView app, manual only)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 jobs:
   apk:
     runs-on: ubuntu-latest
