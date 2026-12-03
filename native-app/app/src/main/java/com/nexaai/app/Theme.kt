@@ -1,4 +1,4 @@
-package com.nexa.app
+package com.nexaai.app
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.size

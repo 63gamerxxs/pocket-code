@@ -1,4 +1,4 @@
-package com.nexa.app
+package com.nexaai.app
 
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
@@ -13,6 +13,7 @@ import kotlin.coroutines.resumeWithException
 
 /** Streams an OpenAI-compatible chat completion and reports each text piece as it arrives. */
 object Api {
+  class Http(val code: Int) : IOException("HTTP $code")
   private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build()
 
   suspend fun stream(base: String, key: String, model: String, history: List<Msg>, onDelta: (String) -> Unit) =
@@ -28,7 +29,7 @@ object Api {
         override fun onResponse(call: Call, r: Response) {
           r.use {
             try {
-              if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+              if (!r.isSuccessful) throw Http(r.code)
               val src = r.body!!.source()
               while (true) {
                 val line = src.readUtf8Line() ?: break

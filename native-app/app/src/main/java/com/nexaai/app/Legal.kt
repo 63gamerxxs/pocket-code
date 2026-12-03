@@ -1,4 +1,4 @@
-package com.nexa.app
+package com.nexaai.app
 
 const val PRIVACY = """Draft. Edit this so it matches your service before you publish the app.
 

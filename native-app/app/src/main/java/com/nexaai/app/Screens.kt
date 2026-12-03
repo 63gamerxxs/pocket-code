@@ -1,4 +1,4 @@
-package com.nexa.app
+package com.nexaai.app
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -178,13 +178,11 @@ fun Bubble(m: Msg, live: Boolean) {
 @Composable
 fun SettingsScreen(st: AppState, back: () -> Unit) {
   val p = LocalPal.current
-  var base by remember { mutableStateOf(st.store.base) }
-  var key by remember { mutableStateOf(st.store.key) }
-  var model by remember { mutableStateOf(st.store.model) }
+  var ps by remember { mutableStateOf(st.store.providers) }
   var name by remember { mutableStateOf(st.store.name) }
   var doc by remember { mutableStateOf<String?>(null) }
   var confirm by remember { mutableStateOf(false) }
-  fun save() { st.store.base = base; st.store.key = key; st.store.model = model; st.store.name = name }
+  fun save() { st.store.providers = ps; st.store.name = name }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       IconButton({ save(); back() }) { Icon(Icons.Default.ArrowBack, "Back", tint = p.text) }
@@ -192,9 +190,21 @@ fun SettingsScreen(st: AppState, back: () -> Unit) {
     }
     Spacer(Modifier.height(16.dp))
     Field("Your name", name) { name = it }
-    Field("Model address", base) { base = it }
-    Field("API key", key) { key = it }
-    Field("Model", model) { model = it }
+    Text("Providers", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Text("Add a key for any provider. Nexa tries them in order and moves on when one is busy.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+    ps.forEachIndexed { i, pr ->
+      val shape = RoundedCornerShape(16.dp)
+      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(pr.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+          Switch(pr.on, { ps = ps.toMutableList().also { l -> l[i] = pr.copy(on = it) } })
+        }
+        Spacer(Modifier.height(10.dp))
+        if (pr.id == "custom") Field("Address", pr.base) { v -> ps = ps.toMutableList().also { l -> l[i] = pr.copy(base = v) } }
+        Field("API key", pr.key, secret = true) { v -> ps = ps.toMutableList().also { l -> l[i] = pr.copy(key = v) } }
+        Field("Model", pr.model) { v -> ps = ps.toMutableList().also { l -> l[i] = pr.copy(model = v) } }
+      }
+    }
     Spacer(Modifier.height(8.dp))
     Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -215,8 +225,8 @@ fun SettingsScreen(st: AppState, back: () -> Unit) {
 }
 
 @Composable
-fun Field(label: String, value: String, onChange: (String) -> Unit) {
+fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
   val p = LocalPal.current
-  OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp), label = { Text(label) }, singleLine = true, shape = RoundedCornerShape(14.dp),
+  OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp), label = { Text(label) }, singleLine = true, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, shape = RoundedCornerShape(14.dp),
     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.line, focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent))
 }

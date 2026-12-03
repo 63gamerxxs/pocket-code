@@ -1,4 +1,4 @@
-package com.nexa.app
+package com.nexaai.app
 
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
@@ -45,11 +45,13 @@ class AppState(val store: Store) {
       val sb = StringBuilder()
       try {
         withContext(Dispatchers.IO) {
-          Api.stream(store.base, store.key, store.model, asked.msgs) { d -> sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) } }
+          Router.stream(store.providers, asked.msgs) { d -> sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) } }
         }
       } catch (e: CancellationException) {
+      } catch (e: NoProvider) {
+        error = "Add a provider key in Settings to start chatting."
       } catch (e: Exception) {
-        error = "Can't reach the model. Check the address in Settings."
+        error = "Couldn't get a reply. Check your providers in Settings."
       } finally {
         if (sb.isEmpty()) current = current.copy(msgs = current.msgs.dropLast(1)).also { upsert(it) } else setLast(sb.toString())
         busy = false; persist()

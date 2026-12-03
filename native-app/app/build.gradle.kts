@@ -4,9 +4,9 @@ plugins {
   id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-  namespace = "com.nexa.app"
+  namespace = "com.nexaai.app"
   compileSdk = 34
-  defaultConfig { applicationId = "com.nexa.app"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "1.0" }
+  defaultConfig { applicationId = "com.nexaai.app"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "1.0" }
   buildFeatures { compose = true }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = "17" }

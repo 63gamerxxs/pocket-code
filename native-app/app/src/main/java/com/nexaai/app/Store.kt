@@ -1,4 +1,4 @@
-package com.nexa.app
+package com.nexaai.app
 
 import android.content.Context
 import org.json.JSONArray
@@ -12,9 +12,7 @@ const val POLICY_VERSION = "2026-12-03"
 
 class Store(ctx: Context) {
   private val p = ctx.getSharedPreferences("nexa", Context.MODE_PRIVATE)
-  var base: String get() = p.getString("base", "http://127.0.0.1:3001/v1")!!; set(v) = p.edit().putString("base", v.trim().trimEnd('/')).apply()
-  var key: String get() = p.getString("key", "")!!; set(v) = p.edit().putString("key", v.trim()).apply()
-  var model: String get() = p.getString("model", "auto")!!; set(v) = p.edit().putString("model", v.trim()).apply()
+  var providers: List<Provider> get() = providersFromJson(p.getString("providers", null)); set(v) = p.edit().putString("providers", providersToJson(v)).apply()
   var accent: Int get() = p.getInt("accent", 0); set(v) = p.edit().putInt("accent", v).apply()
   var name: String get() = p.getString("name", "")!!; set(v) = p.edit().putString("name", v.trim()).apply()
   var accepted: Boolean get() = p.getString("policy", "") == POLICY_VERSION; set(v) = p.edit().putString("policy", if (v) POLICY_VERSION else "").apply()

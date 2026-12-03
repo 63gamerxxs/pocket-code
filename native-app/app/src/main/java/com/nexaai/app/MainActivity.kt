@@ -1,4 +1,4 @@
-package com.nexa.app
+package com.nexaai.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
