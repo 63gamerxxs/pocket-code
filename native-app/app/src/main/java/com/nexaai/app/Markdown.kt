@@ -98,7 +98,7 @@ fun CodeBlock(lang: String, code: String) {
       Text(lang.ifEmpty { "code" }, color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
       TextButton({ clip.setText(AnnotatedString(code)); copied = true }) { Text(if (copied) "Copied" else "Copy", color = p.muted, fontSize = 12.sp) }
     }
-    Text(code, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
+    Text(if (lang.lowercase() in ShellLangs) highlightShell(code, p) else AnnotatedString(code), color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
       modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 14.dp))
   }
 }

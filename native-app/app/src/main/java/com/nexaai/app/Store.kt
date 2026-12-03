@@ -15,6 +15,8 @@ class Store(ctx: Context) {
   var providers: List<Provider> get() = providersFromJson(p.getString("providers", null)); set(v) = p.edit().putString("providers", providersToJson(v)).apply()
   var connectors: List<Connector> get() = connectorsFromJson(p.getString("connectors", null)); set(v) = p.edit().putString("connectors", connectorsToJson(v)).apply()
   var skills: List<Skill> get() = skillsFromJson(p.getString("skills", null)); set(v) = p.edit().putString("skills", skillsToJson(v)).apply()
+  var bgOn: Boolean get() = p.getBoolean("bgOn", false); set(v) = p.edit().putBoolean("bgOn", v).apply()
+  var bgBlur: Int get() = p.getInt("bgBlur", 40); set(v) = p.edit().putInt("bgBlur", v).apply()
   var accent: Int get() = p.getInt("accent", 0); set(v) = p.edit().putInt("accent", v).apply()
   var name: String get() = p.getString("name", "")!!; set(v) = p.edit().putString("name", v.trim()).apply()
   var accepted: Boolean get() = p.getString("policy", "") == POLICY_VERSION; set(v) = p.edit().putString("policy", if (v) POLICY_VERSION else "").apply()

@@ -12,6 +12,8 @@ import java.util.UUID
 
 class AskReq(val conn: String, val tool: String, val args: String, val answer: CompletableDeferred<Int>)
 
+class Att(val name: String, val text: String?, val dataUrl: String?)
+
 class AppState(val store: Store, private val app: Context) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var job: Job? = null
@@ -19,6 +21,8 @@ class AppState(val store: Store, private val app: Context) {
   val connectors = mutableStateListOf<Connector>().also { it.addAll(store.connectors) }
   val skills = mutableStateListOf<Skill>().also { it.addAll(store.skills) }
   val steps = mutableStateListOf<String>()
+  val pending = mutableStateListOf<Att>()
+  var bg by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
   var current by mutableStateOf(Chat())
   var busy by mutableStateOf(false)
   var error by mutableStateOf<String?>(null)
@@ -27,6 +31,59 @@ class AppState(val store: Store, private val app: Context) {
   var notice by mutableStateOf<String?>(null)
   var accepted by mutableStateOf(store.accepted)
   var accent by mutableStateOf(store.accent)
+
+  init { if (store.bgOn) loadBg() }
+
+  // ---- background image
+  fun loadBg() {
+    scope.launch {
+      val b = withContext(Dispatchers.IO) {
+        try {
+          val f = java.io.File(app.filesDir, "bg.jpg")
+          if (!f.exists()) null else Media.blur(android.graphics.BitmapFactory.decodeFile(f.path), store.bgBlur)
+        } catch (e: Exception) { null }
+      }
+      bg = b?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+    }
+  }
+  fun setBackground(uri: Uri) {
+    scope.launch {
+      try {
+        withContext(Dispatchers.IO) {
+          val b = Media.decode(app, uri, 1280) ?: throw java.io.IOException("bad image")
+          java.io.FileOutputStream(java.io.File(app.filesDir, "bg.jpg")).use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+        }
+        store.bgOn = true; loadBg()
+      } catch (e: Exception) { notice = "Couldn't use that image" }
+    }
+  }
+  fun clearBg() { java.io.File(app.filesDir, "bg.jpg").delete(); store.bgOn = false; bg = null }
+  fun setBlur(v: Int) { store.bgBlur = v; if (store.bgOn) loadBg() }
+
+  // ---- attachments
+  fun attach(uris: List<Uri>) {
+    scope.launch {
+      for (u in uris) {
+        if (pending.size >= 5) { notice = "Up to 5 files at a time"; break }
+        val name = withContext(Dispatchers.IO) { Media.name(app, u) }
+        val mime = app.contentResolver.getType(u) ?: ""
+        if (mime.startsWith("image/")) {
+          val d = withContext(Dispatchers.IO) { Media.dataUrl(app, u) }
+          if (d != null) pending.add(Att(name, null, d)) else notice = "Couldn't read $name"
+        } else {
+          val t = withContext(Dispatchers.IO) { Media.readText(app, u) }
+          if (t != null) pending.add(Att(name, t, null)) else notice = "Nexa can't read $name"
+        }
+      }
+    }
+  }
+
+  fun rename(c: Chat, title: String) {
+    val i = chats.indexOfFirst { it.id == c.id }; if (i < 0) return
+    val n = c.copy(title = title.trim().ifEmpty { c.title }); chats[i] = n
+    if (current.id == c.id) current = n
+    persist()
+  }
 
   private fun upsert(c: Chat) { val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = c else chats.add(0, c) }
   private fun persist() = store.saveChats(chats.toList())
@@ -43,7 +100,7 @@ class AppState(val store: Store, private val app: Context) {
     if (current.id == c.id) current = Chat()
   }
   fun wipe() {
-    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); current = Chat(); accepted = false; accent = 0; error = null
+    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; accent = 0; error = null
   }
   fun stop() { job?.cancel() }
 
@@ -159,10 +216,15 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   fun send(text: String) {
-    val t = text.trim(); if (t.isEmpty() || busy) return
+    val t = text.trim(); if ((t.isEmpty() && pending.isEmpty()) || busy) return
     error = null; steps.clear()
+    val files = pending.toList(); pending.clear()
+    val imgs = files.filter { it.dataUrl != null }
+    var shown = t
+    files.forEach { f -> shown += if (f.text != null) "\n\nFile: ${f.name}\n```\n${f.text}\n```" else "\n\n[Image: ${f.name}]" }
+    shown = shown.trim()
     val first = current.msgs.isEmpty()
-    val asked = current.copy(title = if (first) t.take(40) else current.title, msgs = current.msgs + Msg("user", t))
+    val asked = current.copy(title = if (first) t.ifEmpty { files.first().name }.take(40) else current.title, msgs = current.msgs + Msg("user", shown))
     current = asked.copy(msgs = asked.msgs + Msg("assistant", "")); upsert(current)
     busy = true
 
@@ -180,7 +242,15 @@ class AppState(val store: Store, private val app: Context) {
       val sb = StringBuilder()
       try {
         val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt()))
-        asked.msgs.forEach { msgs.put(JSONObject().put("role", it.role).put("content", it.text)) }
+        asked.msgs.forEachIndexed { i, m ->
+          val o = JSONObject().put("role", m.role)
+          if (i == asked.msgs.lastIndex && imgs.isNotEmpty()) {
+            val parts = JSONArray().put(JSONObject().put("type", "text").put("text", m.text))
+            imgs.forEach { parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", it.dataUrl))) }
+            o.put("content", parts)
+          } else o.put("content", m.text)
+          msgs.put(o)
+        }
         var round = 0
         while (round++ < 6) {
           activity = if (round == 1) "Thinking" else "Weighing the result"

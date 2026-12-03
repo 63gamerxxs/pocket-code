@@ -2,6 +2,7 @@ package com.nexaai.app
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +31,7 @@ import java.util.Calendar
 fun Root(st: AppState) {
   val p = LocalPal.current
   Box(Modifier.fillMaxSize().background(p.bg)) {
+    st.bg?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop); Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.6f))) }
     if (!st.accepted) Gate(st) else Home(st)
     st.notice?.let { n ->
       LaunchedEffect(n) { kotlinx.coroutines.delay(3000); if (st.notice == n) st.notice = null }
@@ -96,6 +98,9 @@ fun Home(st: AppState) {
   val drawer = rememberDrawerState(DrawerValue.Closed)
   val scope = rememberCoroutineScope()
   var screen by remember { mutableStateOf(0) }
+  var q by remember { mutableStateOf("") }
+  var renaming by remember { mutableStateOf<Chat?>(null) }
+  var newName by remember { mutableStateOf("") }
   ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = true, drawerContent = {
     ModalDrawerSheet(drawerContainerColor = p.bg, modifier = Modifier.width(310.dp)) {
       Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
@@ -103,11 +108,14 @@ fun Home(st: AppState) {
         Spacer(Modifier.height(18.dp))
         Pill("New chat") { st.newChat(); screen = 0; scope.launch { drawer.close() } }
         Spacer(Modifier.height(14.dp))
+        Field("Search chats", q) { q = it }
+        val shown = st.chats.filter { q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) } }
         LazyColumn(Modifier.weight(1f)) {
-          items(st.chats, key = { it.id }) { c ->
+          items(shown, key = { it.id }) { c ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (c.id == st.current.id) p.surface else p.bg)
               .clickable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
               Text(c.title, color = p.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+              IconButton({ renaming = c; newName = c.title }) { Icon(Icons.Default.Edit, "Rename", tint = p.muted, modifier = Modifier.size(18.dp)) }
               IconButton({ st.delete(c) }) { Icon(Icons.Default.Delete, null, tint = p.muted, modifier = Modifier.size(18.dp)) }
             }
           }
@@ -126,6 +134,10 @@ fun Home(st: AppState) {
   }) {
     when (screen) { 1 -> SettingsScreen(st, { screen = 4 }) { screen = 0 }; 2 -> ConnectorsScreen(st) { screen = 0 }; 3 -> SkillsScreen(st) { screen = 0 }; 4 -> LogScreen { screen = 1 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
   }
+  renaming?.let { c ->
+    AlertDialog(onDismissRequest = { renaming = null }, title = { Text("Rename chat") }, text = { Field("Name", newName) { newName = it } },
+      confirmButton = { TextButton({ st.rename(c, newName); renaming = null }) { Text("Save") } }, dismissButton = { TextButton({ renaming = null }) { Text("Cancel") } })
+  }
 }
 
 @Composable
@@ -136,6 +148,11 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
   var text by remember { mutableStateOf("") }
   val hello = remember(c.id) { Greetings.pick(st.store.name) }
   val total = c.msgs.sumOf { it.text.length }
+  val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { st.attach(it) }
+  val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+    val t = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+    if (t != null) text = (text + " " + t).trim()
+  }
   LaunchedEffect(c.msgs.size, total) { if (c.msgs.isNotEmpty()) list.scrollToItem(c.msgs.size - 1) }
 
   Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding().statusBarsPadding()) {
@@ -164,15 +181,32 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
       }
     }
     st.error?.let { Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+    if (st.pending.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      st.pending.toList().forEach { f ->
+        Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(50)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(50)).clickable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
+      }
+    }
     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
+      Box(Modifier.padding(bottom = 2.dp).size(44.dp).clip(CircleShape).border(1.dp, p.line, CircleShape).clickable { pick.launch("*/*") }, contentAlignment = Alignment.Center) {
+        Icon(Icons.Default.Add, "Attach", tint = p.text, modifier = Modifier.size(20.dp))
+      }
+      Spacer(Modifier.width(8.dp))
       val shape = RoundedCornerShape(24.dp)
       Box(Modifier.weight(1f).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(horizontal = 18.dp, vertical = 13.dp)) {
         if (text.isEmpty()) Text("Message Nexa", color = p.muted, fontSize = 16.sp)
         BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6)
       }
       Spacer(Modifier.width(8.dp))
-      Box(Modifier.size(48.dp).clip(CircleShape).background(p.accent).clickable { if (st.busy) st.stop() else { st.send(text); text = "" } }, contentAlignment = Alignment.Center) {
+      val mic = text.isEmpty() && !st.busy && st.pending.isEmpty()
+      Box(Modifier.size(48.dp).clip(CircleShape).background(p.accent).clickable {
+        if (st.busy) st.stop()
+        else if (mic) {
+          try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
+          catch (e: Exception) { st.notice = "Voice input isn't available on this phone" }
+        } else { st.send(text); text = "" }
+      }, contentAlignment = Alignment.Center) {
         if (st.busy) Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(p.onAccent))
+        else if (mic) MicIcon(p.onAccent)
         else Icon(Icons.Default.Send, "Send", tint = p.onAccent, modifier = Modifier.size(20.dp))
       }
     }
@@ -208,6 +242,7 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
   val p = LocalPal.current
   var ps by remember { mutableStateOf(st.store.providers) }
   var name by remember { mutableStateOf(st.store.name) }
+  val pickBg = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u -> u?.let { st.setBackground(it) } }
   var doc by remember { mutableStateOf<String?>(null) }
   var confirm by remember { mutableStateOf(false) }
   fun save() { st.store.providers = ps; st.store.name = name }
@@ -234,6 +269,15 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
       }
     }
     Spacer(Modifier.height(8.dp))
+    Text("Background", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Row { TextButton({ pickBg.launch("image/*") }, contentPadding = PaddingValues(end = 16.dp)) { Text("Choose image", color = p.text) }
+      if (st.bg != null) TextButton({ st.clearBg() }) { Text("Remove", color = p.muted) } }
+    if (st.bg != null) {
+      var bl by remember { mutableStateOf(st.store.bgBlur.toFloat()) }
+      Text("Blur", color = p.muted, fontSize = 13.sp)
+      Slider(bl, { bl = it }, valueRange = 0f..100f, onValueChangeFinished = { st.setBlur(bl.toInt()) }, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent))
+    }
+    Spacer(Modifier.height(16.dp))
     Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
       Accents.forEachIndexed { i, (_, col) ->
