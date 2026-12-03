@@ -13,6 +13,7 @@ const val POLICY_VERSION = "2026-12-03"
 class Store(ctx: Context) {
   private val p = ctx.getSharedPreferences("nexa", Context.MODE_PRIVATE)
   var providers: List<Provider> get() = providersFromJson(p.getString("providers", null)); set(v) = p.edit().putString("providers", providersToJson(v)).apply()
+  var connectors: List<Connector> get() = connectorsFromJson(p.getString("connectors", null)); set(v) = p.edit().putString("connectors", connectorsToJson(v)).apply()
   var accent: Int get() = p.getInt("accent", 0); set(v) = p.edit().putInt("accent", v).apply()
   var name: String get() = p.getString("name", "")!!; set(v) = p.edit().putString("name", v.trim()).apply()
   var accepted: Boolean get() = p.getString("policy", "") == POLICY_VERSION; set(v) = p.edit().putString("policy", if (v) POLICY_VERSION else "").apply()

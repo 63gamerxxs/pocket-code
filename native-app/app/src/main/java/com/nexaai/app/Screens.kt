@@ -31,6 +31,26 @@ fun Root(st: AppState) {
   val p = LocalPal.current
   Box(Modifier.fillMaxSize().background(p.bg)) {
     if (!st.accepted) Gate(st) else Home(st)
+    st.notice?.let { n ->
+      LaunchedEffect(n) { kotlinx.coroutines.delay(3000); if (st.notice == n) st.notice = null }
+      Text(n, color = p.text, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 24.dp, end = 24.dp)
+        .clip(RoundedCornerShape(50)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 10.dp))
+    }
+    st.ask?.let { a ->
+      androidx.compose.ui.window.Dialog({ st.answer(2) }) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(22.dp)) {
+          Text("Allow ${a.conn}?", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+          Spacer(Modifier.height(8.dp))
+          Text("Nexa wants to use ${a.tool}.", color = p.muted, fontSize = 14.sp)
+          if (a.args != "{}") { Spacer(Modifier.height(10.dp)); Text(a.args, color = p.muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 4) }
+          Spacer(Modifier.height(18.dp))
+          Pill("Allow once") { st.answer(0) }
+          Spacer(Modifier.height(10.dp))
+          Pill("Always allow") { st.answer(1) }
+          TextButton({ st.answer(2) }, Modifier.fillMaxWidth()) { Text("Deny", color = p.text) }
+        }
+      }
+    }
   }
 }
 
@@ -81,30 +101,33 @@ fun Home(st: AppState) {
   val p = LocalPal.current
   val drawer = rememberDrawerState(DrawerValue.Closed)
   val scope = rememberCoroutineScope()
-  var settings by remember { mutableStateOf(false) }
+  var screen by remember { mutableStateOf(0) }
   ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = true, drawerContent = {
     ModalDrawerSheet(drawerContainerColor = p.bg, modifier = Modifier.width(310.dp)) {
       Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Logo(32.dp); Spacer(Modifier.width(12.dp)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
         Spacer(Modifier.height(18.dp))
-        Pill("New chat") { st.newChat(); settings = false; scope.launch { drawer.close() } }
+        Pill("New chat") { st.newChat(); screen = 0; scope.launch { drawer.close() } }
         Spacer(Modifier.height(14.dp))
         LazyColumn(Modifier.weight(1f)) {
           items(st.chats, key = { it.id }) { c ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (c.id == st.current.id) p.surface else p.bg)
-              .clickable { st.open(c); settings = false; scope.launch { drawer.close() } }.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+              .clickable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
               Text(c.title, color = p.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
               IconButton({ st.delete(c) }) { Icon(Icons.Default.Delete, null, tint = p.muted, modifier = Modifier.size(18.dp)) }
             }
           }
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { settings = true; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { screen = 2; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+          Icon(Icons.Default.Build, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Connectors", color = p.text, fontSize = 15.sp)
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { screen = 1; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Default.Settings, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Settings", color = p.text, fontSize = 15.sp)
         }
       }
     }
   }) {
-    if (settings) SettingsScreen(st) { settings = false } else ChatScreen(st) { scope.launch { drawer.open() } }
+    when (screen) { 1 -> SettingsScreen(st) { screen = 0 }; 2 -> ConnectorsScreen(st) { screen = 0 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
   }
 }
 
@@ -134,6 +157,12 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
         items(c.msgs.size) { i -> Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex) }
       }
     }
+    if (st.busy && (st.steps.isNotEmpty() || st.activity != null)) {
+      Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+        st.steps.takeLast(4).forEach { Text("Used $it", color = p.muted, fontSize = 13.sp, maxLines = 1) }
+        st.activity?.let { Row(verticalAlignment = Alignment.CenterVertically) { PulseLogo(16.dp); Spacer(Modifier.width(8.dp)); Text(it, color = p.text, fontSize = 13.sp, maxLines = 1) } }
+      }
+    }
     st.error?.let { Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
       val shape = RoundedCornerShape(24.dp)
@@ -159,8 +188,7 @@ fun Bubble(m: Msg, live: Boolean) {
     return
   }
   if (m.text.isEmpty() && live) {
-    val a by rememberInfiniteTransition(label = "t").animateFloat(0.35f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
-    Logo(26.dp, Modifier.graphicsLayer { alpha = a }); return
+    PulseLogo(26.dp); return
   }
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     m.text.split("```").forEachIndexed { i, part ->
@@ -229,4 +257,55 @@ fun Field(label: String, value: String, secret: Boolean = false, onChange: (Stri
   val p = LocalPal.current
   OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp), label = { Text(label) }, singleLine = true, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, shape = RoundedCornerShape(14.dp),
     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.line, focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent))
+}
+
+@Composable
+fun PulseLogo(size: androidx.compose.ui.unit.Dp) {
+  val a by rememberInfiniteTransition(label = "t").animateFloat(0.35f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
+  Logo(size, Modifier.graphicsLayer { alpha = a })
+}
+
+@Composable
+fun ConnectorsScreen(st: AppState, back: () -> Unit) {
+  val p = LocalPal.current
+  var name by remember { mutableStateOf("") }
+  var url by remember { mutableStateOf("") }
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      IconButton(back) { Icon(Icons.Default.ArrowBack, "Back", tint = p.text) }
+      Text("Connectors", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    }
+    Text("Let Nexa use your apps. You sign in on the service's own website.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
+    st.connectors.forEach { c ->
+      val shape = RoundedCornerShape(16.dp)
+      val on = c.tools.isNotEmpty()
+      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
+        Text(c.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(if (on) "Connected · ${c.tools.size} tools" else "Sign in needed", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+        Text("When Nexa wants to use it", color = p.muted, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          listOf("ask" to "Ask", "always" to "Always", "never" to "Never").forEach { (k, label) ->
+            val sel = c.perm == k
+            Text(label, color = if (sel) p.onAccent else p.text, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(50)).background(if (sel) p.accent else p.bg)
+              .border(1.dp, if (sel) p.accent else p.line, RoundedCornerShape(50)).clickable { st.setPerm(c, k) }.padding(horizontal = 16.dp, vertical = 8.dp))
+          }
+        }
+        Row(Modifier.padding(top = 6.dp)) {
+          TextButton({ st.connect(c.id) }, contentPadding = PaddingValues(end = 16.dp)) { Text(if (on) "Sign in again" else "Sign in", color = p.text) }
+          TextButton({ st.removeConn(c) }) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+        }
+      }
+    }
+    Spacer(Modifier.height(8.dp))
+    Text("Add a connector", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(12.dp))
+    Field("Name", name) { name = it }
+    Field("Address", url) { url = it }
+    Row { listOf("Notion" to "https://mcp.notion.com/mcp", "Linear" to "https://mcp.linear.app/mcp").forEach { (n, u) ->
+      TextButton({ name = n; url = u }, contentPadding = PaddingValues(end = 16.dp)) { Text(n, color = p.muted) } } }
+    Spacer(Modifier.height(8.dp))
+    Pill("Add connector") { st.addConn(name, url); name = ""; url = "" }
+    Spacer(Modifier.height(24.dp))
+  }
 }

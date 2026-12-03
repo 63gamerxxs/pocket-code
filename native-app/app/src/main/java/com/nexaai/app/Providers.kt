@@ -68,14 +68,14 @@ class NoProvider : Exception("no provider")
 /** Tries providers in order. A rate-limited or failing one is skipped and rested for a minute. */
 object Router {
   private val rest = ConcurrentHashMap<String, Long>()
-  suspend fun stream(list: List<Provider>, history: List<Msg>, onDelta: (String) -> Unit) {
+  suspend fun stream(list: List<Provider>, msgs: org.json.JSONArray, tools: org.json.JSONArray?, onDelta: (String) -> Unit): List<Api.ToolCall> {
     val now = System.currentTimeMillis()
     val cands = list.filter { it.on && (it.key.isNotEmpty() || it.id == "custom") && (rest[it.id] ?: 0L) < now }
     if (cands.isEmpty()) throw NoProvider()
     var last: Exception? = null
     for (p in cands) {
       var started = false
-      try { Api.stream(p.base, p.key, p.model, history) { started = true; onDelta(it) }; return }
+      try { return Api.stream(p.base, p.key, p.model, msgs, tools) { started = true; onDelta(it) } }
       catch (e: CancellationException) { throw e }
       catch (e: Exception) { if (started) throw e; last = e; rest[p.id] = System.currentTimeMillis() + 60_000 }
     }

@@ -1,15 +1,29 @@
 package com.nexaai.app
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
 
-class AppState(val store: Store) {
+class AskReq(val conn: String, val tool: String, val args: String, val answer: CompletableDeferred<Int>)
+
+class AppState(val store: Store, private val app: Context) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var job: Job? = null
   val chats = mutableStateListOf<Chat>().also { it.addAll(store.loadChats()) }
+  val connectors = mutableStateListOf<Connector>().also { it.addAll(store.connectors) }
+  val steps = mutableStateListOf<String>()
   var current by mutableStateOf(Chat())
   var busy by mutableStateOf(false)
   var error by mutableStateOf<String?>(null)
+  var activity by mutableStateOf<String?>(null)
+  var ask by mutableStateOf<AskReq?>(null)
+  var notice by mutableStateOf<String?>(null)
   var accepted by mutableStateOf(store.accepted)
   var accent by mutableStateOf(store.accent)
 
@@ -27,25 +41,139 @@ class AppState(val store: Store) {
     chats.removeAll { it.id == c.id }; persist()
     if (current.id == c.id) current = Chat()
   }
-  fun wipe() { job?.cancel(); busy = false; store.wipe(); chats.clear(); current = Chat(); accepted = false; accent = 0; error = null }
+  fun wipe() {
+    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); current = Chat(); accepted = false; accent = 0; error = null
+  }
   fun stop() { job?.cancel() }
+  fun answer(r: Int) { ask?.answer?.complete(r) }
 
+  // ---- connectors
+  private fun saveConns() { store.connectors = connectors.toList() }
+  private fun upConn(c: Connector) { val i = connectors.indexOfFirst { it.id == c.id }; if (i >= 0) connectors[i] = c else connectors.add(c); saveConns() }
+  private fun conn(id: String) = connectors.firstOrNull { it.id == id }
+  fun removeConn(c: Connector) { connectors.removeAll { it.id == c.id }; saveConns() }
+  fun setPerm(c: Connector, perm: String) { conn(c.id)?.let { upConn(it.copy(perm = perm)) } }
+
+  fun addConn(name: String, url: String) {
+    val u = url.trim()
+    val h = u.toHttpUrlOrNull()
+    if (h == null) { notice = "Enter an address that starts with https://"; return }
+    val c = Connector(UUID.randomUUID().toString().take(6), name.trim().ifEmpty { h.host }, u)
+    upConn(c); probe(c)
+  }
+
+  /** Runs a blocking call, refreshing the sign-in once if the service says it has expired. */
+  private fun <T> withAuth(id: String, block: (Connector) -> T): T {
+    val c = conn(id) ?: throw AuthNeeded()
+    try { return block(c) } catch (e: AuthNeeded) {
+      val r = Oauth.refresh(c) ?: throw e
+      scope.launch { upConn(r) }
+      return block(r)
+    }
+  }
+
+  fun probe(c: Connector) {
+    scope.launch {
+      try {
+        val tools = withContext(Dispatchers.IO) { withAuth(c.id) { Mcp.listTools(it) } }
+        conn(c.id)?.let { upConn(it.copy(tools = tools)) }; notice = "${c.name} is connected"
+      } catch (e: AuthNeeded) { connect(c.id) } catch (e: Exception) { notice = "Couldn't reach ${c.name}" }
+    }
+  }
+
+  /** Opens the service's sign-in page in the phone's browser. */
+  fun connect(id: String) {
+    val c = conn(id) ?: return
+    scope.launch {
+      try {
+        val (c2, url) = withContext(Dispatchers.IO) { Oauth.begin(c) }
+        upConn(c2)
+        app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (e: Exception) { notice = e.message ?: "Couldn't start sign-in" }
+    }
+  }
+
+  fun onRedirect(uri: Uri) {
+    val state = uri.getQueryParameter("state"); val code = uri.getQueryParameter("code")
+    val c = connectors.firstOrNull { it.ps.isNotEmpty() && it.ps == state }
+    if (c == null || code == null) { notice = "Sign-in didn't finish"; return }
+    scope.launch {
+      try {
+        val c2 = withContext(Dispatchers.IO) { Oauth.finish(c, code) }
+        upConn(c2)
+        val tools = withContext(Dispatchers.IO) { Mcp.listTools(c2) }
+        upConn(c2.copy(tools = tools)); notice = "${c.name} is connected"
+      } catch (e: Exception) { notice = "Couldn't finish signing in to ${c.name}" }
+    }
+  }
+
+  private suspend fun askUser(c: Connector, tool: String, args: JSONObject): Int {
+    val d = CompletableDeferred<Int>(); ask = AskReq(c.name, tool, args.toString().take(300), d)
+    try { return d.await() } finally { ask = null }
+  }
+
+  // ---- chat
   private fun setLast(t: String) {
     current = current.copy(msgs = current.msgs.dropLast(1) + Msg("assistant", t)); upsert(current)
   }
 
   fun send(text: String) {
     val t = text.trim(); if (t.isEmpty() || busy) return
-    error = null
+    error = null; steps.clear()
     val first = current.msgs.isEmpty()
     val asked = current.copy(title = if (first) t.take(40) else current.title, msgs = current.msgs + Msg("user", t))
     current = asked.copy(msgs = asked.msgs + Msg("assistant", "")); upsert(current)
     busy = true
+
+    val map = HashMap<String, Pair<Connector, Tool>>(); val tools = JSONArray()
+    connectors.filter { it.perm != "never" && it.tools.isNotEmpty() }.forEach { c ->
+      c.tools.forEach { tl ->
+        val fn = "${c.id}_${tl.name}".replace(Regex("[^A-Za-z0-9_-]"), "_").take(64)
+        map[fn] = c to tl
+        val params = try { JSONObject(tl.schema) } catch (e: Exception) { JSONObject().put("type", "object").put("properties", JSONObject()) }
+        tools.put(JSONObject().put("type", "function").put("function", JSONObject().put("name", fn).put("description", tl.desc.take(500)).put("parameters", params)))
+      }
+    }
+
     job = scope.launch {
       val sb = StringBuilder()
       try {
-        withContext(Dispatchers.IO) {
-          Router.stream(store.providers, asked.msgs) { d -> sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) } }
+        val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", "You are Nexa, a helpful assistant."))
+        asked.msgs.forEach { msgs.put(JSONObject().put("role", it.role).put("content", it.text)) }
+        var round = 0
+        while (round++ < 6) {
+          activity = if (round == 1) "Thinking" else "Weighing the result"
+          val rt = StringBuilder()
+          val calls = withContext(Dispatchers.IO) {
+            Router.stream(store.providers, msgs, if (map.isEmpty()) null else tools) { d ->
+              rt.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) }
+            }
+          }
+          if (calls.isEmpty()) break
+          val tc = JSONArray()
+          calls.forEach { tc.put(JSONObject().put("id", it.id).put("type", "function").put("function", JSONObject().put("name", it.name).put("arguments", it.args.ifBlank { "{}" }))) }
+          msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString()).put("tool_calls", tc))
+          for (call in calls) {
+            val hit = map[call.name]
+            var result: String
+            if (hit == null) result = "That tool isn't available."
+            else {
+              val (c0, tl) = hit
+              val c = conn(c0.id) ?: c0
+              val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
+              var ok = c.perm == "always"
+              if (!ok) when (askUser(c, tl.name, args)) { 0 -> ok = true; 1 -> { ok = true; setPerm(c, "always") } }
+              if (!ok) result = "The user did not allow this action."
+              else {
+                activity = "Using ${c.name}: ${tl.name}"
+                result = try { withContext(Dispatchers.IO) { withAuth(c.id) { Mcp.callTool(it, tl.name, args) } } }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { "The tool failed: ${e.message}" }
+                steps.add("${c.name} · ${tl.name}")
+              }
+            }
+            msgs.put(JSONObject().put("role", "tool").put("tool_call_id", call.id).put("content", result.take(12000)))
+          }
         }
       } catch (e: CancellationException) {
       } catch (e: NoProvider) {
@@ -54,7 +182,7 @@ class AppState(val store: Store) {
         error = "Couldn't get a reply. Check your providers in Settings."
       } finally {
         if (sb.isEmpty()) current = current.copy(msgs = current.msgs.dropLast(1)).also { upsert(it) } else setLast(sb.toString())
-        busy = false; persist()
+        busy = false; activity = null; persist()
       }
     }
   }
