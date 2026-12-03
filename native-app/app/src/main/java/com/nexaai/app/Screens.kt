@@ -279,18 +279,18 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
       Accents.forEachIndexed { i, (_, col) ->
         val sel = st.customAccent == 0 && st.accent == i
-        Box(Modifier.size(38.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(col)).border(if (sel) 3.dp else 1.dp, if (sel) p.text else p.line, rs(48)).pressable { st.setCustomAccent(0); st.pickAccent(i) })
+        Box(Modifier.size(38.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(col)).border(if (sel) 3.dp else 1.dp, if (sel) p.text else p.line, rs(48)).pressable { st.pickCustomAccent(0); st.pickAccent(i) })
       }
     }
     var accOpen by remember { mutableStateOf(false) }
     Spacer(Modifier.height(10.dp))
     Chip(if (st.customAccent != 0) "Custom colour on" else "Custom colour", st.customAccent != 0 || accOpen) { accOpen = !accOpen }
-    if (accOpen) ColorPicker(st.customAccent, { st.setCustomAccent(it) }, { st.setCustomAccent(0) })
+    if (accOpen) ColorPicker(st.customAccent, { st.pickCustomAccent(it) }, { st.pickCustomAccent(0) })
     Spacer(Modifier.height(18.dp))
     Text("Background colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
     var bgOpen by remember { mutableStateOf(false) }
     Chip(if (st.customBg != 0) "Custom" else "Default", st.customBg != 0 || bgOpen) { bgOpen = !bgOpen }
-    if (bgOpen) ColorPicker(st.customBg, { st.setCustomBg(it) }, { st.setCustomBg(0) })
+    if (bgOpen) ColorPicker(st.customBg, { st.pickCustomBg(it) }, { st.pickCustomBg(0) })
     Spacer(Modifier.height(18.dp))
     Text("Corner roundness  ${(st.round * 100).toInt()}%", color = p.muted, fontSize = 13.sp)
     Slider(st.round, { st.round = it }, valueRange = 0f..1.6f, onValueChangeFinished = { st.pickRound(st.round) }, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent))

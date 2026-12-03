@@ -100,8 +100,8 @@ class AppState(val store: Store, private val app: Context) {
   fun pickAccent(i: Int) { store.accent = i; accent = i }
   fun pickRound(v: Float) { store.round = v; round = v }
   fun pickMode(m: Int) { store.themeMode = m; themeMode = m }
-  fun setCustomAccent(c: Int) { store.customAccent = c; customAccent = c }
-  fun setCustomBg(c: Int) { store.customBg = c; customBg = c }
+  fun pickCustomAccent(c: Int) { store.customAccent = c; customAccent = c }
+  fun pickCustomBg(c: Int) { store.customBg = c; customBg = c }
   fun confirm(title: String, text: String, yes: String, onYes: () -> Unit) { confirmReq = Confirm(title, text, yes, onYes) }
 
   /** A new chat only joins the history once something is sent in it. */
