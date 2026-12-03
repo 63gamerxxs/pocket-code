@@ -17,7 +17,7 @@ class AppState(val store: Store) {
   private fun persist() = store.saveChats(chats.toList())
 
   fun accept() { store.accepted = true; accepted = true }
-  fun setAccent(i: Int) { store.accent = i; accent = i }
+  fun pickAccent(i: Int) { store.accent = i; accent = i }
 
   /** A new chat only joins the history once something is sent in it. */
   fun newChat() { if (!busy && current.msgs.isNotEmpty()) current = Chat(); error = null }

@@ -199,7 +199,7 @@ fun SettingsScreen(st: AppState, back: () -> Unit) {
     Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
       Accents.forEachIndexed { i, (_, col) ->
-        Box(Modifier.size(38.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(col)).border(if (st.accent == i) 3.dp else 1.dp, if (st.accent == i) p.text else p.line, CircleShape).clickable { st.setAccent(i) })
+        Box(Modifier.size(38.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(col)).border(if (st.accent == i) 3.dp else 1.dp, if (st.accent == i) p.text else p.line, CircleShape).clickable { st.pickAccent(i) })
       }
     }
     Spacer(Modifier.height(28.dp))
