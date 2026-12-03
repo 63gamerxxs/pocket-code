@@ -46,6 +46,16 @@ class AppState(val store: Store, private val app: Context) {
     job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); current = Chat(); accepted = false; accent = 0; error = null
   }
   fun stop() { job?.cancel() }
+
+  /** Asks the same question again and replaces the last reply. */
+  fun regenerate() {
+    if (busy) return
+    val m = current.msgs
+    if (m.size < 2 || m.last().role != "assistant" || m[m.size - 2].role != "user") return
+    val q = m[m.size - 2].text
+    current = current.copy(msgs = m.dropLast(2)); upsert(current)
+    send(q)
+  }
   fun answer(r: Int) { ask?.answer?.complete(r) }
 
   // ---- connectors

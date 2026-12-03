@@ -150,8 +150,11 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
         Text(hello, color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Medium)
       }
     } else {
-      LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        items(c.msgs.size) { i -> Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex) }
+      Box(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+          items(c.msgs.size) { i -> Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } }
+        }
+        Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.bg, androidx.compose.ui.graphics.Color.Transparent))))
       }
     }
     if (st.busy && (st.steps.isNotEmpty() || st.activity != null)) {
@@ -177,25 +180,25 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
 }
 
 @Composable
-fun Bubble(m: Msg, live: Boolean) {
+fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
   val p = LocalPal.current
+  val clip = androidx.compose.ui.platform.LocalClipboardManager.current
   if (m.role == "user") {
     val shape = RoundedCornerShape(18.dp)
-    Text(m.text, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(horizontal = 16.dp, vertical = 12.dp))
+    var exp by remember { mutableStateOf(false) }
+    val long = m.text.length > 400 || m.text.count { it == '\n' } > 7
+    Column(Modifier.clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(horizontal = 16.dp, vertical = 12.dp)) {
+      Text(m.text, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.clickable { exp = !exp }.padding(top = 8.dp))
+    }
     return
   }
-  if (m.text.isEmpty() && live) {
-    PulseLogo(26.dp); return
-  }
-  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    m.text.split("```").forEachIndexed { i, part ->
-      if (i % 2 == 0) { if (part.isNotBlank()) Text(part.trim(), color = p.text, fontSize = 16.sp, lineHeight = 25.sp) }
-      else {
-        val code = part.substringAfter('\n', part).trimEnd()
-        val shape = RoundedCornerShape(12.dp)
-        Text(code, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace,
-          modifier = Modifier.fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape).horizontalScroll(rememberScrollState()).padding(14.dp), softWrap = false)
-      }
+  if (m.text.isEmpty() && live) { PulseLogo(26.dp); return }
+  Column {
+    MdText(m.text)
+    if (!live) Row(Modifier.padding(top = 2.dp)) {
+      TextButton({ clip.setText(androidx.compose.ui.text.AnnotatedString(m.text)) }, contentPadding = PaddingValues(end = 14.dp)) { Text("Copy", color = p.muted, fontSize = 13.sp) }
+      if (canRetry) TextButton(onRetry, contentPadding = PaddingValues(0.dp)) { Text("Retry", color = p.muted, fontSize = 13.sp) }
     }
   }
 }
