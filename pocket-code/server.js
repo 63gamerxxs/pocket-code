@@ -1252,6 +1252,16 @@ async function marketPlugins(q, cat, page) {
   const per = 30, pg = Math.max(1, +page || 1);
   return { total: r.length, cats, items: r.slice((pg - 1) * per, pg * per).map(({ repo, root, ...p }) => ({ ...p, ok: !!repo })), more: r.length > pg * per };
 }
+// Does this plugin ship code that would run on the phone? (plugin.js, hooks, scripts or any script file)
+async function inspectPlugin(repo, root, name) {
+  if (!repo && name) { const p = (await officialPlugins()).find((x) => x.name === name); if (!p || !p.repo) return { code: false, files: [] }; repo = p.repo; root = p.root; }
+  root = String(root || '').replace(/^\/+|\/+$/g, '');
+  if (root.includes('..')) throw httpErr(400, 'Bad plugin path');
+  const { tree } = await repoTree(repo), pre = root ? root + '/' : '';
+  const hits = tree.filter((x) => x.path.startsWith(pre) && !x.path.split('/').some((q) => q === '.git' || q === 'node_modules')).map((x) => x.path.slice(pre.length))
+    .filter((f) => /(^|\/)plugin\.js$/.test(f) || /^(hooks|scripts|bin)\//.test(f) || /\.(sh|bash|py|js|mjs|cjs|ts|rb|ps1)$/i.test(f));
+  return { code: hits.length > 0, files: hits.slice(0, 6) };
+}
 async function installMarketPlugin(name) {
   const p = (await officialPlugins()).find((x) => x.name === name);
   if (!p || !p.repo) throw httpErr(404, 'That plugin has no GitHub source to install from. Open its page instead.');
@@ -1401,6 +1411,7 @@ async function route(req, res) {
     if (p === '/api/skills/search' && m === 'GET') return send(res, 200, await searchSkills(q.get('q')));
     if (p === '/api/skills/repo' && m === 'GET') return send(res, 200, await listRepoSkills(q.get('repo')));
     if (p === '/api/plugins/file' && m === 'POST') return send(res, 200, pluginFile(q.get('name'), await body(req, 30e6)));
+    if (p === '/api/plugins/inspect' && m === 'POST') { const b = await jbody(req); return send(res, 200, await inspectPlugin(b.repo, b.root, b.name)); }
     if (p === '/api/plugins/install' && m === 'POST') { const b = await jbody(req); return send(res, 200, await installPlugin(b.repo, b.root)); }
     if (p.startsWith('/api/plugins/') && m === 'DELETE') {
       const id = decodeURIComponent(p.slice(13));

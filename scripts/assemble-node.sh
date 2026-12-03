@@ -58,6 +58,20 @@ echo "{\"main\":\"$MAIN\"}" > build/nodejs-project/freellm-main.json
 mkdir -p build/nodejs-project/freellmapi
 ( cd build/freellm-src && tar --exclude=.git --exclude='./test' --exclude='./server/test' --exclude='./server/src' --exclude=./docs --exclude=./desktop --exclude=client/src -cf - . ) | tar -xf - -C build/nodejs-project/freellmapi
 
+# ---- The phone's Node has no Unicode property tables: /[\p{L}\p{N}_]/u throws "Invalid property name". Rewrite to plain ranges.
+echo "== Unicode property escapes found (before)"
+grep -rhoE '\\{1,2}[pP]\{[A-Za-z_=]+\}' "$P" --include='*.js' --include='*.mjs' --include='*.cjs' 2>/dev/null | sort | uniq -c | sort -rn | head -20 || true
+grep -rlE '\\{1,2}p\{' "$P" --include='*.js' --include='*.mjs' --include='*.cjs' 2>/dev/null | xargs -r perl -pi -e '
+  1 while s/(\[[^\]\n]*?)\\{1,2}p\{(?:L|Letter|Alphabetic)\}/${1}A-Za-z\\u00C0-\\uFFFF/;
+  1 while s/(\[[^\]\n]*?)\\{1,2}p\{(?:N|Nd|Number)\}/${1}0-9/;
+  1 while s/(\[[^\]\n]*?)\\{1,2}p\{Lu\}/${1}A-Z\\u00C0-\\u00DE/;
+  1 while s/(\[[^\]\n]*?)\\{1,2}p\{Ll\}/${1}a-z\\u00DF-\\u00FF/;
+  s/\\{1,2}p\{(?:L|Letter|Alphabetic)\}/[A-Za-z\\u00C0-\\uFFFF]/g;
+  s/\\{1,2}p\{(?:N|Nd|Number)\}/[0-9]/g;
+' || true
+echo "== Unicode property escapes left (after)"
+grep -rhoE '\\{1,2}[pP]\{[A-Za-z_=]+\}' "$P" --include='*.js' --include='*.mjs' --include='*.cjs' 2>/dev/null | sort | uniq -c | sort -rn | head -10 || true
+
 # ---- Trim what the phone never uses (same behaviour, smaller APK). Each step is safe to skip if it matches nothing.
 P=build/nodejs-project/freellmapi; NM="$P/node_modules"
 echo "== size before trimming"; du -sh build/nodejs-project; du -k -d4 "$P" | sort -rn | sed -n '1,30p'

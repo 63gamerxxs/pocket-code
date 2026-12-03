@@ -526,7 +526,7 @@ html.hasbg .side{background:color-mix(in srgb,var(--surface) 70%,transparent)}
 .hero{position:relative;isolation:isolate;padding:11vh 0 3vh;animation:none}
 .hero::before{content:'';position:absolute;left:50%;top:6vh;width:min(520px,90vw);height:260px;transform:translateX(-50%);z-index:-1;border-radius:50%;
   background:radial-gradient(closest-side,color-mix(in srgb,var(--g2) 55%,transparent),transparent 70%),radial-gradient(closest-side at 30% 60%,color-mix(in srgb,var(--g1) 50%,transparent),transparent 70%),radial-gradient(closest-side at 72% 60%,color-mix(in srgb,var(--g3) 45%,transparent),transparent 70%);
-  filter:blur(46px);opacity:.38;animation:drift 14s ease-in-out infinite alternate}
+  opacity:.38;animation:drift 14s ease-in-out infinite alternate}
 @keyframes drift{0%{transform:translateX(-54%) scale(1)}100%{transform:translateX(-46%) scale(1.12) translateY(10px)}}
 .hero>.logo,.hero>div:first-child{animation:blurIn .8s var(--out) both}
 .hero h1{font-weight:560;letter-spacing:-.03em}
@@ -534,18 +534,18 @@ html.hasbg .side{background:color-mix(in srgb,var(--surface) 70%,transparent)}
 .hero p{animation:blurIn .8s var(--out) .35s both}
 .starters .chip{animation:chipIn .7s var(--spring2) both}
 .starters .chip:nth-child(1){animation-delay:.45s}.starters .chip:nth-child(2){animation-delay:.52s}.starters .chip:nth-child(3){animation-delay:.59s}.starters .chip:nth-child(4){animation-delay:.66s}.starters .chip:nth-child(n+5){animation-delay:.73s}
-@keyframes blurIn{from{opacity:0;filter:blur(6px);transform:translateY(6px)}to{opacity:1;filter:blur(0);transform:none}}
-@keyframes chipIn{from{opacity:0;filter:blur(3px);transform:translateY(8px) scale(.95)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes blurIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes chipIn{from{opacity:0;transform:translateY(8px) scale(.95)}to{opacity:1;transform:none}}
 .msg{animation:blurIn .6s var(--out) both}
 .msg.user{animation-name:msgUser;animation-duration:.55s;animation-timing-function:var(--spring2)}
-@keyframes msgUser{from{opacity:0;filter:blur(3px);transform:translateY(8px) scale(.97);transform-origin:right bottom}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes msgUser{from{opacity:0;transform:translateY(8px) scale(.97);transform-origin:right bottom}to{opacity:1;transform:none}}
 .sg{animation:blurIn .5s var(--out) both}
 .smenu{animation:popIn .35s var(--spring2) both;transform-origin:bottom left}
 
 /* composer: soft glowing field */
 .composer{isolation:isolate}
 .box{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:28px;box-shadow:0 2px 14px rgba(0,0,0,.05);transition:border-color .3s var(--ease),box-shadow .4s var(--ease),transform .4s var(--spring2)}
-.box::before{content:'';position:absolute;inset:8px 12px -6px;z-index:-1;border-radius:32px;background:linear-gradient(100deg,var(--g1),var(--g3) 50%,var(--g2));filter:blur(26px);opacity:0;transform:scale(.96);transition:opacity .55s var(--ease),transform .7s var(--ease)}
+.box::before{content:'';position:absolute;inset:8px 12px -6px;z-index:-1;border-radius:32px;background:linear-gradient(100deg,var(--g1),var(--g3) 50%,var(--g2));opacity:0;transform:scale(.96);transition:opacity .55s var(--ease),transform .7s var(--ease)}
 .box:focus-within{border-color:color-mix(in srgb,var(--fg) 22%,transparent);box-shadow:0 6px 30px rgba(0,0,0,.08);transform:translateY(-1px)}
 .box:focus-within::before{opacity:.2;transform:none}
 .send{border-radius:50%;width:38px;height:38px}
@@ -575,8 +575,8 @@ button:active:not(:disabled),.chip:active,.btn:active,.ibtn:active,.crow:active,
 .sw input:active::after{width:26px}.sw input:checked:active::after{transform:translateX(12px)}
 
 /* popover, dock, modals: scale from origin, blur in, staggered children */
-@keyframes popIn{from{opacity:0;filter:blur(4px);transform:scale(.96) translateY(4px)}to{opacity:1;filter:blur(0);transform:none}}
-#pop{border-radius:18px;box-shadow:0 14px 50px rgba(0,0,0,.16);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+@keyframes popIn{from{opacity:0;transform:scale(.96) translateY(4px)}to{opacity:1;transform:none}}
+#pop{border-radius:18px;box-shadow:0 14px 50px rgba(0,0,0,.16);}
 #pop:not([hidden]){animation:popIn .4s var(--spring2) both;transform-origin:var(--ox,bottom left)}
 #pop:not([hidden])>*{animation:blurIn .45s var(--out) both}
 #pop:not([hidden])>*:nth-child(2){animation-delay:.03s}#pop:not([hidden])>*:nth-child(3){animation-delay:.06s}#pop:not([hidden])>*:nth-child(4){animation-delay:.09s}#pop:not([hidden])>*:nth-child(5){animation-delay:.12s}#pop:not([hidden])>*:nth-child(n+6){animation-delay:.15s}
@@ -585,16 +585,16 @@ button:active:not(:disabled),.chip:active,.btn:active,.ibtn:active,.crow:active,
 .dock.in .dbtn{animation:chipIn .6s var(--spring2) both}
 .dock.in .dbtn:nth-child(1){animation-delay:.05s}.dock.in .dbtn:nth-child(2){animation-delay:.09s}.dock.in .dbtn:nth-child(3){animation-delay:.13s}.dock.in .dbtn:nth-child(4){animation-delay:.17s}.dock.in .dbtn:nth-child(n+5){animation-delay:.21s}
 .dbtn{border:0;background:var(--surface2);border-radius:18px}
-.dockscrim{backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);background:rgba(0,0,0,.12)}
-.modal{background:rgba(0,0,0,.32);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .35s var(--ease)}
-.sheet{border:0;border-radius:28px;box-shadow:0 24px 80px rgba(0,0,0,.22);transform:translateY(22px) scale(.985);filter:blur(4px);opacity:0;transition:transform .65s var(--out),filter .45s var(--ease),opacity .4s var(--ease)}
-.modal.show .sheet{transform:none;filter:blur(0);opacity:1}
-.dlg{border:0;border-radius:26px;transform:translateY(14px) scale(.97);filter:blur(4px);opacity:0;transition:transform .6s var(--out),filter .45s var(--ease),opacity .4s var(--ease)}
-.modal.show .dlg{transform:none;filter:blur(0);opacity:1}
+.dockscrim{background:rgba(0,0,0,.12)}
+.modal{background:rgba(0,0,0,.32);transition:opacity .35s var(--ease)}
+.sheet{border:0;border-radius:28px;box-shadow:0 24px 80px rgba(0,0,0,.22);transform:translateY(22px) scale(.985);opacity:0;transition:transform .65s var(--out),filter .45s var(--ease),opacity .4s var(--ease)}
+.modal.show .sheet{transform:none;opacity:1}
+.dlg{border:0;border-radius:26px;transform:translateY(14px) scale(.97);opacity:0;transition:transform .6s var(--out),filter .45s var(--ease),opacity .4s var(--ease)}
+.modal.show .dlg{transform:none;opacity:1}
 .sh{border-bottom:0}.stabs{border-bottom:0}
 .win{border-radius:24px;border:0;box-shadow:0 18px 60px rgba(0,0,0,.18)}
-.toast{background:var(--fg);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.25);filter:blur(6px);transition:opacity .3s var(--ease),transform .6s var(--spring2),filter .35s var(--ease)}
-.toast.show{filter:blur(0)}
+.toast{background:var(--fg);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.25);transition:opacity .3s var(--ease),transform .6s var(--spring2),filter .35s var(--ease)}
+.toast.show{}
 .thm{border-width:1.5px;border-radius:18px}
 .thm.on{border-color:var(--fg)}
 
@@ -661,7 +661,7 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
 
 /* ---- v3.4: popups, every one animates in and out ---- */
 /* popover (model / effort pickers): keeps rendering while closing so it can fade and shrink out */
-#pop[hidden]{display:block!important;visibility:hidden;opacity:0;filter:blur(6px);transform:scale(.92) translateY(6px);pointer-events:none;animation:none;transition:opacity .18s var(--ease),transform .22s var(--ease),filter .2s var(--ease),visibility 0s .22s}
+#pop[hidden]{display:block!important;visibility:hidden;opacity:0;transform:scale(.92) translateY(6px);pointer-events:none;animation:none;transition:opacity .18s var(--ease),transform .22s var(--ease),filter .2s var(--ease),visibility 0s .22s}
 /* toast: springs up, with a thin timer line */
 .toast{overflow:hidden;transform:translate(-50%,16px) scale(.96)}
 .toast.show{transform:translate(-50%,0) scale(1)}
@@ -669,15 +669,15 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
 .toast.show::after{animation:tline 2.6s linear both}
 @keyframes tline{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 /* skills window */
-.win{filter:blur(4px);transform:scale(.96) translateY(10px);transition:opacity .3s var(--ease),transform .6s var(--spring2),filter .35s var(--ease)}
-.win.show{filter:blur(0);transform:none}
+.win{transform:scale(.96) translateY(10px);transition:opacity .3s var(--ease),transform .6s var(--spring2),filter .35s var(--ease)}
+.win.show{transform:none}
 .win.snap{transition:opacity .3s var(--ease),transform .6s var(--spring2),filter .35s var(--ease),left .5s var(--ease),top .5s var(--ease),width .5s var(--ease),height .5s var(--ease),border-radius .5s var(--ease),min-width .5s,min-height .5s}
 .win.drag{filter:none}
 /* side drawer on phones */
 @media (max-width:860px){
   .side{transition:transform .6s var(--out),box-shadow .5s var(--ease)}
-  .scrim{backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0);transition:opacity .4s var(--ease),backdrop-filter .4s var(--ease),-webkit-backdrop-filter .4s var(--ease)}
-  .scrim.show{backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .scrim{transition:opacity .4s var(--ease),backdrop-filter .4s var(--ease),-webkit-backdrop-filter .4s var(--ease)}
+  .scrim.show{}
 }
 /* dialog: icon-less, but the buttons arrive after the card */
 .modal.show .dlg .row .btn{animation:chipIn .55s var(--spring2) .12s both}
@@ -719,9 +719,9 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
 #settings.show .sheet{transform:none}
 /* panel: slides in from the side you moved toward, sections stagger */
 .sb.swap section{animation:sIn .55s var(--out) both;animation-delay:calc(var(--i,0) * 45ms)}
-@keyframes sIn{from{opacity:0;filter:blur(5px);transform:translate3d(calc(var(--dir,1) * 22px),8px,0)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes sIn{from{opacity:0;transform:translate3d(calc(var(--dir,1) * 22px),8px,0)}to{opacity:1;transform:none}}
 .sb section.sNew{animation:sGrow .55s var(--spring2) both}
-@keyframes sGrow{from{opacity:0;filter:blur(4px);transform:translateY(-10px) scale(.97)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes sGrow{from{opacity:0;transform:translateY(-10px) scale(.97)}to{opacity:1;transform:none}}
 .sb.swap .meter i{transform-origin:left;animation:fill .9s var(--out) .2s both}
 @keyframes fill{from{transform:scaleX(0)}}
 /* squash on press, overshoot on release */
@@ -742,7 +742,7 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
 @keyframes wob{20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(4deg)}}
 @media (prefers-reduced-motion:reduce){.bd{display:none}}
 /* ---- lite animations: no blur or glow, short simple motion ---- */
-.lite *,.lite *::before,.lite *::after{filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation-delay:0s!important;transition-duration:.15s!important}
+.lite *,.lite *::before,.lite *::after{filter:none!important;animation-delay:0s!important;transition-duration:.15s!important}
 .lite .hero::before,.lite .box::before,.lite .wk::before,.lite .bp,.lite .bd,.lite .toast::after,.lite .sind{animation:none}
 .lite .hero::before,.lite .box::before{display:none}
 .lite .bp,.lite .bd{display:none}
@@ -818,7 +818,7 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
 <div class="app">
   <aside class="side" id="side" aria-label="Chats and projects">
     <div class="brand">
-      <span class="nxlogo"><img src="/logo.png" alt="" draggable="false"></span>
+      <svg class="nxlogo" viewBox="0 0 100 100" aria-hidden="true"><rect class="lb" width="100" height="100" rx="22"/><polygon class="lg" points="34.1,28.1 40.1,33.5 28.7,49.9 40.1,66.5 34.1,71.7 18.5,49.9"/><polygon class="lg" points="65.9,28.1 81.5,49.9 65.9,71.7 59.9,66.5 71.3,49.9 59.9,33.5"/><polygon class="lg" points="55.7,24.5 61.7,25.9 44.3,75.4 38.3,73.9"/></svg>
       <div class="brandname">Nexa</div>
       <button class="ibtn menu" data-act="closeSide" aria-label="Close sidebar"><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
@@ -981,7 +981,7 @@ button:active:not(:disabled) .ic{transform:scale(.9)}
 
 <script id="nx-core">
 /* Nexa greetings: 120 headings x 5 sub-lines = 600 combinations. {n} becomes ", Name" (or nothing). */
-window.NXLOGO='<span class="nxlogo"><img src="/logo.png" alt="" draggable="false"></span>';
+window.NXLOGO='<svg class="nxlogo" viewBox="0 0 100 100" aria-hidden="true"><rect class="lb" width="100" height="100" rx="22"/><polygon class="lg" points="34.1,28.1 40.1,33.5 28.7,49.9 40.1,66.5 34.1,71.7 18.5,49.9"/><polygon class="lg" points="65.9,28.1 81.5,49.9 65.9,71.7 59.9,66.5 71.3,49.9 59.9,33.5"/><polygon class="lg" points="55.7,24.5 61.7,25.9 44.3,75.4 38.3,73.9"/></svg>';
 window.NX={
   H:{
     m:["Good morning{n}","Morning{n}. Ready when you are","Rise and shine{n}","Fresh start today{n}?","Good morning{n}. Coffee first?","A new day, a clean slate{n}","Morning{n}, what's the plan?","Hello{n}. Let's make today count","Early start{n}?","Good morning{n}. What's first?","Bright and early{n}","Welcome to the morning{n}","Morning{n}. Let's get going","Hope you slept well{n}","Today looks good{n}","Start the day strong{n}","Good morning{n}. What are we building?","Morning light, big ideas{n}","Up and at it{n}","New day, new ideas{n}"],
@@ -2865,11 +2865,11 @@ function warn(name,go){
   dlg({title:'The '+name+' plugin may include components that run code',html:`<div class="nxwarn">${ic('shield')}<span>In sessions that run on your phone, it can run code there without asking.</span></div><p class="hint">Only turn on plugins from people you trust.</p>`,ok:'Continue',cancel:'Cancel',onOk:()=>{go()}});
 }
 const _mp=A.mPlugin;
-A.mPlugin=function(b){const it=((MKT.d.plugins||{}).items||[])[+b.dataset.i];if(!it||mkDone('plugins',it)||INSTALLING.has('mk:'+mkId('plugins',it)))return _mp.call(A,b);warn(it.name,()=>_mp.call(A,b))};
+A.mPlugin=function(b){const it=((MKT.d.plugins||{}).items||[])[+b.dataset.i];if(!it||mkDone('plugins',it)||INSTALLING.has('mk:'+mkId('plugins',it)))return _mp.call(A,b);nxPluginGate({name:it.name},it.name,()=>_mp.call(A,b))};
 const _gp=A.ghPlugin;
-A.ghPlugin=function(b){if(INSTALLING.has(b.dataset.repo+'#'+b.dataset.root))return;warn(String(b.dataset.root||b.dataset.repo||'this').split('/').pop(),()=>_gp.call(A,b))};
+A.ghPlugin=function(b){if(INSTALLING.has(b.dataset.repo+'#'+b.dataset.root))return;nxPluginGate({repo:b.dataset.repo,root:b.dataset.root},String(b.dataset.root||b.dataset.repo||'this').split('/').pop(),()=>_gp.call(A,b))};
 const _up=uploadPlugin;
-uploadPlugin=function(f){if(/\.(js|mjs|cjs|zip)$/i.test(f.name)){warn(f.name.replace(/\.\w+$/,''),()=>_up(f));return}return _up(f)};
+uploadPlugin=function(f){if(/\.(js|mjs|cjs)$/i.test(f.name)){nxPluginGate({repo:'',root:'',name:''},f.name.replace(/\.\w+$/,''),()=>_up(f));return}return _up(f)};
 
 /* ---- Skills & plugins: Add button works on every tab ---- */
 const _rw=renderWin;
@@ -3004,6 +3004,7 @@ const q1=s=>document.querySelector(s);
 /* ---- keyboard ---- */
 const vv=window.visualViewport;let base=innerHeight;
 function kb(){
+  if(window.__nxN)return;
   base=Math.max(base,innerHeight);
   const h=vv?vv.height:innerHeight,open=base-h>120;
   const r=document.documentElement;
@@ -3056,6 +3057,132 @@ const _ap=applyS;
 applyS=function(){const r=_ap.apply(this,arguments);clearTimeout(bt);bt=setTimeout(blurBg,90);return r};
 blurBg();
 kb();
+})();
+</script>
+<style id="nexa-v7">
+/* ===== Nexa v7: no blur effects, theme logo, gate, gestures ===== */
+*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+@keyframes blurIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+:root{--ease:cubic-bezier(.2,.7,.2,1);--out:cubic-bezier(.2,.7,.2,1)}
+
+/* theme-colored logo */
+svg.nxlogo{display:block;flex:none;background:none;border-radius:0;overflow:visible;aspect-ratio:1}
+svg.nxlogo .lb{fill:var(--accent)}
+svg.nxlogo .lg{fill:var(--on-accent)}
+.brand svg.nxlogo{width:36px;height:36px}
+.hero svg.nxlogo{width:56px;height:56px;margin:0 0 18px}
+.av svg.nxlogo{width:100%;height:100%}
+
+/* keyboard */
+html.nxn.kb .app,html.nxn.kb body{height:calc(100% - var(--nxkb,0px))}
+
+/* first-run screen and document reader */
+#nxGate,#nxDocv{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain}
+#nxDocv{z-index:310}
+.nxgw{margin:auto 0;padding:max(28px,env(safe-area-inset-top,0px)) 24px calc(28px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-start;gap:16px;max-width:520px;width:100%;align-self:center}
+.nxgw h1{font-size:1.9rem;font-weight:500;letter-spacing:-.03em;margin:8px 0 0}
+.nxgw p{color:var(--muted);line-height:1.55;margin:0}
+.nxgw .gl{display:flex;flex-direction:column;gap:8px;width:100%}
+.nxgw .gl button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);color:var(--fg);font:500 1em var(--bf);text-align:left}
+.nxgw .gc{display:flex;gap:12px;align-items:flex-start;line-height:1.5;color:var(--fg);padding:4px 0}
+.nxgw .gc input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--accent)}
+.nxgw .btn{width:100%;border-radius:999px;background:var(--accent);color:var(--on-accent);border:0;font-weight:600}
+.nxgw .btn[disabled]{opacity:.35}
+.nxdh{display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top,0px)) 12px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+.nxdh b{font-weight:600}
+.nxdb{padding:16px 20px calc(24px + env(safe-area-inset-bottom,0px));line-height:1.6;max-width:680px}
+.nxdb h2{font-size:1.05em;margin:1.3em 0 .3em}.nxdb p,.nxdb li{color:var(--muted)}
+.nxpol h3{font-size:1.15em;margin:1.2em 0 .2em;color:var(--fg)}
+</style>
+<script id="nexa-v7-js">
+/* ===== Nexa v7 ===== */
+(()=>{
+const q1=s=>document.querySelector(s);
+
+/* ---- keyboard: the Android side reports how much of the page the keyboard covers ---- */
+window.__nxKb=px=>{
+  const r=document.documentElement;window.__nxN=true;
+  r.classList.add('nxn');r.style.setProperty('--nxkb',px+'px');r.classList.toggle('kb',px>0);
+  if(px>0){const i=q1('#inp');if(i)setTimeout(()=>{try{i.scrollIntoView({block:'end'})}catch(e){}},80)}
+};
+
+/* ---- sign-in pages open in the phone's browser; refresh connectors when you come back ---- */
+const _wo=window.open;
+window.open=function(u){
+  if(window.NexaNative&&u&&/^https?:/i.test(String(u))){window.NexaNative.open(String(u));window.__nxAuthWait=Date.now();return{closed:false,focus(){},close(){}}}
+  return _wo.apply(window,arguments);
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!window.__nxAuthWait)return;
+  const age=Date.now()-window.__nxAuthWait;window.__nxAuthWait=0;if(age>10*60e3)return;
+  const before=new Set((CL||[]).filter(c=>c.signed).map(c=>c.id));
+  loadConn().then(()=>{const n=(CL||[]).filter(c=>c.signed&&!before.has(c.id));if(n.length)toast(n[0].name+' is connected')});
+});
+
+/* ---- left-edge swipe opens the sidebar, swipe left closes it, and it follows your finger ---- */
+(()=>{
+  const side=q1('#side'),scr=q1('#scrim');if(!side||!scr)return;
+  const mobile=()=>innerWidth<=860,isOpen=()=>side.classList.contains('open');
+  const skip=t=>t.closest&&t.closest('.atabs,.tscroll,.sg,.stabs,.tbl,pre,code,textarea,input,.nxlog,#win,.modal,.dlg,.nxask,#nxGate,#nxDocv');
+  let g=null;
+  const reset=()=>{side.style.transition='';side.style.transform='';side.style.visibility='';scr.style.opacity='';scr.style.transition=''};
+  document.addEventListener('touchstart',e=>{
+    if(!mobile()||e.touches.length!==1||skip(e.target)){g=null;return}
+    const t=e.touches[0];g={x:t.clientX,y:t.clientY,t:Date.now(),on:false,open:isOpen()};
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(!g||e.touches.length!==1)return;
+    const t=e.touches[0],dx=t.clientX-g.x,dy=t.clientY-g.y,W=side.offsetWidth||innerWidth;
+    if(!g.on){
+      if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){g=null;return}
+      if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)*1.6)return;
+      if(g.open?dx>0:dx<0){g=null;return}
+      g.on=true;side.style.transition='none';scr.style.transition='none';side.style.visibility='visible';scr.classList.add('show');
+    }
+    const pos=Math.min(0,Math.max(-W,(g.open?0:-W)+dx));
+    side.style.transform='translateX('+pos+'px)';scr.style.opacity=String(1+pos/W);g.pos=pos;g.W=W;
+  },{passive:true});
+  const end=()=>{
+    if(!g||!g.on){g=null;return}
+    const fast=(Date.now()-g.t)<280,dx=g.pos-(g.open?0:-g.W),openIt=g.open?!(dx<-g.W*.3||(fast&&dx<-40)):(g.pos>-g.W*.6||(fast&&dx>40));
+    reset();
+    if(openIt){side.classList.add('open');scr.classList.add('show')}else{side.classList.remove('open');scr.classList.remove('show')}
+    g=null;
+  };
+  document.addEventListener('touchend',end,{passive:true});
+  document.addEventListener('touchcancel',end,{passive:true});
+})();
+
+/* ---- plugin warning: only when the plugin really contains code ---- */
+async function inspect(body){try{return await skApi('/api/plugins/inspect',{method:'POST',body:JSON.stringify(body)})}catch(e){return{code:false,files:[]}}}
+function warnCode(name,files,go){
+  const list=(files||[]).slice(0,3).map(f=>'<li>'+esc(f)+'</li>').join('');
+  dlg({title:name+' includes code that runs on your phone',html:'<div class="nxwarn">'+ic('shield')+'<span>This plugin ships scripts. Once installed they can run inside Nexa without asking again.</span></div>'+(list?'<ul class="hint">'+list+'</ul>':'')+'<p class="hint">Only install plugins from people you trust.</p>',ok:'Install',cancel:'Cancel',onOk:()=>{go()}});
+}
+window.nxPluginGate=async function(body,name,go){const r=(!body.repo&&!body.name)?{code:true,files:[name+'.js']}:await inspect(body);if(r.code)warnCode(name,r.files,go);else go()};
+
+/* ---- first run: accept the privacy policy and terms ---- */
+const POL='2026-12-03';
+const ok=()=>{try{return localStorage.getItem('nx_policy')===POL}catch(e){return false}};
+async function docHtml(n){try{const t=await (await fetch('/'+n+'.html')).text(),m=t.match(/<main[^>]*>([\s\S]*)<\/main>/i);return m?m[1]:'Could not load.'}catch(e){return'Could not load this document. Check that the app is running and try again.'}}
+const TITLE={privacy:'Privacy Policy',terms:'Terms of Use'};
+A.nxDoc=async function(b){
+  const n=b.dataset.v;document.body.insertAdjacentHTML('beforeend','<div id="nxDocv"><div class="nxdh"><button class="ibtn sm" data-act="nxDocX" aria-label="Back">'+ic('x')+'</button><b>'+TITLE[n]+'</b></div><div class="nxdb" id="nxDocB">Loading...</div></div>');
+  const h=await docHtml(n),el=q1('#nxDocB');if(el)el.innerHTML=h;
+};
+A.nxDocX=()=>{const d=q1('#nxDocv');if(d)d.remove()};
+A.nxAccept=()=>{try{localStorage.setItem('nx_policy',POL)}catch(e){}const g=q1('#nxGate');if(g)g.remove()};
+if(!ok()){
+  document.body.insertAdjacentHTML('beforeend','<div id="nxGate"><div class="nxgw">'+NXLOGO+'<h1>Welcome to Nexa</h1><p>Please read how Nexa handles your data and how to use it. You need to accept both to continue.</p><div class="gl"><button data-act="nxDoc" data-v="privacy">Privacy Policy'+'›'+'</button><button data-act="nxDoc" data-v="terms">Terms of Use'+'›'+'</button></div><label class="gc"><input type="checkbox" id="nxGc"><span>I have read and accept the Privacy Policy and the Terms of Use. I understand that AI replies can be wrong.</span></label><button class="btn" id="nxGo" data-act="nxAccept" disabled>Continue</button></div></div>');
+  const cb=q1('#nxGc'),go=q1('#nxGo');cb.addEventListener('change',()=>{go.disabled=!cb.checked});
+}
+/* Settings > Privacy shows both documents */
+const _t2=tabHtml;
+tabHtml=function(){
+  if(STAB!=='privacy')return _t2.apply(this,arguments);
+  setTimeout(async()=>{const el=q1('#nxPol');if(!el)return;const [a,b]=await Promise.all([docHtml('privacy'),docHtml('terms')]);el.innerHTML='<h3>Privacy Policy</h3>'+a+'<h3>Terms of Use</h3>'+b},60);
+  return'<section><div class="nxpol" id="nxPol">Loading...</div></section>';
+};
 })();
 </script>
 </body></html>
