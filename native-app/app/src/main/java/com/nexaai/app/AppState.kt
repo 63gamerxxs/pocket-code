@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
@@ -43,7 +44,7 @@ class AppState(val store: Store, private val app: Context) {
           if (!f.exists()) null else Media.blur(android.graphics.BitmapFactory.decodeFile(f.path), store.bgBlur)
         } catch (e: Exception) { null }
       }
-      bg = b?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+      bg = b?.asImageBitmap()
     }
   }
   fun setBackground(uri: Uri) {
