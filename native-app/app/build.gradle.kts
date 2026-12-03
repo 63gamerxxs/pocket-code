@@ -6,11 +6,22 @@ plugins {
 android {
   namespace = "com.nexaai.app"
   compileSdk = 34
-  defaultConfig { applicationId = "com.nexaai.app"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "1.0" }
+  defaultConfig { applicationId = "com.nexaai.app"; minSdk = 26; targetSdk = 34; versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1; versionName = "1.0" }
   buildFeatures { compose = true }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = "17" }
-  buildTypes { release { isMinifyEnabled = false } }
+  signingConfigs {
+    create("release") {
+      val ks = System.getenv("KEYSTORE_FILE")
+      if (ks != null) { storeFile = file(ks); storePassword = System.getenv("KEYSTORE_PASS"); keyAlias = System.getenv("KEY_ALIAS"); keyPassword = System.getenv("KEY_PASS") }
+    }
+  }
+  buildTypes {
+    release {
+      isMinifyEnabled = false
+      if (System.getenv("KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("release")
+    }
+  }
 }
 dependencies {
   implementation(platform("androidx.compose:compose-bom:2024.09.00"))

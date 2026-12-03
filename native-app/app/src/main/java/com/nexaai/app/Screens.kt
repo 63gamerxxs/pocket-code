@@ -90,12 +90,6 @@ fun Gate(st: AppState) {
   doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
 }
 
-private fun greeting(name: String): String {
-  val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-  val opts = when { h < 5 -> listOf("Still up", "Late night", "Burning the midnight oil"); h < 12 -> listOf("Good morning", "Morning", "Rise and shine"); h < 18 -> listOf("Good afternoon", "Afternoon", "Welcome back"); else -> listOf("Good evening", "Evening", "Welcome back") }
-  val g = opts.random(); return if (name.isBlank()) g else "$g, $name"
-}
-
 @Composable
 fun Home(st: AppState) {
   val p = LocalPal.current
@@ -140,7 +134,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
   val c = st.current
   val list = rememberLazyListState()
   var text by remember { mutableStateOf("") }
-  val hello = remember(c.id) { greeting(st.store.name) }
+  val hello = remember(c.id) { Greetings.pick(st.store.name) }
   val total = c.msgs.sumOf { it.text.length }
   LaunchedEffect(c.msgs.size, total) { if (c.msgs.isNotEmpty()) list.scrollToItem(c.msgs.size - 1) }
 
