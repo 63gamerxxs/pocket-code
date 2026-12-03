@@ -1,0 +1,222 @@
+package com.nexa.app
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.util.Calendar
+
+@Composable
+fun Root(st: AppState) {
+  val p = LocalPal.current
+  Box(Modifier.fillMaxSize().background(p.bg)) {
+    if (!st.accepted) Gate(st) else Home(st)
+  }
+}
+
+@Composable
+fun Pill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+  val p = LocalPal.current
+  Button(onClick, modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(50),
+    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+}
+
+@Composable
+fun DocDialog(title: String, body: String, onClose: () -> Unit) {
+  AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClose) { Text("Close") } },
+    title = { Text(title) }, text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(body, fontSize = 14.sp, lineHeight = 21.sp) } })
+}
+
+@Composable
+fun Gate(st: AppState) {
+  val p = LocalPal.current
+  var doc by remember { mutableStateOf<String?>(null) }
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp)) {
+    Spacer(Modifier.weight(1f))
+    Logo(64.dp)
+    Spacer(Modifier.height(28.dp))
+    Text("Welcome to Nexa", color = p.text, fontSize = 32.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(12.dp))
+    Text("Your chats stay on this phone. Replies are written by AI and can be wrong.", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp)
+    Spacer(Modifier.height(20.dp))
+    Row { TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
+      Spacer(Modifier.width(20.dp))
+      TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) } }
+    Spacer(Modifier.weight(1f))
+    Text("By continuing you agree to the Terms of Use and the Privacy Policy.", color = p.muted, fontSize = 13.sp)
+    Spacer(Modifier.height(14.dp))
+    Pill("Agree and continue") { st.accept() }
+  }
+  doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
+}
+
+private fun greeting(name: String): String {
+  val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+  val opts = when { h < 5 -> listOf("Still up", "Late night", "Burning the midnight oil"); h < 12 -> listOf("Good morning", "Morning", "Rise and shine"); h < 18 -> listOf("Good afternoon", "Afternoon", "Welcome back"); else -> listOf("Good evening", "Evening", "Welcome back") }
+  val g = opts.random(); return if (name.isBlank()) g else "$g, $name"
+}
+
+@Composable
+fun Home(st: AppState) {
+  val p = LocalPal.current
+  val drawer = rememberDrawerState(DrawerValue.Closed)
+  val scope = rememberCoroutineScope()
+  var settings by remember { mutableStateOf(false) }
+  ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = true, drawerContent = {
+    ModalDrawerSheet(drawerContainerColor = p.bg, modifier = Modifier.width(310.dp)) {
+      Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Logo(32.dp); Spacer(Modifier.width(12.dp)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+        Spacer(Modifier.height(18.dp))
+        Pill("New chat") { st.newChat(); settings = false; scope.launch { drawer.close() } }
+        Spacer(Modifier.height(14.dp))
+        LazyColumn(Modifier.weight(1f)) {
+          items(st.chats, key = { it.id }) { c ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (c.id == st.current.id) p.surface else p.bg)
+              .clickable { st.open(c); settings = false; scope.launch { drawer.close() } }.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+              Text(c.title, color = p.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+              IconButton({ st.delete(c) }) { Icon(Icons.Default.Delete, null, tint = p.muted, modifier = Modifier.size(18.dp)) }
+            }
+          }
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { settings = true; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+          Icon(Icons.Default.Settings, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Settings", color = p.text, fontSize = 15.sp)
+        }
+      }
+    }
+  }) {
+    if (settings) SettingsScreen(st) { settings = false } else ChatScreen(st) { scope.launch { drawer.open() } }
+  }
+}
+
+@Composable
+fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
+  val p = LocalPal.current
+  val c = st.current
+  val list = rememberLazyListState()
+  var text by remember { mutableStateOf("") }
+  val hello = remember(c.id) { greeting(st.store.name) }
+  val total = c.msgs.sumOf { it.text.length }
+  LaunchedEffect(c.msgs.size, total) { if (c.msgs.isNotEmpty()) list.scrollToItem(c.msgs.size - 1) }
+
+  Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding().statusBarsPadding()) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+      IconButton(openDrawer) { Icon(Icons.Default.Menu, "Menu", tint = p.text) }
+      Text(if (c.msgs.isEmpty()) "Nexa" else c.title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+      IconButton({ st.newChat(); text = "" }) { Icon(Icons.Default.Add, "New chat", tint = p.text) }
+    }
+    if (c.msgs.isEmpty()) {
+      Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
+        Logo(52.dp); Spacer(Modifier.height(24.dp))
+        Text(hello, color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+      }
+    } else {
+      LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(c.msgs.size) { i -> Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex) }
+      }
+    }
+    st.error?.let { Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
+      val shape = RoundedCornerShape(24.dp)
+      Box(Modifier.weight(1f).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(horizontal = 18.dp, vertical = 13.dp)) {
+        if (text.isEmpty()) Text("Message Nexa", color = p.muted, fontSize = 16.sp)
+        BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6)
+      }
+      Spacer(Modifier.width(8.dp))
+      Box(Modifier.size(48.dp).clip(CircleShape).background(p.accent).clickable { if (st.busy) st.stop() else { st.send(text); text = "" } }, contentAlignment = Alignment.Center) {
+        if (st.busy) Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(p.onAccent))
+        else Icon(Icons.Default.Send, "Send", tint = p.onAccent, modifier = Modifier.size(20.dp))
+      }
+    }
+  }
+}
+
+@Composable
+fun Bubble(m: Msg, live: Boolean) {
+  val p = LocalPal.current
+  if (m.role == "user") {
+    val shape = RoundedCornerShape(18.dp)
+    Text(m.text, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(horizontal = 16.dp, vertical = 12.dp))
+    return
+  }
+  if (m.text.isEmpty() && live) {
+    val a by rememberInfiniteTransition(label = "t").animateFloat(0.35f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
+    Logo(26.dp, Modifier.graphicsLayer { alpha = a }); return
+  }
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    m.text.split("```").forEachIndexed { i, part ->
+      if (i % 2 == 0) { if (part.isNotBlank()) Text(part.trim(), color = p.text, fontSize = 16.sp, lineHeight = 25.sp) }
+      else {
+        val code = part.substringAfter('\n', part).trimEnd()
+        val shape = RoundedCornerShape(12.dp)
+        Text(code, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace,
+          modifier = Modifier.fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape).horizontalScroll(rememberScrollState()).padding(14.dp), softWrap = false)
+      }
+    }
+  }
+}
+
+@Composable
+fun SettingsScreen(st: AppState, back: () -> Unit) {
+  val p = LocalPal.current
+  var base by remember { mutableStateOf(st.store.base) }
+  var key by remember { mutableStateOf(st.store.key) }
+  var model by remember { mutableStateOf(st.store.model) }
+  var name by remember { mutableStateOf(st.store.name) }
+  var doc by remember { mutableStateOf<String?>(null) }
+  var confirm by remember { mutableStateOf(false) }
+  fun save() { st.store.base = base; st.store.key = key; st.store.model = model; st.store.name = name }
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      IconButton({ save(); back() }) { Icon(Icons.Default.ArrowBack, "Back", tint = p.text) }
+      Text("Settings", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    }
+    Spacer(Modifier.height(16.dp))
+    Field("Your name", name) { name = it }
+    Field("Model address", base) { base = it }
+    Field("API key", key) { key = it }
+    Field("Model", model) { model = it }
+    Spacer(Modifier.height(8.dp))
+    Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+      Accents.forEachIndexed { i, (_, col) ->
+        Box(Modifier.size(38.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(col)).border(if (st.accent == i) 3.dp else 1.dp, if (st.accent == i) p.text else p.line, CircleShape).clickable { st.setAccent(i) })
+      }
+    }
+    Spacer(Modifier.height(28.dp))
+    TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
+    TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
+    TextButton({ confirm = true }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+    Spacer(Modifier.height(16.dp))
+    Pill("Save") { save(); back() }
+  }
+  doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
+  if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Delete all data?") }, text = { Text("This removes every chat and setting on this phone.") },
+    confirmButton = { TextButton({ confirm = false; st.wipe() }) { Text("Delete") } }, dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })
+}
+
+@Composable
+fun Field(label: String, value: String, onChange: (String) -> Unit) {
+  val p = LocalPal.current
+  OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp), label = { Text(label) }, singleLine = true, shape = RoundedCornerShape(14.dp),
+    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.line, focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent))
+}
