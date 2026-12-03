@@ -36,11 +36,11 @@ fun Root(st: AppState) {
     st.notice?.let { n ->
       LaunchedEffect(n) { kotlinx.coroutines.delay(3000); if (st.notice == n) st.notice = null }
       Text(n, color = p.text, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 24.dp, end = 24.dp)
-        .clip(RoundedCornerShape(50)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 10.dp))
+        .clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).padding(horizontal = 18.dp, vertical = 10.dp))
     }
     st.ask?.let { a ->
       androidx.compose.ui.window.Dialog({ st.answer(2) }) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(22.dp)) {
+        Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) {
           Text("Allow ${a.conn}?", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
           Spacer(Modifier.height(8.dp))
           Text("Nexa wants to use ${a.tool}.", color = p.muted, fontSize = 14.sp)
@@ -59,7 +59,9 @@ fun Root(st: AppState) {
 @Composable
 fun Pill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
   val p = LocalPal.current
-  Button(onClick, modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(50),
+  val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+  val sc = pressScale(src)
+  Button(onClick, modifier.fillMaxWidth().height(52.dp).graphicsLayer { scaleX = sc; scaleY = sc }, shape = rs(40), interactionSource = src,
     colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
 }
 
@@ -112,21 +114,21 @@ fun Home(st: AppState) {
         val shown = st.chats.filter { q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) } }
         LazyColumn(Modifier.weight(1f)) {
           items(shown, key = { it.id }) { c ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (c.id == st.current.id) p.surface else p.bg)
-              .clickable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(rs(12)).background(if (c.id == st.current.id) p.surface else p.bg)
+              .pressable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
               Text(c.title, color = p.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
               IconButton({ renaming = c; newName = c.title }) { Icon(Icons.Default.Edit, "Rename", tint = p.muted, modifier = Modifier.size(18.dp)) }
               IconButton({ st.delete(c) }) { Icon(Icons.Default.Delete, null, tint = p.muted, modifier = Modifier.size(18.dp)) }
             }
           }
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { screen = 3; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(rs(12)).pressable { screen = 3; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Default.Star, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Skills", color = p.text, fontSize = 15.sp)
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { screen = 2; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(rs(12)).pressable { screen = 2; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Default.Build, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Connectors", color = p.text, fontSize = 15.sp)
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { screen = 1; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(rs(12)).pressable { screen = 1; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Default.Settings, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Settings", color = p.text, fontSize = 15.sp)
         }
       }
@@ -183,29 +185,29 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
     st.error?.let { Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
     if (st.pending.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       st.pending.toList().forEach { f ->
-        Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(50)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(50)).clickable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
+        Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
       }
     }
     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
-      Box(Modifier.padding(bottom = 2.dp).size(44.dp).clip(CircleShape).border(1.dp, p.line, CircleShape).clickable { pick.launch("*/*") }, contentAlignment = Alignment.Center) {
+      Box(Modifier.padding(bottom = 2.dp).size(44.dp).clip(rs(48)).border(1.dp, p.line, rs(48)).pressable { pick.launch("*/*") }, contentAlignment = Alignment.Center) {
         Icon(Icons.Default.Add, "Attach", tint = p.text, modifier = Modifier.size(20.dp))
       }
       Spacer(Modifier.width(8.dp))
-      val shape = RoundedCornerShape(24.dp)
+      val shape = rs(24)
       Box(Modifier.weight(1f).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(horizontal = 18.dp, vertical = 13.dp)) {
         if (text.isEmpty()) Text("Message Nexa", color = p.muted, fontSize = 16.sp)
         BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6)
       }
       Spacer(Modifier.width(8.dp))
       val mic = text.isEmpty() && !st.busy && st.pending.isEmpty()
-      Box(Modifier.size(48.dp).clip(CircleShape).background(p.accent).clickable {
+      Box(Modifier.size(48.dp).clip(rs(48)).background(p.accent).pressable {
         if (st.busy) st.stop()
         else if (mic) {
           try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
           catch (e: Exception) { st.notice = "Voice input isn't available on this phone" }
         } else { st.send(text); text = "" }
       }, contentAlignment = Alignment.Center) {
-        if (st.busy) Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(p.onAccent))
+        if (st.busy) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent))
         else if (mic) MicIcon(p.onAccent)
         else Icon(Icons.Default.Send, "Send", tint = p.onAccent, modifier = Modifier.size(20.dp))
       }
@@ -218,12 +220,12 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
   val p = LocalPal.current
   val clip = androidx.compose.ui.platform.LocalClipboardManager.current
   if (m.role == "user") {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = rs(18)
     var exp by remember { mutableStateOf(false) }
     val long = m.text.length > 400 || m.text.count { it == '\n' } > 7
     Column(Modifier.clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(horizontal = 16.dp, vertical = 12.dp)) {
       Text(m.text, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-      if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.clickable { exp = !exp }.padding(top = 8.dp))
+      if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = 8.dp))
     }
     return
   }
@@ -256,7 +258,7 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
     Text("Providers", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     Text("Add a key for any provider. Nexa tries them in order and moves on when one is busy.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
     ps.forEachIndexed { i, pr ->
-      val shape = RoundedCornerShape(16.dp)
+      val shape = rs(16)
       Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Text(pr.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -269,6 +271,16 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
       }
     }
     Spacer(Modifier.height(8.dp))
+    Text("Corners", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("Sharp" to 0.2f, "Soft" to 0.6f, "Round" to 1f).forEach { (label, v) ->
+        val sel = kotlin.math.abs(st.round - v) < 0.05f
+        Text(label, color = if (sel) p.onAccent else p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(if (sel) p.accent else p.surface)
+          .border(1.dp, if (sel) p.accent else p.line, rs(40)).pressable { st.pickRound(v) }.padding(horizontal = 18.dp, vertical = 9.dp))
+      }
+    }
+    Spacer(Modifier.height(24.dp))
     Text("Background", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     Row { TextButton({ pickBg.launch("image/*") }, contentPadding = PaddingValues(end = 16.dp)) { Text("Choose image", color = p.text) }
       if (st.bg != null) TextButton({ st.clearBg() }) { Text("Remove", color = p.muted) } }
@@ -281,7 +293,7 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
     Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
       Accents.forEachIndexed { i, (_, col) ->
-        Box(Modifier.size(38.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(col)).border(if (st.accent == i) 3.dp else 1.dp, if (st.accent == i) p.text else p.line, CircleShape).clickable { st.pickAccent(i) })
+        Box(Modifier.size(38.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(col)).border(if (st.accent == i) 3.dp else 1.dp, if (st.accent == i) p.text else p.line, rs(48)).pressable { st.pickAccent(i) })
       }
     }
     Spacer(Modifier.height(28.dp))
@@ -300,7 +312,7 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
 @Composable
 fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
   val p = LocalPal.current
-  OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp), label = { Text(label) }, singleLine = true, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, shape = RoundedCornerShape(14.dp),
+  OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp), label = { Text(label) }, singleLine = true, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, shape = rs(14),
     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.line, focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent))
 }
 
@@ -322,7 +334,7 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
     }
     Text("Let Nexa use your apps. You sign in on the service's own website.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
     st.connectors.forEach { c ->
-      val shape = RoundedCornerShape(16.dp)
+      val shape = rs(16)
       val on = c.tools.isNotEmpty()
       Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
         Text(c.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -332,8 +344,8 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           listOf("ask" to "Ask", "always" to "Always", "never" to "Never").forEach { (k, label) ->
             val sel = c.perm == k
-            Text(label, color = if (sel) p.onAccent else p.text, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(50)).background(if (sel) p.accent else p.bg)
-              .border(1.dp, if (sel) p.accent else p.line, RoundedCornerShape(50)).clickable { st.setPerm(c, k) }.padding(horizontal = 16.dp, vertical = 8.dp))
+            Text(label, color = if (sel) p.onAccent else p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(if (sel) p.accent else p.bg)
+              .border(1.dp, if (sel) p.accent else p.line, rs(40)).pressable { st.setPerm(c, k) }.padding(horizontal = 16.dp, vertical = 8.dp))
           }
         }
         Row(Modifier.padding(top = 6.dp)) {
@@ -368,7 +380,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit) {
     }
     Text("Skills are instructions Nexa follows. They never run code.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
     st.skills.forEach { s ->
-      val shape = RoundedCornerShape(16.dp)
+      val shape = rs(16)
       Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
@@ -389,7 +401,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit) {
     Text("Write your own", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(12.dp))
     Field("Name", name) { name = it }
-    OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 120.dp), label = { Text("Instructions") }, shape = RoundedCornerShape(14.dp),
+    OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 120.dp), label = { Text("Instructions") }, shape = rs(14),
       colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.line, focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent))
     Pill("Save skill") { st.addSkill(name, body); name = ""; body = "" }
     Spacer(Modifier.height(24.dp))
@@ -406,7 +418,7 @@ fun LogScreen(back: () -> Unit) {
       TextButton({ Log.clear() }) { Text("Clear", color = p.text) }
     }
     Text("Keys and sign-in tokens are never written here.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
-    val shape = RoundedCornerShape(14.dp)
+    val shape = rs(14)
     Column(Modifier.weight(1f).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape).verticalScroll(rememberScrollState(), reverseScrolling = true).padding(14.dp)) {
       if (Log.lines.isEmpty()) Text("Nothing yet.", color = p.muted, fontSize = 13.sp)
       Log.lines.forEach { Text(it, color = p.text, fontSize = 12.sp, lineHeight = 18.sp, fontFamily = FontFamily.Monospace) }

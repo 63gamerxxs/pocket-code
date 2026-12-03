@@ -1,7 +1,10 @@
 package com.nexaai.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -58,4 +61,18 @@ fun highlightShell(code: String, p: Pal): AnnotatedString {
       append(line.substring(last))
     }
   }
+}
+
+@Composable
+fun pressScale(src: androidx.compose.foundation.interaction.MutableInteractionSource): Float {
+  val pressed by androidx.compose.foundation.interaction.collectIsPressedAsState(src)
+  val s by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.97f else 1f, androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "press")
+  return s
+}
+
+/** A click with a short, smooth press-in. No bounce. */
+fun Modifier.pressable(onClick: () -> Unit): Modifier = androidx.compose.ui.composed {
+  val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+  val s = pressScale(src)
+  this.graphicsLayer { scaleX = s; scaleY = s }.clickable(interactionSource = src, indication = null, onClick = onClick)
 }

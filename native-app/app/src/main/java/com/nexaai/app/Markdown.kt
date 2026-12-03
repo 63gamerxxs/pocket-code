@@ -92,7 +92,7 @@ fun CodeBlock(lang: String, code: String) {
   val p = LocalPal.current
   val clip = LocalClipboardManager.current
   var copied by remember { mutableStateOf(false) }
-  val shape = RoundedCornerShape(12.dp)
+  val shape = rs(12)
   Column(Modifier.fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape)) {
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(lang.ifEmpty { "code" }, color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))

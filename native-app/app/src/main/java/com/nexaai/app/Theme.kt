@@ -17,6 +17,11 @@ class Pal(val bg: Color, val surface: Color, val text: Color, val muted: Color, 
 
 val Accents = listOf("Clay" to 0xFFD97757, "Ink" to 0xFF1C1B19, "Blue" to 0xFF3B6EF5, "Green" to 0xFF2F9E6B, "Violet" to 0xFF7C5CE0)
 val LocalPal = compositionLocalOf { palFor(false, 0) }
+val LocalRound = compositionLocalOf { 1f }
+
+/** Every corner in the app comes from here, so the Corners setting changes all of them. */
+@Composable
+fun rs(base: Int): androidx.compose.foundation.shape.RoundedCornerShape = androidx.compose.foundation.shape.RoundedCornerShape((base * LocalRound.current).dp)
 
 fun palFor(dark: Boolean, accentIdx: Int): Pal {
   var a = Color(Accents[accentIdx.coerceIn(0, Accents.lastIndex)].second)
@@ -27,11 +32,13 @@ fun palFor(dark: Boolean, accentIdx: Int): Pal {
 }
 
 @Composable
-fun NexaTheme(accent: Int, content: @Composable () -> Unit) {
+fun NexaTheme(accent: Int, round: Float, content: @Composable () -> Unit) {
   val dark = isSystemInDarkTheme(); val p = palFor(dark, accent)
   val cs = if (dark) darkColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.surface, onSurface = p.text, onBackground = p.text)
   else lightColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.surface, onSurface = p.text, onBackground = p.text)
-  CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = cs, content = content) }
+  val shapes = Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape((8 * round).dp), medium = androidx.compose.foundation.shape.RoundedCornerShape((12 * round).dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape((16 * round).dp), extraLarge = androidx.compose.foundation.shape.RoundedCornerShape((28 * round).dp))
+  CompositionLocalProvider(LocalPal provides p, LocalRound provides round) { MaterialTheme(colorScheme = cs, shapes = shapes, content = content) }
 }
 
 /** The one Nexa logo, drawn in the theme's accent colour. */

@@ -32,6 +32,7 @@ class AppState(val store: Store, private val app: Context) {
   var notice by mutableStateOf<String?>(null)
   var accepted by mutableStateOf(store.accepted)
   var accent by mutableStateOf(store.accent)
+  var round by mutableStateOf(store.round)
 
   init { if (store.bgOn) loadBg() }
 
@@ -91,6 +92,7 @@ class AppState(val store: Store, private val app: Context) {
 
   fun accept() { store.accepted = true; accepted = true }
   fun pickAccent(i: Int) { store.accent = i; accent = i }
+  fun pickRound(v: Float) { store.round = v; round = v }
 
   /** A new chat only joins the history once something is sent in it. */
   fun newChat() { if (!busy && current.msgs.isNotEmpty()) current = Chat(); error = null }
@@ -101,7 +103,7 @@ class AppState(val store: Store, private val app: Context) {
     if (current.id == c.id) current = Chat()
   }
   fun wipe() {
-    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; accent = 0; error = null
+    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; accent = 0; round = 1f; error = null
   }
   fun stop() { job?.cancel() }
 
