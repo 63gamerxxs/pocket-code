@@ -17,6 +17,7 @@ class AppState(val store: Store, private val app: Context) {
   private var job: Job? = null
   val chats = mutableStateListOf<Chat>().also { it.addAll(store.loadChats()) }
   val connectors = mutableStateListOf<Connector>().also { it.addAll(store.connectors) }
+  val skills = mutableStateListOf<Skill>().also { it.addAll(store.skills) }
   val steps = mutableStateListOf<String>()
   var current by mutableStateOf(Chat())
   var busy by mutableStateOf(false)
@@ -42,7 +43,7 @@ class AppState(val store: Store, private val app: Context) {
     if (current.id == c.id) current = Chat()
   }
   fun wipe() {
-    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); current = Chat(); accepted = false; accent = 0; error = null
+    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); current = Chat(); accepted = false; accent = 0; error = null
   }
   fun stop() { job?.cancel() }
   fun answer(r: Int) { ask?.answer?.complete(r) }
@@ -112,6 +113,36 @@ class AppState(val store: Store, private val app: Context) {
     try { return d.await() } finally { ask = null }
   }
 
+  // ---- skills
+  private fun saveSkills() { store.skills = skills.toList() }
+  private fun upSkill(s: Skill) { val i = skills.indexOfFirst { it.id == s.id }; if (i >= 0) skills[i] = s.copy(on = skills[i].on) else skills.add(s); saveSkills() }
+  fun toggleSkill(s: Skill) { val i = skills.indexOfFirst { it.id == s.id }; if (i >= 0) { skills[i] = s.copy(on = !s.on); saveSkills() } }
+  fun removeSkill(s: Skill) { skills.removeAll { it.id == s.id }; saveSkills() }
+  fun addSkill(name: String, body: String) {
+    if (name.isBlank() || body.isBlank()) { notice = "Add a name and the instructions"; return }
+    upSkill(Skill(slug(name), name.trim(), "", body.trim()))
+  }
+  fun installSkills(url: String) {
+    notice = "Looking for skills"
+    scope.launch {
+      try {
+        val (list, code) = withContext(Dispatchers.IO) { Gh.install(url) }
+        list.forEach { upSkill(it) }
+        Log.add("Added ${list.size} skill(s) from GitHub; $code code file(s) ignored")
+        notice = if (code > 0) "Added ${list.size}. It also has $code code files, which Nexa never runs." else "Added ${list.size} skill(s)"
+      } catch (e: Exception) { notice = e.message ?: "Couldn't add that" }
+    }
+  }
+  private fun systemPrompt(): String {
+    val sb = StringBuilder("You are Nexa, a helpful assistant.")
+    val on = skills.filter { it.on }
+    if (on.isNotEmpty()) {
+      sb.append("\n\nThe user has turned on these skills. Follow them when they apply.")
+      for (s in on) { if (sb.length > 16000) break; sb.append("\n\n## ").append(s.name).append('\n').append(s.body.take(4000)) }
+    }
+    return sb.toString()
+  }
+
   // ---- chat
   private fun setLast(t: String) {
     current = current.copy(msgs = current.msgs.dropLast(1) + Msg("assistant", t)); upsert(current)
@@ -138,7 +169,7 @@ class AppState(val store: Store, private val app: Context) {
     job = scope.launch {
       val sb = StringBuilder()
       try {
-        val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", "You are Nexa, a helpful assistant."))
+        val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt()))
         asked.msgs.forEach { msgs.put(JSONObject().put("role", it.role).put("content", it.text)) }
         var round = 0
         while (round++ < 6) {
@@ -169,7 +200,7 @@ class AppState(val store: Store, private val app: Context) {
                 result = try { withContext(Dispatchers.IO) { withAuth(c.id) { Mcp.callTool(it, tl.name, args) } } }
                 catch (e: CancellationException) { throw e }
                 catch (e: Exception) { "The tool failed: ${e.message}" }
-                steps.add("${c.name} · ${tl.name}")
+                steps.add("${c.name} · ${tl.name}"); Log.add("Used ${c.name}: ${tl.name}")
               }
             }
             msgs.put(JSONObject().put("role", "tool").put("tool_call_id", call.id).put("content", result.take(12000)))

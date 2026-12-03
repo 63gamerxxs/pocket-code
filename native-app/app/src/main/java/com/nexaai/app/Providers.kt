@@ -77,7 +77,7 @@ object Router {
       var started = false
       try { return Api.stream(p.base, p.key, p.model, msgs, tools) { started = true; onDelta(it) } }
       catch (e: CancellationException) { throw e }
-      catch (e: Exception) { if (started) throw e; last = e; rest[p.id] = System.currentTimeMillis() + 60_000 }
+      catch (e: Exception) { Log.add("${p.name} failed: ${e.message}"); if (started) throw e; last = e; rest[p.id] = System.currentTimeMillis() + 60_000 }
     }
     throw last ?: NoProvider()
   }

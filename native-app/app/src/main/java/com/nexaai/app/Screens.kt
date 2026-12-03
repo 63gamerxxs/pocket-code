@@ -118,6 +118,9 @@ fun Home(st: AppState) {
             }
           }
         }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { screen = 3; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+          Icon(Icons.Default.Star, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Skills", color = p.text, fontSize = 15.sp)
+        }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { screen = 2; scope.launch { drawer.close() } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Default.Build, null, tint = p.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text("Connectors", color = p.text, fontSize = 15.sp)
         }
@@ -127,7 +130,7 @@ fun Home(st: AppState) {
       }
     }
   }) {
-    when (screen) { 1 -> SettingsScreen(st) { screen = 0 }; 2 -> ConnectorsScreen(st) { screen = 0 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
+    when (screen) { 1 -> SettingsScreen(st, { screen = 4 }) { screen = 0 }; 2 -> ConnectorsScreen(st) { screen = 0 }; 3 -> SkillsScreen(st) { screen = 0 }; 4 -> LogScreen { screen = 1 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
   }
 }
 
@@ -204,7 +207,7 @@ fun Bubble(m: Msg, live: Boolean) {
 }
 
 @Composable
-fun SettingsScreen(st: AppState, back: () -> Unit) {
+fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
   val p = LocalPal.current
   var ps by remember { mutableStateOf(st.store.providers) }
   var name by remember { mutableStateOf(st.store.name) }
@@ -243,6 +246,7 @@ fun SettingsScreen(st: AppState, back: () -> Unit) {
     Spacer(Modifier.height(28.dp))
     TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
     TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
+    TextButton({ save(); openLog() }, contentPadding = PaddingValues(0.dp)) { Text("Activity log", color = p.text) }
     TextButton({ confirm = true }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
     Spacer(Modifier.height(16.dp))
     Pill("Save") { save(); back() }
@@ -307,5 +311,64 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
     Spacer(Modifier.height(8.dp))
     Pill("Add connector") { st.addConn(name, url); name = ""; url = "" }
     Spacer(Modifier.height(24.dp))
+  }
+}
+
+@Composable
+fun SkillsScreen(st: AppState, back: () -> Unit) {
+  val p = LocalPal.current
+  var url by remember { mutableStateOf("") }
+  var name by remember { mutableStateOf("") }
+  var body by remember { mutableStateOf("") }
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      IconButton(back) { Icon(Icons.Default.ArrowBack, "Back", tint = p.text) }
+      Text("Skills", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    }
+    Text("Skills are instructions Nexa follows. They never run code.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
+    st.skills.forEach { s ->
+      val shape = RoundedCornerShape(16.dp)
+      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            if (s.desc.isNotEmpty()) Text(s.desc, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
+          }
+          Switch(s.on, { st.toggleSkill(s) })
+        }
+        TextButton({ st.removeSkill(s) }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+      }
+    }
+    Spacer(Modifier.height(8.dp))
+    Text("Add from GitHub", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(12.dp))
+    Field("Repository address", url) { url = it }
+    Pill("Add skills") { st.installSkills(url); url = "" }
+    Spacer(Modifier.height(28.dp))
+    Text("Write your own", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(12.dp))
+    Field("Name", name) { name = it }
+    OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 120.dp), label = { Text("Instructions") }, shape = RoundedCornerShape(14.dp),
+      colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.line, focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent))
+    Pill("Save skill") { st.addSkill(name, body); name = ""; body = "" }
+    Spacer(Modifier.height(24.dp))
+  }
+}
+
+@Composable
+fun LogScreen(back: () -> Unit) {
+  val p = LocalPal.current
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      IconButton(back) { Icon(Icons.Default.ArrowBack, "Back", tint = p.text) }
+      Text("Activity log", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+      TextButton({ Log.clear() }) { Text("Clear", color = p.text) }
+    }
+    Text("Keys and sign-in tokens are never written here.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+    val shape = RoundedCornerShape(14.dp)
+    Column(Modifier.weight(1f).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape).verticalScroll(rememberScrollState(), reverseScrolling = true).padding(14.dp)) {
+      if (Log.lines.isEmpty()) Text("Nothing yet.", color = p.muted, fontSize = 13.sp)
+      Log.lines.forEach { Text(it, color = p.text, fontSize = 12.sp, lineHeight = 18.sp, fontFamily = FontFamily.Monospace) }
+    }
   }
 }
