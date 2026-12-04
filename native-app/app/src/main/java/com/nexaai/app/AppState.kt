@@ -36,6 +36,7 @@ class AppState(val store: Store, private val app: Context) {
   var accent by mutableStateOf(store.accent)
   var round by mutableStateOf(store.round)
   var themeMode by mutableStateOf(store.themeMode)
+  var theme by mutableStateOf(store.theme)
   var customAccent by mutableStateOf(store.customAccent)
   var customBg by mutableStateOf(store.customBg)
   var confirmReq by mutableStateOf<Confirm?>(null)
@@ -121,6 +122,7 @@ class AppState(val store: Store, private val app: Context) {
   fun accept() { store.accepted = true; accepted = true }
   fun pickAccent(i: Int) { store.accent = i; accent = i }
   fun pickRound(v: Float) { store.round = v; round = v }
+  fun pickTheme(i: Int) { store.theme = i; theme = i; pickCustomBg(0); pickCustomAccent(0); pickAccent(0) }
   fun pickMode(m: Int) { store.themeMode = m; themeMode = m }
   fun pickCustomAccent(c: Int) { store.customAccent = c; customAccent = c }
   fun pickCustomBg(c: Int) { store.customBg = c; customBg = c }
@@ -140,7 +142,7 @@ class AppState(val store: Store, private val app: Context) {
     if (current.id == c.id) current = Chat()
   }
   fun wipe() {
-    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; slash = null; accent = 0; round = 1f; themeMode = 0; customAccent = 0; customBg = 0; error = null
+    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; slash = null; accent = 0; round = 1f; themeMode = 0; theme = 0; customAccent = 0; customBg = 0; error = null
   }
   fun stop() { job?.cancel() }
 

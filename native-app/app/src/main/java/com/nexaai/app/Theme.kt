@@ -15,37 +15,73 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-class Pal(val bg: Color, val surface: Color, val text: Color, val muted: Color, val line: Color, val accent: Color, val onAccent: Color, val dark: Boolean)
+class Pal(val bg: Color, val surface: Color, val text: Color, val muted: Color, val line: Color, val accent: Color, val onAccent: Color, val dark: Boolean, val card: Color = bg)
 
-val Accents = listOf("Clay" to 0xFFD97757, "Ink" to 0xFF1C1B19, "Blue" to 0xFF3B6EF5, "Green" to 0xFF2F9E6B, "Violet" to 0xFF7C5CE0)
-val LocalPal = compositionLocalOf { palFor(false, 0, 0, 0, 0) }
+/** Ink follows the text colour, like the website's default. */
+val Accents = listOf("Ink" to 0xFF0D0D0D, "Clay" to 0xFFD97757, "Blue" to 0xFF3B6EF5, "Green" to 0xFF2F9E6B, "Violet" to 0xFF7C5CE0)
+
+/** Theme presets from the website: name, dark, swatch accent, swatch background, bg, card, surface, text, muted, line, accent, onAccent. */
+class Preset(val name: String, val dark: Boolean, val sa: Long, val sb: Long, val bg: Long, val card: Long, val surface: Long, val fg: Long, val muted: Long, val line: Long, val accent: Long, val on: Long)
+val Presets = listOf(
+  Preset("System", false, 0xFF0D0D0D, 0xFFFFFFFF, 0, 0, 0, 0, 0, 0, 0, 0),
+  Preset("Daylight", false, 0xFF2F5BE7, 0xFFF3F6FB, 0xFFF3F6FB, 0xFFFFFFFF, 0xFFE8EDF5, 0xFF111827, 0xFF5A6478, 0x1C111827, 0xFF2F5BE7, 0xFFFFFFFF),
+  Preset("Graphite", true, 0xFF8AB4FF, 0xFF0E0F11, 0xFF0E0F11, 0xFF16181B, 0xFF202327, 0xFFECEDEF, 0xFF9AA0A8, 0x17FFFFFF, 0xFF8AB4FF, 0xFF0A1630),
+  Preset("Midnight", true, 0xFF60A5FA, 0xFF0A1020, 0xFF0A1020, 0xFF111A2E, 0xFF1A2540, 0xFFE8EDF8, 0xFF93A0BD, 0x1CBED2FF, 0xFF60A5FA, 0xFF06142B),
+  Preset("Forest", true, 0xFF6EE7A0, 0xFF0B120E, 0xFF0B120E, 0xFF121B15, 0xFF1B2720, 0xFFE6EFE8, 0xFF94A899, 0x1AC8FFE1, 0xFF6EE7A0, 0xFF06200F),
+  Preset("Rose", false, 0xFFD6336C, 0xFFFBF1F3, 0xFFFBF1F3, 0xFFFFFFFF, 0xFFF6E4E8, 0xFF26141A, 0xFF7D5D66, 0x1A3C141E, 0xFFD6336C, 0xFFFFFFFF),
+  Preset("Ocean", true, 0xFF4CC2FF, 0xFF08131D, 0xFF08131D, 0xFF0F1E2B, 0xFF172A3A, 0xFFE4F1FB, 0xFF84A0B5, 0x1ABEE1FF, 0xFF4CC2FF, 0xFF04141F)
+)
+val LocalPal = compositionLocalOf { palFor(false, 0, 0, 0, 0, 0) }
 val LocalRound = compositionLocalOf { 1f }
 
 /** Every corner in the app comes from here, so the corner slider changes all of them. */
 @Composable
 fun rs(base: Int): androidx.compose.foundation.shape.RoundedCornerShape = androidx.compose.foundation.shape.RoundedCornerShape((base * LocalRound.current).dp)
 
-/** mode: 0 system, 1 light, 2 dark. customAccent and customBg are ARGB colours, or 0 for "not set". */
-fun palFor(systemDark: Boolean, mode: Int, accentIdx: Int, customAccent: Int, customBg: Int): Pal {
-  var dark = when (mode) { 1 -> false; 2 -> true; else -> systemDark }
+/** mode: 0 system, 1 light, 2 dark. theme: index into Presets (0 = follow mode). customAccent and customBg are ARGB colours, or 0 for "not set". */
+fun palFor(systemDark: Boolean, mode: Int, accentIdx: Int, customAccent: Int, customBg: Int, theme: Int = 0): Pal {
+  val pre = Presets.getOrElse(theme) { Presets[0] }
+  var dark = if (pre.bg != 0L) pre.dark else when (mode) { 1 -> false; 2 -> true; else -> systemDark }
   val hasBg = customBg != 0
-  val bg = if (hasBg) Color(customBg) else if (dark) Color(0xFF121212) else Color(0xFFFAF9F7)
-  if (hasBg) dark = bg.luminance() < 0.5f
-  val text = if (dark) Color(0xFFEDEBE6) else Color(0xFF16140F)
-  val muted = if (dark) Color(0xFF9A968E) else Color(0xFF6B675F)
-  val surface = if (hasBg) lerp(bg, Color.White, if (dark) 0.07f else 0.6f) else if (dark) Color(0xFF1C1C1C) else Color.White
-  val line = if (hasBg) lerp(bg, text, 0.14f) else if (dark) Color(0xFF2B2B2B) else Color(0xFFE7E4DE)
-  var a = if (customAccent != 0) Color(customAccent) else Color(Accents[accentIdx.coerceIn(0, Accents.lastIndex)].second)
-  if (customAccent == 0 && dark && accentIdx == 1) a = Color(0xFFEDEBE6)
-  val on = if (a.luminance() > 0.55f) Color(0xFF16140F) else Color.White
-  return Pal(bg, surface, text, muted, line, a, on, dark)
+  var bg = if (pre.bg != 0L) Color(pre.bg) else if (dark) Color(0xFF212121) else Color(0xFFFCFBFA)
+  var card = if (pre.bg != 0L) Color(pre.card) else if (dark) Color(0xFF212121) else Color.White
+  var surface = if (pre.bg != 0L) Color(pre.surface) else if (dark) Color(0xFF2F2F2F) else Color(0xFFF3F2F0)
+  var text = if (pre.bg != 0L) Color(pre.fg) else if (dark) Color(0xFFECECEC) else Color(0xFF0D0D0D)
+  var muted = if (pre.bg != 0L) Color(pre.muted) else if (dark) Color(0xFF9B9B9B) else Color(0xFF76716A)
+  var line = if (pre.bg != 0L) Color(pre.line) else if (dark) Color(0x17FFFFFF) else Color(0x1414100A)
+  if (hasBg) {
+    bg = Color(customBg); dark = bg.luminance() < 0.5f
+    text = if (dark) Color(0xFFECECEC) else Color(0xFF0D0D0D); muted = if (dark) Color(0xFF9B9B9B) else Color(0xFF76716A)
+    card = lerp(bg, Color.White, if (dark) 0.04f else 0.6f); surface = lerp(bg, text, 0.06f); line = lerp(bg, text, 0.14f)
+  }
+  var a = if (customAccent != 0) Color(customAccent) else if (pre.bg != 0L && accentIdx == 0) Color(pre.accent) else if (accentIdx == 0) text else Color(Accents[accentIdx.coerceIn(0, Accents.lastIndex)].second)
+  val on = if (customAccent == 0 && pre.bg != 0L && accentIdx == 0) Color(pre.on) else if (a.luminance() > 0.55f) Color(0xFF16140F) else Color.White
+  return Pal(bg, surface, text, muted, line, a, on, dark, card)
 }
 
+/** Geist, loaded from the app's assets when CI bundled it; otherwise the phone's own font. */
+fun loadFont(ctx: android.content.Context): androidx.compose.ui.text.font.FontFamily? = try {
+  val am = ctx.assets
+  fun f(n: String, w: Int) = androidx.compose.ui.text.font.Font("fonts/$n.ttf", am, androidx.compose.ui.text.font.FontWeight(w))
+  listOf("geist-400", "geist-500", "geist-600").forEach { am.open("fonts/$it.ttf").close() }
+  androidx.compose.ui.text.font.FontFamily(f("geist-400", 400), f("geist-500", 500), f("geist-600", 600))
+} catch (e: Exception) { null }
+
+fun Typography.withFont(f: androidx.compose.ui.text.font.FontFamily) = Typography(
+  displayLarge.copy(fontFamily = f), displayMedium.copy(fontFamily = f), displaySmall.copy(fontFamily = f),
+  headlineLarge.copy(fontFamily = f), headlineMedium.copy(fontFamily = f), headlineSmall.copy(fontFamily = f),
+  titleLarge.copy(fontFamily = f), titleMedium.copy(fontFamily = f), titleSmall.copy(fontFamily = f),
+  bodyLarge.copy(fontFamily = f), bodyMedium.copy(fontFamily = f), bodySmall.copy(fontFamily = f),
+  labelLarge.copy(fontFamily = f), labelMedium.copy(fontFamily = f), labelSmall.copy(fontFamily = f))
+
 @Composable
-fun NexaTheme(accent: Int, customAccent: Int, customBg: Int, mode: Int, round: Float, content: @Composable () -> Unit) {
-  val p = palFor(isSystemInDarkTheme(), mode, accent, customAccent, customBg)
-  val cs = if (p.dark) darkColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.surface, onSurface = p.text, onBackground = p.text)
-  else lightColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.surface, onSurface = p.text, onBackground = p.text)
+fun NexaTheme(accent: Int, customAccent: Int, customBg: Int, mode: Int, round: Float, theme: Int, content: @Composable () -> Unit) {
+  val p = palFor(isSystemInDarkTheme(), mode, accent, customAccent, customBg, theme)
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val font = remember { loadFont(ctx) }
+  val hi = if (p.dark) p.surface else p.card
+  val cs = if (p.dark) darkColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.card, onSurface = p.text, onBackground = p.text, surfaceContainerHigh = hi, surfaceContainer = hi, surfaceVariant = p.surface, outline = p.line)
+  else lightColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.card, onSurface = p.text, onBackground = p.text, surfaceContainerHigh = hi, surfaceContainer = hi, surfaceVariant = p.surface, outline = p.line)
   val view = androidx.compose.ui.platform.LocalView.current
   if (!view.isInEditMode) SideEffect {
     val w = (view.context as? android.app.Activity)?.window
@@ -53,7 +89,8 @@ fun NexaTheme(accent: Int, customAccent: Int, customBg: Int, mode: Int, round: F
   }
   fun r(x: Int) = androidx.compose.foundation.shape.RoundedCornerShape((x * round).dp)
   val shapes = Shapes(small = r(8), medium = r(12), large = r(16), extraLarge = r(28))
-  CompositionLocalProvider(LocalPal provides p, LocalRound provides round) { MaterialTheme(colorScheme = cs, shapes = shapes, content = content) }
+  val ty = if (font != null) Typography().withFont(font) else Typography()
+  CompositionLocalProvider(LocalPal provides p, LocalRound provides round) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = ty, content = content) }
 }
 
 /** The one Nexa logo, drawn in the theme's accent colour. */

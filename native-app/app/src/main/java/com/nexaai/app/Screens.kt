@@ -21,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
@@ -84,21 +86,30 @@ fun DocDialog(title: String, body: String, onClose: () -> Unit) {
 fun Gate(st: AppState) {
   val p = LocalPal.current
   var doc by remember { mutableStateOf<String?>(null) }
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp)) {
+  var ok by remember { mutableStateOf(false) }
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp)) {
     Spacer(Modifier.weight(1f))
-    Logo(64.dp)
-    Spacer(Modifier.height(28.dp))
-    Text("Welcome to Nexa", color = p.text, fontSize = 32.sp, fontWeight = FontWeight.Medium)
+    Logo(150.dp)
+    Spacer(Modifier.height(30.dp))
+    Text("Welcome to Nexa", color = p.text, fontSize = 34.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(12.dp))
-    Text("Your chats stay on this phone. Replies are written by AI and can be wrong.", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp)
+    Text("Please read how Nexa handles your data and how to use it. You need to accept both to continue.", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp)
     Spacer(Modifier.height(20.dp))
-    Row { TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
-      Spacer(Modifier.width(20.dp))
-      TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) } }
-    Spacer(Modifier.weight(1f))
-    Text("By continuing you agree to the Terms of Use and the Privacy Policy.", color = p.muted, fontSize = 13.sp)
-    Spacer(Modifier.height(14.dp))
-    Pill("Agree and continue") { st.accept() }
+    listOf("Privacy Policy", "Terms of Use").forEach { d ->
+      Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(16)).background(p.surface).border(1.dp, p.line, rs(16)).pressable { doc = d }.padding(horizontal = 18.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(d, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Lucide("chevron-right", p.muted, 18.dp)
+      }
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth().pressable { ok = !ok }, verticalAlignment = Alignment.Top) {
+      Box(Modifier.padding(top = 2.dp).size(24.dp).clip(rs(6)).background(if (ok) p.accent else androidx.compose.ui.graphics.Color.Transparent).border(1.5.dp, if (ok) p.accent else p.muted, rs(6)), contentAlignment = Alignment.Center) { if (ok) Lucide("check", p.onAccent, 16.dp) }
+      Spacer(Modifier.width(14.dp))
+      Text("I have read and accept the Privacy Policy and the Terms of Use. I understand that AI replies can be wrong.", color = p.text, fontSize = 16.sp, lineHeight = 23.sp)
+    }
+    Spacer(Modifier.height(20.dp))
+    Box(Modifier.fillMaxWidth().height(54.dp).clip(rs(40)).background(if (ok) p.accent else p.muted.copy(alpha = 0.4f)).pressable { if (ok) st.accept() }, contentAlignment = Alignment.Center) {
+      Text("Continue", color = if (ok) p.onAccent else p.card, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+    }
   }
   doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
 }
@@ -109,38 +120,51 @@ fun Home(st: AppState) {
   val drawer = rememberDrawerState(DrawerValue.Closed)
   val scope = rememberCoroutineScope()
   var screen by remember { mutableStateOf(0) }
+  var settingsTab by remember { mutableStateOf(0) }
   var q by remember { mutableStateOf("") }
   var renaming by remember { mutableStateOf<Chat?>(null) }
   var newName by remember { mutableStateOf("") }
   ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = true, drawerContent = {
-    ModalDrawerSheet(drawerContainerColor = p.bg, modifier = Modifier.width(310.dp)) {
+    ModalDrawerSheet(drawerContainerColor = p.surface, modifier = Modifier.width(310.dp)) {
       Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Logo(32.dp); Spacer(Modifier.width(12.dp)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+        Row(verticalAlignment = Alignment.CenterVertically) { Logo(36.dp); Spacer(Modifier.width(12.dp)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); IconButton({ scope.launch { drawer.close() } }) { Lucide("x", p.text, 22.dp) } }
+        Spacer(Modifier.height(16.dp))
+        SearchBox("Search", q) { q = it }
         Spacer(Modifier.height(18.dp))
-        Pill("New chat") { st.newChat(); screen = 0; scope.launch { drawer.close() } }
-        Spacer(Modifier.height(14.dp))
-        Field("Search chats", q) { q = it }
+        Text("RECENT", color = p.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
         val shown = st.chats.filter { q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) } }
         LazyColumn(Modifier.weight(1f)) {
           items(shown, key = { it.id }) { c ->
-            Row(Modifier.fillMaxWidth().clip(rs(12)).background(if (c.id == st.current.id) p.surface else p.bg)
-              .pressable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-              Text(c.title, color = p.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().clip(rs(14)).background(if (c.id == st.current.id) p.card else androidx.compose.ui.graphics.Color.Transparent)
+              .pressable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+              Lucide("message-square", p.muted, 18.dp); Spacer(Modifier.width(12.dp))
+              Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
               IconButton({ renaming = c; newName = c.title }) { Lucide("pencil", p.muted, 18.dp) }
               IconButton({ st.confirm("Delete chat?", "\"${c.title}\" will be removed from this phone.", "Delete") { st.delete(c) } }) { Lucide("trash", p.muted, 18.dp) }
             }
           }
         }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(52.dp).clip(rs(40)).background(p.accent).pressable { st.newChat(); screen = 0; scope.launch { drawer.close() } }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+          Lucide("plus", p.onAccent, 20.dp); Spacer(Modifier.width(8.dp)); Text("New chat", color = p.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        }
+        Spacer(Modifier.height(8.dp))
         DrawerRow("compass", "Discover") { screen = 5; scope.launch { drawer.close() } }
         DrawerRow("sparkles", "Skills") { screen = 3; scope.launch { drawer.close() } }
         DrawerRow("layout-grid", "Connectors") { screen = 2; scope.launch { drawer.close() } }
         DrawerRow("square-terminal", "Terminal") { screen = 4; scope.launch { drawer.close() } }
-        DrawerRow("settings", "Settings") { screen = 1; scope.launch { drawer.close() } }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(rs(14)).pressable { settingsTab = 3; screen = 1; scope.launch { drawer.close() } }.padding(vertical = 6.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+          Box(Modifier.size(40.dp).clip(rs(48)).background(p.accent), contentAlignment = Alignment.Center) { Text((st.store.name.firstOrNull()?.uppercase() ?: "?"), color = p.onAccent, fontSize = 18.sp, fontWeight = FontWeight.Medium) }
+          Spacer(Modifier.width(12.dp))
+          Column(Modifier.weight(1f)) { Text(st.store.name.ifBlank { "Your profile" }, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text("Add what you like", color = p.muted, fontSize = 13.sp) }
+          IconButton({ settingsTab = 0; screen = 1; scope.launch { drawer.close() } }) { Lucide("sliders-horizontal", p.text, 22.dp) }
+        }
       }
     }
   }) {
     AnimatedContent(screen, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }, label = "screen") { sc ->
-      when (sc) { 1 -> SettingsScreen(st, { screen = 4 }, { screen = 6 }) { screen = 0 }; 6 -> KeysScreen(st) { screen = 1 }; 2 -> ConnectorsScreen(st) { screen = 0 }; 3 -> SkillsScreen(st) { screen = 0 }; 4 -> LogScreen { screen = 0 }; 5 -> DiscoverScreen(st) { screen = 0 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
+      when (sc) { 1 -> SettingsScreen(st, settingsTab, { screen = 4 }, { screen = 6 }) { screen = 0 }; 6 -> KeysScreen(st) { screen = 1 }; 2 -> ConnectorsScreen(st) { screen = 0 }; 3 -> SkillsScreen(st) { screen = 0 }; 4 -> LogScreen { screen = 0 }; 5 -> DiscoverScreen(st) { screen = 0 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
     }
   }
   renaming?.let { c ->
@@ -158,6 +182,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
   val hello = remember(c.id) { Greetings.pick(st.store.name) }
   val total = c.msgs.sumOf { it.text.length }
   val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { st.attach(it) }
+  val pickImg = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { st.attach(it) }
   val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
     val t = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
     if (t != null) text = (text + " " + t).trim()
@@ -167,13 +192,21 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
   Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding().statusBarsPadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
       IconButton(openDrawer) { Lucide("menu", p.text, 24.dp) }
-      Text(if (c.msgs.isEmpty()) "Nexa" else c.title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+      Column(Modifier.weight(1f).padding(start = 4.dp)) {
+        Text(if (c.msgs.isEmpty()) "New chat" else c.title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text("Chat  ·  " + (if (st.model == "auto") "auto" else st.model), color = p.muted, fontSize = 13.sp, maxLines = 1)
+      }
       IconButton({ st.newChat(); text = "" }) { Lucide("plus", p.text, 24.dp) }
     }
     if (c.msgs.isEmpty()) {
-      Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
-        Logo(52.dp); Spacer(Modifier.height(24.dp))
-        Text(hello, color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+      val glow = if (p.dark) 0.16f else 0.3f
+      Column(Modifier.weight(1f).fillMaxWidth().drawBehind {
+        val w = size.width; val h = size.height
+        fun blob(cx: Float, cy: Float, col: Long) = drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(col).copy(alpha = glow), androidx.compose.ui.graphics.Color.Transparent), Offset(cx, cy), w * 0.42f), w * 0.42f, Offset(cx, cy))
+        blob(w * 0.30f, h * 0.55f, 0xFF9AD0FF); blob(w * 0.52f, h * 0.48f, 0xFFFFB38A); blob(w * 0.74f, h * 0.56f, 0xFFC6A8FF)
+      }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
+        Logo(56.dp); Spacer(Modifier.height(26.dp))
+        Text(hello, color = p.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium)
       }
     } else {
       Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -204,42 +237,44 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
       }
     }
     var picker by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-      Row(Modifier.clip(rs(40)).border(1.dp, p.line, rs(40)).pressable { picker = true }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Lucide("cpu", p.muted, 14.dp); Spacer(Modifier.width(6.dp))
-        Text((if (st.model == "auto") "Auto" else st.model.take(24)) + if (st.effort != "auto") " · ${st.effort}" else "", color = p.text, fontSize = 13.sp, maxLines = 1)
-        Spacer(Modifier.width(4.dp)); Lucide("chevron-down", p.muted, 14.dp)
-      }
-      st.slash?.let { s -> Text("/" + s.id + "  ×", color = p.onAccent, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.slash = null }.padding(horizontal = 12.dp, vertical = 7.dp)) }
-    }
+    var effMenu by remember { mutableStateOf(false) }
     if (picker) AlertDialog(onDismissRequest = { picker = false }, title = { Text("Model") }, text = { ModelPicker(st) }, confirmButton = { TextButton({ picker = false }) { Text("Done") } })
-    if (st.pending.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (st.pending.isNotEmpty() || st.slash != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      st.slash?.let { s -> Text("/" + s.id + "  ×", color = p.onAccent, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.slash = null }.padding(horizontal = 14.dp, vertical = 8.dp)) }
       st.pending.toList().forEach { f ->
         Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
       }
     }
-    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
-      Box(Modifier.padding(bottom = 2.dp).size(44.dp).clip(rs(48)).border(1.dp, p.line, rs(48)).pressable { pick.launch("*/*") }, contentAlignment = Alignment.Center) {
-        Lucide("plus", p.text, 20.dp)
-      }
-      Spacer(Modifier.width(8.dp))
-      val shape = rs(24)
-      Box(Modifier.weight(1f).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(horizontal = 18.dp, vertical = 13.dp)) {
-        if (text.isEmpty()) Text("Message Nexa", color = p.muted, fontSize = 16.sp)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).clip(rs(28)).background(p.card).border(1.dp, p.line, rs(28)).padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 10.dp)) {
+      Box(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 4.dp, vertical = 6.dp)) {
+        if (text.isEmpty()) Text("Message, or type / for skills", color = p.muted, fontSize = 16.sp)
         BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6)
       }
-      Spacer(Modifier.width(8.dp))
-      val mic = text.isEmpty() && !st.busy && st.pending.isEmpty()
-      Box(Modifier.size(48.dp).clip(rs(48)).background(p.accent).pressable {
-        if (st.busy) st.stop()
-        else if (mic) {
+      Spacer(Modifier.height(6.dp))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(rs(40)).pressable { pickImg.launch("image/*") }, contentAlignment = Alignment.Center) { Lucide("image", p.text, 22.dp) }
+        Box(Modifier.size(40.dp).clip(rs(40)).pressable { pick.launch("*/*") }, contentAlignment = Alignment.Center) { Lucide("paperclip", p.text, 22.dp) }
+        Spacer(Modifier.width(4.dp))
+        Text(if (st.model == "auto") "Auto" else st.model.take(14), color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).border(1.dp, p.line, rs(40)).pressable { picker = true }.padding(horizontal = 14.dp, vertical = 8.dp))
+        Spacer(Modifier.width(6.dp))
+        Box {
+          Text(if (st.effort == "auto") "Effort" else st.effort.replaceFirstChar { it.uppercase() }, color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).border(1.dp, p.line, rs(40)).pressable { effMenu = true }.padding(horizontal = 14.dp, vertical = 8.dp))
+          DropdownMenu(effMenu, { effMenu = false }) {
+            listOf("auto", "low", "medium", "high").forEach { e -> DropdownMenuItem({ Text(e.replaceFirstChar { it.uppercase() }) }, { st.pickEffort(e); effMenu = false }) }
+          }
+        }
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.size(40.dp).clip(rs(40)).pressable {
           try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
           catch (e: Exception) { st.notice = "Voice input isn't available on this phone" }
-        } else { st.send(text); text = "" }
-      }, contentAlignment = Alignment.Center) {
-        if (st.busy) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent))
-        else if (mic) MicIcon(p.onAccent)
-        else Lucide("arrow-up", p.onAccent, 20.dp)
+        }, contentAlignment = Alignment.Center) { Lucide("mic", p.text, 22.dp) }
+        Spacer(Modifier.width(6.dp))
+        val ready = st.busy || text.isNotBlank() || st.pending.isNotEmpty()
+        Box(Modifier.size(44.dp).clip(rs(48)).background(if (ready) p.accent else p.muted.copy(alpha = 0.35f)).pressable {
+          if (st.busy) st.stop() else if (ready) { st.send(text); text = "" }
+        }, contentAlignment = Alignment.Center) {
+          if (st.busy) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent)) else Lucide("arrow-up", if (ready) p.onAccent else p.card, 22.dp)
+        }
       }
     }
   }
@@ -270,82 +305,106 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
 }
 
 @Composable
-fun SettingsScreen(st: AppState, openLog: () -> Unit, openKeys: () -> Unit, back: () -> Unit) {
+fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys: () -> Unit, back: () -> Unit) {
   val p = LocalPal.current
   var ps by remember { mutableStateOf(st.store.providers) }
   var name by remember { mutableStateOf(st.store.name) }
   val pickBg = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u -> u?.let { st.setBackground(it) } }
   var doc by remember { mutableStateOf<String?>(null) }
-  var confirm by remember { mutableStateOf(false) }
+  var tab by remember { mutableStateOf(initialTab) }
   fun save() { st.store.providers = ps; st.store.name = name }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton({ save(); back() }) { Lucide("arrow-left", p.text, 24.dp) }
-      Text("Settings", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+      Text("Settings", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp))
+      IconButton({ save(); back() }) { Lucide("x", p.text, 24.dp) }
     }
-    var tab by remember { mutableStateOf(0) }
     Spacer(Modifier.height(12.dp))
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("General", "Profile", "Memory", "Models", "Usage").forEachIndexed { i, l -> Chip(l, tab == i) { tab = i } }
-    }
-    Spacer(Modifier.height(18.dp))
-    if (tab == 1) {
-      Field("Your name", name) { name = it; st.store.name = it }
-      Text("Nexa uses your name in greetings and replies.", color = p.muted, fontSize = 13.sp)
-    } else if (tab == 2) MemoryTab(st)
-    else if (tab == 3) ModelPicker(st)
-    else if (tab == 4) UsageTab(st)
-    else {
-    Text("FreeLLMAPI", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-    Text("Nexa gets its replies from FreeLLMAPI. It runs inside this app and sets itself up. Only change the address or key if you know why.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-    ps.firstOrNull()?.let { fl ->
-      Field("Address", fl.base) { v -> ps = listOf(fl.copy(base = v)) }
-      Field("API key", fl.key, secret = true) { v -> ps = listOf(fl.copy(key = v)) }
-    }
-    Text("Engine: ${Engine.message}", color = p.muted, fontSize = 13.sp)
-    TextButton({ save(); openKeys() }, contentPadding = PaddingValues(0.dp)) { Text("Provider keys", color = p.text) }
-    Spacer(Modifier.height(20.dp))
-    Text("Appearance", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-    Spacer(Modifier.height(12.dp))
-    Text("Theme", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m) { st.pickMode(m) } } }
-    Spacer(Modifier.height(18.dp))
-    Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-      Accents.forEachIndexed { i, (_, col) ->
-        val sel = st.customAccent == 0 && st.accent == i
-        Box(Modifier.size(38.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(col)).border(if (sel) 3.dp else 1.dp, if (sel) p.text else p.line, rs(48)).pressable { st.pickCustomAccent(0); st.pickAccent(i) })
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      listOf("Look" to "palette", "Models" to "cpu", "Memory" to "folder", "Profile" to "user", "Usage" to "activity").forEachIndexed { i, (l, ic) ->
+        Row(Modifier.clip(rs(40)).background(if (tab == i) p.surface else androidx.compose.ui.graphics.Color.Transparent).pressable { tab = i }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+          Lucide(ic, if (tab == i) p.text else p.muted, 18.dp); Spacer(Modifier.width(8.dp)); Text(l, color = if (tab == i) p.text else p.muted, fontSize = 16.sp, fontWeight = if (tab == i) FontWeight.Medium else FontWeight.Normal)
+        }
       }
     }
-    var accOpen by remember { mutableStateOf(false) }
-    Spacer(Modifier.height(10.dp))
-    Chip(if (st.customAccent != 0) "Custom colour on" else "Custom colour", st.customAccent != 0 || accOpen) { accOpen = !accOpen }
-    if (accOpen) ColorPicker(st.customAccent, { st.pickCustomAccent(it) }, { st.pickCustomAccent(0) })
-    Spacer(Modifier.height(18.dp))
-    Text("Background colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
-    var bgOpen by remember { mutableStateOf(false) }
-    Chip(if (st.customBg != 0) "Custom" else "Default", st.customBg != 0 || bgOpen) { bgOpen = !bgOpen }
-    if (bgOpen) ColorPicker(st.customBg, { st.pickCustomBg(it) }, { st.pickCustomBg(0) })
-    Spacer(Modifier.height(18.dp))
-    Text("Corner roundness  ${(st.round * 100).toInt()}%", color = p.muted, fontSize = 13.sp)
-    Slider(st.round, { st.round = it }, valueRange = 0f..1.6f, onValueChangeFinished = { st.pickRound(st.round) }, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent))
-    Spacer(Modifier.height(10.dp))
-    Text("Background image", color = p.muted, fontSize = 13.sp)
-    Row { TextButton({ pickBg.launch("image/*") }, contentPadding = PaddingValues(end = 16.dp)) { Text("Choose image", color = p.text) }
-      if (st.bg != null) TextButton({ st.clearBg() }) { Text("Remove", color = p.muted) } }
-    if (st.bg != null) {
-      var bl by remember { mutableStateOf(st.store.bgBlur.toFloat()) }
-      Text("Image blur", color = p.muted, fontSize = 13.sp)
-      Slider(bl, { bl = it }, valueRange = 0f..100f, onValueChangeFinished = { st.setBlur(bl.toInt()) }, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent))
+    Spacer(Modifier.height(20.dp))
+    when (tab) {
+      0 -> {
+        Text("Theme", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(12.dp))
+        Presets.chunked(3).forEach { row ->
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { pr ->
+              val i = Presets.indexOf(pr); val sel = st.theme == i
+              Column(Modifier.weight(1f).clip(rs(20)).background(p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.text else p.line, rs(20)).pressable { st.pickTheme(i) }.padding(10.dp)) {
+                Box(Modifier.fillMaxWidth().height(34.dp).clip(rs(10)).background(androidx.compose.ui.graphics.Color(pr.sb)).drawBehind {
+                  val path = androidx.compose.ui.graphics.Path(); path.moveTo(size.width * 0.38f, size.height); path.lineTo(size.width * 0.62f, 0f); path.lineTo(size.width, 0f); path.lineTo(size.width, size.height); path.close()
+                  drawPath(path, androidx.compose.ui.graphics.Color(if (i == 0) (if (p.dark) 0xFFECECEC else 0xFF0D0D0D) else pr.sa))
+                })
+                Spacer(Modifier.height(8.dp)); Text(pr.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+              }
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+          }
+          Spacer(Modifier.height(10.dp))
+        }
+        if (st.theme == 0) { Spacer(Modifier.height(8.dp)); Text("Light or dark", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m) { st.pickMode(m) } } } }
+        Spacer(Modifier.height(22.dp))
+        Text("Colours and shape", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(12.dp))
+        Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+          Accents.forEachIndexed { i, (_, col) ->
+            val sel = st.customAccent == 0 && st.accent == i
+            Box(Modifier.size(38.dp).clip(rs(48)).background(if (i == 0) p.text else androidx.compose.ui.graphics.Color(col)).border(if (sel) 3.dp else 1.dp, if (sel) p.muted else p.line, rs(48)).pressable { st.pickCustomAccent(0); st.pickAccent(i) })
+          }
+        }
+        var accOpen by remember { mutableStateOf(false) }
+        Spacer(Modifier.height(10.dp))
+        Chip(if (st.customAccent != 0) "Custom colour on" else "Custom colour", st.customAccent != 0 || accOpen) { accOpen = !accOpen }
+        if (accOpen) ColorPicker(st.customAccent, { st.pickCustomAccent(it) }, { st.pickCustomAccent(0) })
+        Spacer(Modifier.height(18.dp))
+        Text("Background colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
+        var bgOpen by remember { mutableStateOf(false) }
+        Chip(if (st.customBg != 0) "Custom" else "Default", st.customBg != 0 || bgOpen) { bgOpen = !bgOpen }
+        if (bgOpen) ColorPicker(st.customBg, { st.pickCustomBg(it) }, { st.pickCustomBg(0) })
+        Spacer(Modifier.height(18.dp))
+        Text("Corner roundness  ${(st.round * 100).toInt()}%", color = p.muted, fontSize = 13.sp)
+        Slider(st.round, { st.round = it }, valueRange = 0f..1.6f, onValueChangeFinished = { st.pickRound(st.round) }, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent))
+        Spacer(Modifier.height(10.dp))
+        Text("Background image", color = p.muted, fontSize = 13.sp)
+        Row { TextButton({ pickBg.launch("image/*") }, contentPadding = PaddingValues(end = 16.dp)) { Text("Choose image", color = p.text) }
+          if (st.bg != null) TextButton({ st.clearBg() }) { Text("Remove", color = p.muted) } }
+        if (st.bg != null) {
+          var bl by remember { mutableStateOf(st.store.bgBlur.toFloat()) }
+          Text("Image blur", color = p.muted, fontSize = 13.sp)
+          Slider(bl, { bl = it }, valueRange = 0f..100f, onValueChangeFinished = { st.setBlur(bl.toInt()) }, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent))
+        }
+      }
+      1 -> {
+        Text("Model", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(10.dp))
+        ModelPicker(st)
+        Spacer(Modifier.height(24.dp))
+        Text("FreeLLMAPI", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+        Text("It runs inside this app and sets itself up. Only change the address or key if you know why.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+        ps.firstOrNull()?.let { fl ->
+          Field("Address", fl.base) { v -> ps = listOf(fl.copy(base = v)) }
+          Field("API key", fl.key, secret = true) { v -> ps = listOf(fl.copy(key = v)) }
+        }
+        Text("Engine: ${Engine.message}", color = p.muted, fontSize = 13.sp)
+        TextButton({ save(); openKeys() }, contentPadding = PaddingValues(0.dp)) { Text("Provider keys", color = p.text) }
+      }
+      2 -> MemoryTab(st)
+      3 -> {
+        Field("Your name", name) { name = it; st.store.name = it }
+        Text("Nexa uses your name in greetings and replies.", color = p.muted, fontSize = 13.sp)
+        Spacer(Modifier.height(28.dp))
+        TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
+        TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
+        TextButton({ save(); openLog() }, contentPadding = PaddingValues(0.dp)) { Text("Terminal", color = p.text) }
+        TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+      }
+      else -> UsageTab(st)
     }
-    Spacer(Modifier.height(28.dp))
-    TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
-    TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
-    TextButton({ save(); openLog() }, contentPadding = PaddingValues(0.dp)) { Text("Terminal", color = p.text) }
-    TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
-    Spacer(Modifier.height(16.dp))
-    Pill("Save") { save(); back() }
-    }
+    Spacer(Modifier.height(24.dp))
   }
   doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
 }
@@ -659,4 +718,17 @@ fun MemoryTab(st: AppState) {
   OutlinedTextField(mem, { mem = it; st.saveMemory(it) }, Modifier.fillMaxWidth().heightIn(min = 160.dp), label = { Text("Memory notes") }, shape = rs(14),
     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.line, focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent))
   Text("Stored only on this phone. They are sent to the model with each message while Memory is on.", color = p.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+}
+
+
+@Composable
+fun SearchBox(hint: String, value: String, onChange: (String) -> Unit) {
+  val p = LocalPal.current
+  Row(Modifier.fillMaxWidth().clip(rs(40)).border(1.dp, p.line, rs(40)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Lucide("search", p.muted, 18.dp); Spacer(Modifier.width(10.dp))
+    Box(Modifier.weight(1f)) {
+      if (value.isEmpty()) Text(hint, color = p.muted, fontSize = 15.sp)
+      BasicTextField(value, onChange, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = SolidColor(p.accent), singleLine = true)
+    }
+  }
 }

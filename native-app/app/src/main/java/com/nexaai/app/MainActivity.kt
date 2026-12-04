@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
     Thread.setDefaultUncaughtExceptionHandler { t, e -> try { crash.writeText(android.util.Log.getStackTraceString(e)) } catch (_: Exception) {}; old?.uncaughtException(t, e) }
     Engine.boot(applicationContext)
     st = Holder.s ?: AppState(Store(applicationContext), applicationContext).also { Holder.s = it }
-    setContent { NexaTheme(st.accent, st.customAccent, st.customBg, st.themeMode, st.round) { Root(st) } }
+    setContent { NexaTheme(st.accent, st.customAccent, st.customBg, st.themeMode, st.round, st.theme) { Root(st) } }
     handle(intent)
   }
 

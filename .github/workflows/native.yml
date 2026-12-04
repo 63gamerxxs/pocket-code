@@ -15,6 +15,17 @@ jobs:
         with: { node-version: 20 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
+      - name: Geist font (falls back to the phone font if this step cannot run)
+        continue-on-error: true
+        run: |
+          pip install --user fonttools brotli > /dev/null
+          D="$GITHUB_WORKSPACE/native-app/app/src/main/assets/fonts"; mkdir -p "$D" /tmp/gf && cd /tmp/gf
+          npm pack @fontsource/geist > /dev/null && tar xzf fontsource-geist-*.tgz
+          for w in 400 500 600; do
+            f=$(ls package/files/geist-latin-$w-normal.woff2 | head -1)
+            python3 -c "from fontTools.ttLib import TTFont; t=TTFont('$f'); t.flavor=None; t.save('$D/geist-$w.ttf')"
+          done
+          ls -la "$D"
       - name: Android NDK and CMake
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
