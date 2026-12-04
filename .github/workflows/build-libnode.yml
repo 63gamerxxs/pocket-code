@@ -7,6 +7,8 @@ jobs:
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
       - name: NDK
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -19,7 +21,6 @@ jobs:
         env:
           LDFLAGS: -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384
         run: |
-          sudo apt-get install -y python3 >/dev/null
           ./tools/android_build.sh "$ANDROID_HOME/ndk/26.1.10909125" 24 arm64
       - name: Check alignment
         run: |
