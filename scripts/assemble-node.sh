@@ -9,7 +9,8 @@ FREELLM_REPO="${FREELLM_REPO:-https://github.com/tashfeenahmed/freellmapi.git}"
 rm -rf build && mkdir -p build/nodejs-project
 
 echo "== libnode ($NODEJS_MOBILE_VERSION)"
-curl -fsSL -o build/libnode.zip "https://github.com/nodejs-mobile/nodejs-mobile/releases/download/${NODEJS_MOBILE_VERSION}/nodejs-mobile-${NODEJS_MOBILE_VERSION}-android.zip"
+LIBNODE_URL="${LIBNODE_URL:-https://github.com/nodejs-mobile/nodejs-mobile/releases/download/${NODEJS_MOBILE_VERSION}/nodejs-mobile-${NODEJS_MOBILE_VERSION}-android.zip}"
+curl -fsSL -o build/libnode.zip "$LIBNODE_URL"
 mkdir -p build/libnode && unzip -q build/libnode.zip -d build/libnode
 # release layout: bin/<abi>/libnode.so and include/node/*.h (flatten one level if zipped inside a folder)
 [ -d build/libnode/bin ] || { d=$(find build/libnode -maxdepth 2 -type d -name bin | head -1); mv "$(dirname "$d")"/* build/libnode/; }
@@ -54,7 +55,7 @@ if [ -n "${ANDROID_NDK_HOME:-}" ]; then
   # sharp is optional in FreeLLMAPI (lazy-loaded, falls back to pass-through) and its src/binding.gyp needs node-addon-api, so skip it.
   for m in $(find . -name binding.gyp -not -path '*/node_modules/node-gyp/*' -not -path '*/node_modules/sharp/*' -exec dirname {} \;); do
     echo "building native module for android arm64: $m"
-    ( cd "$m" && CC="$TC/aarch64-linux-android24-clang" CXX="$TC/aarch64-linux-android24-clang++" AR="$TC/llvm-ar" LINK="$TC/aarch64-linux-android24-clang++" \
+    ( cd "$m" && CC="$TC/aarch64-linux-android24-clang" CXX="$TC/aarch64-linux-android24-clang++" AR="$TC/llvm-ar" LDFLAGS="-Wl,-z,max-page-size=16384" LINK="$TC/aarch64-linux-android24-clang++" \
       GYP_DEFINES="OS=android target_arch=arm64 host_os=linux android_ndk_path=$ANDROID_NDK_HOME" \
       npx --yes node-gyp rebuild --arch=arm64 --target_arch=arm64 --nodedir="$ROOT/build/libnode" --target="${NODEJS_MOBILE_VERSION#v}" ) || { echo "native build failed in $m"; exit 1; }
   done

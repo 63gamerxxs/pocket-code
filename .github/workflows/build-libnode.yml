@@ -1,0 +1,44 @@
+name: Build libnode (16 KB pages, for Google Play)
+on: workflow_dispatch
+permissions: { contents: write }
+jobs:
+  libnode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: NDK
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;26.1.10909125"
+      - name: Get nodejs-mobile
+        run: git clone --depth 1 --branch v18.20.4 https://github.com/nodejs-mobile/nodejs-mobile.git nm
+      - name: Build arm64 with 16 KB alignment
+        working-directory: nm
+        env:
+          LDFLAGS: -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384
+        run: |
+          sudo apt-get install -y python3 >/dev/null
+          ./tools/android_build.sh "$ANDROID_HOME/ndk/26.1.10909125" 24 arm64
+      - name: Check alignment
+        run: |
+          python3 - nm/out_android/arm64-v8a/libnode.so <<'PY'
+          import sys,struct
+          d=open(sys.argv[1],'rb').read()
+          phoff=struct.unpack_from('<Q',d,32)[0]; sz,n=struct.unpack_from('<HH',d,54)
+          al=[struct.unpack_from('<IIQQQQQQ',d,phoff+i*sz)[7] for i in range(n) if struct.unpack_from('<I',d,phoff+i*sz)[0]==1]
+          print('LOAD alignments', [hex(a) for a in al])
+          assert all(a>=0x4000 for a in al), 'not 16 KB aligned'
+          PY
+      - name: Package
+        run: |
+          mkdir -p pkg/bin/arm64-v8a pkg/include
+          cp nm/out_android/arm64-v8a/libnode.so pkg/bin/arm64-v8a/
+          cp -r nm/out_android/libnode/include/node pkg/include/
+          (cd pkg && zip -qr9 ../libnode-16k.zip .)
+      - name: Publish as a release asset
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete libnode-16k -y --cleanup-tag 2>/dev/null || true
+          gh release create libnode-16k libnode-16k.zip --title "libnode (16 KB pages)" --notes "Built from nodejs-mobile v18.20.4 for Google Play."

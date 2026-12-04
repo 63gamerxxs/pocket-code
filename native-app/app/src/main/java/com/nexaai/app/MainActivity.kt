@@ -12,6 +12,10 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    val crash = java.io.File(filesDir, "crash.txt")
+    if (crash.exists()) { Log.add("Last time the app closed unexpectedly:\n" + crash.readText().take(1500)); crash.delete() }
+    val old = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { t, e -> try { crash.writeText(android.util.Log.getStackTraceString(e)) } catch (_: Exception) {}; old?.uncaughtException(t, e) }
     Engine.boot(applicationContext)
     st = Holder.s ?: AppState(Store(applicationContext), applicationContext).also { Holder.s = it }
     setContent { NexaTheme(st.accent, st.customAccent, st.customBg, st.themeMode, st.round) { Root(st) } }

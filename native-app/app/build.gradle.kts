@@ -5,8 +5,8 @@ plugins {
 }
 android {
   namespace = "com.nexaai.app"
-  compileSdk = 34
-  defaultConfig { applicationId = "com.nexaai.app"; minSdk = 26; targetSdk = 34; versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1; versionName = "1.0" }
+  compileSdk = 36
+  defaultConfig { applicationId = "com.nexaai.app"; minSdk = 26; targetSdk = 36; versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1; versionName = "1.0" }
   // The built-in FreeLLMAPI engine is added only when CI has prepared libnode (see .github/workflows/native.yml).
   val libnode = File(rootDir.parentFile, "build/libnode")
   if (File(libnode, "bin/arm64-v8a/libnode.so").exists()) {
