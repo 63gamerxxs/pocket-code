@@ -2,6 +2,13 @@ package com.nexaai.app
 
 /** Lucide icons (ISC licence, lucide.dev), 24x24 stroke paths. Shapes are converted to path data. */
 val LucideSvg: Map<String, String> = mapOf(
+  "puzzle" to "M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4H6v-4h2a2 2 0 1 0 0-4H6V6h4Z",
+  "ghost" to "M5 21V10a7 7 0 0 1 14 0v11l-3-2-2 2-2-2-2 2-2-2z|M9.5 11h.01|M14.5 11h.01",
+  "grip" to "M9 6h.01|M15 6h.01|M9 12h.01|M15 12h.01|M9 18h.01|M15 18h.01",
+  "minus" to "M5 12h14",
+  "maximize" to "M4 9V4h5|M20 9V4h-5|M4 15v5h5|M20 15v5h-5",
+  "shrink" to "M9 4v5H4|M15 4v5h5|M9 20v-5H4|M15 20v-5h5",
+  "file" to "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z|M14 3v5h5",
   "menu" to "M4 5h16|M4 12h16|M4 19h16",
   "plus" to "M5 12h14|M12 5v14",
   "arrow-up" to "m5 12 7-7 7 7|M12 19V5",

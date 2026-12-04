@@ -97,8 +97,8 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
   }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      androidx.compose.material3.IconButton(back) { Lucide("arrow-left", p.text) }
-      Text("Discover", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+      if (!LocalInWindow.current) { androidx.compose.material3.IconButton(back) { Lucide("arrow-left", p.text) }
+      Text("Discover", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
