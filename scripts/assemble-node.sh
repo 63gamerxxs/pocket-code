@@ -68,16 +68,11 @@ P=build/nodejs-project/freellmapi
 # ---- The phone's Node has no Unicode property tables: /[\p{L}\p{N}_]/u throws "Invalid property name". Rewrite to plain ranges.
 echo "== Unicode property escapes found (before)"
 grep -rhoE '\\{1,2}[pP]\{[A-Za-z_=]+\}' "$P" --include='*.js' --include='*.mjs' --include='*.cjs' 2>/dev/null | sort | uniq -c | sort -rn | head -20 || true
-grep -rlE '\\{1,2}p\{' "$P" --include='*.js' --include='*.mjs' --include='*.cjs' 2>/dev/null | xargs -r perl -pi -e '
-  1 while s/(\[[^\]\n]*?)\\{1,2}p\{(?:L|Letter|Alphabetic)\}/${1}A-Za-z\\u00C0-\\uFFFF/;
-  1 while s/(\[[^\]\n]*?)\\{1,2}p\{(?:N|Nd|Number)\}/${1}0-9/;
-  1 while s/(\[[^\]\n]*?)\\{1,2}p\{Lu\}/${1}A-Z\\u00C0-\\u00DE/;
-  1 while s/(\[[^\]\n]*?)\\{1,2}p\{Ll\}/${1}a-z\\u00DF-\\u00FF/;
-  s/\\{1,2}p\{(?:L|Letter|Alphabetic)\}/[A-Za-z\\u00C0-\\uFFFF]/g;
-  s/\\{1,2}p\{(?:N|Nd|Number)\}/[0-9]/g;
-' || true
+python3 "$ROOT/scripts/unicode-props.py" "$P"
 echo "== Unicode property escapes left (after)"
 grep -rhoE '\\{1,2}[pP]\{[A-Za-z_=]+\}' "$P" --include='*.js' --include='*.mjs' --include='*.cjs' 2>/dev/null | sort | uniq -c | sort -rn | head -10 || true
+echo "== syntax check of rewritten server files"
+for f in $(grep -rlE 'A-Za-z\\u00AA' "$P" --include='*.js' --include='*.cjs' 2>/dev/null | head -200); do node --check "$f" 2>&1 | head -3 || true; done
 
 # ---- Trim what the phone never uses (same behaviour, smaller APK). Each step is safe to skip if it matches nothing.
 P=build/nodejs-project/freellmapi; NM="$P/node_modules"
