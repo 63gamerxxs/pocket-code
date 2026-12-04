@@ -68,6 +68,26 @@ object FlApi {
       FlKey(o.opt("id").toString(), o.optString("platform"), o.optString("label"), o.optString("maskedKey", o.optString("masked_key")), o.optBoolean("enabled", true)) }
   }
 
+  /** Models FreeLLMAPI can serve right now (needs the unified API key). */
+  fun models(store: Store): List<String> {
+    val key = store.providers.first().key
+    val rb = Request.Builder().url("$root/v1/models?available=true")
+    if (key.isNotEmpty()) rb.header("Authorization", "Bearer $key")
+    http.newCall(rb.build()).execute().use { r ->
+      if (!r.isSuccessful) throw IOException("FreeLLMAPI answered ${r.code}")
+      val a = JSONObject(r.body?.string() ?: "{}").optJSONArray("data") ?: JSONArray()
+      return (0 until a.length()).map { a.getJSONObject(it).optString("id") }.filter { it.isNotBlank() && it != "auto" }.distinct()
+    }
+  }
+
+  /** Request and token totals from the engine's own log. */
+  fun usage(store: Store): List<Pair<String, String>> {
+    val o = JSONObject(call(store, "GET", "/api/analytics/summary?range=all"))
+    return listOf("Requests" to o.optLong("totalRequests").toString(), "Success rate" to "${o.optDouble("successRate")}%",
+      "Tokens in" to o.optLong("totalInputTokens").toString(), "Tokens out" to o.optLong("totalOutputTokens").toString(),
+      "Average speed" to "${o.optLong("avgLatencyMs")} ms")
+  }
+
   fun addKey(store: Store, platform: String, key: String) { call(store, "POST", "/api/keys", JSONObject().put("platform", platform).put("key", key)) }
   fun deleteKey(store: Store, id: String) { call(store, "DELETE", "/api/keys/$id") }
 }

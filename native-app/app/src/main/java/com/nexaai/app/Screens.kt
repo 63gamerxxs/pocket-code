@@ -190,6 +190,29 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit) {
       }
     }
     st.error?.let { Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+    val sq = if (text.startsWith("/") && !text.contains(' ')) text.drop(1) else null
+    if (sq != null) {
+      val hits = st.skills.filter { sq.isBlank() || it.name.contains(sq, true) || it.id.contains(sq, true) }.take(5)
+      Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(rs(16)).background(p.surface).border(1.dp, p.line, rs(16))) {
+        if (hits.isEmpty()) Text(if (st.skills.isEmpty()) "No skills yet. Add some from Skills or Discover." else "No skill matches", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(14.dp))
+        hits.forEach { s ->
+          Column(Modifier.fillMaxWidth().pressable { st.slash = s; text = "" }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text("/" + s.id, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            if (s.desc.isNotBlank()) Text(s.desc, color = p.muted, fontSize = 13.sp, maxLines = 1)
+          }
+        }
+      }
+    }
+    var picker by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.clip(rs(40)).border(1.dp, p.line, rs(40)).pressable { picker = true }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Lucide("cpu", p.muted, 14.dp); Spacer(Modifier.width(6.dp))
+        Text((if (st.model == "auto") "Auto" else st.model.take(24)) + if (st.effort != "auto") " · ${st.effort}" else "", color = p.text, fontSize = 13.sp, maxLines = 1)
+        Spacer(Modifier.width(4.dp)); Lucide("chevron-down", p.muted, 14.dp)
+      }
+      st.slash?.let { s -> Text("/" + s.id + "  ×", color = p.onAccent, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.slash = null }.padding(horizontal = 12.dp, vertical = 7.dp)) }
+    }
+    if (picker) AlertDialog(onDismissRequest = { picker = false }, title = { Text("Model") }, text = { ModelPicker(st) }, confirmButton = { TextButton({ picker = false }) { Text("Done") } })
     if (st.pending.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       st.pending.toList().forEach { f ->
         Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
@@ -260,14 +283,24 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, openKeys: () -> Unit, back
       IconButton({ save(); back() }) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Settings", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     }
-    Spacer(Modifier.height(16.dp))
-    Field("Your name", name) { name = it }
+    var tab by remember { mutableStateOf(0) }
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("General", "Profile", "Memory", "Models", "Usage").forEachIndexed { i, l -> Chip(l, tab == i) { tab = i } }
+    }
+    Spacer(Modifier.height(18.dp))
+    if (tab == 1) {
+      Field("Your name", name) { name = it; st.store.name = it }
+      Text("Nexa uses your name in greetings and replies.", color = p.muted, fontSize = 13.sp)
+    } else if (tab == 2) MemoryTab(st)
+    else if (tab == 3) ModelPicker(st)
+    else if (tab == 4) UsageTab(st)
+    else {
     Text("FreeLLMAPI", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-    Text("Nexa gets its replies from FreeLLMAPI. Paste the API key from your FreeLLMAPI dashboard.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+    Text("Nexa gets its replies from FreeLLMAPI. It runs inside this app and sets itself up. Only change the address or key if you know why.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
     ps.firstOrNull()?.let { fl ->
       Field("Address", fl.base) { v -> ps = listOf(fl.copy(base = v)) }
       Field("API key", fl.key, secret = true) { v -> ps = listOf(fl.copy(key = v)) }
-      Field("Model", fl.model) { v -> ps = listOf(fl.copy(model = v)) }
     }
     Text("Engine: ${Engine.message}", color = p.muted, fontSize = 13.sp)
     TextButton({ save(); openKeys() }, contentPadding = PaddingValues(0.dp)) { Text("Provider keys", color = p.text) }
@@ -312,6 +345,7 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, openKeys: () -> Unit, back
     TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
     Spacer(Modifier.height(16.dp))
     Pill("Save") { save(); back() }
+    }
   }
   doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
 }
@@ -552,4 +586,77 @@ fun KeysScreen(st: AppState, back: () -> Unit) {
       }) { Text(if (pr.keyless) "Enable" else "Add") } },
       dismissButton = { TextButton({ adding = null }) { Text("Cancel") } })
   }
+}
+
+
+@Composable
+fun ModelPicker(st: AppState) {
+  val p = LocalPal.current
+  var list by remember { mutableStateOf<List<String>?>(null) }
+  var err by remember { mutableStateOf(false) }
+  LaunchedEffect(Engine.state) {
+    try { list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.models(st.store) }; err = false } catch (e: Exception) { err = true }
+  }
+  Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+    Text("Effort", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("auto", "low", "medium", "high").forEach { e -> Chip(e.replaceFirstChar { it.uppercase() }, st.effort == e) { st.pickEffort(e) } }
+    }
+    Spacer(Modifier.height(16.dp))
+    Text("Model", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
+    val rows = listOf("auto") + (list ?: emptyList())
+    rows.forEach { m ->
+      val sel = st.model == m
+      Row(Modifier.fillMaxWidth().clip(rs(12)).background(if (sel) p.surface else androidx.compose.ui.graphics.Color.Transparent).pressable { st.pickModel(m) }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (m == "auto") "Auto (FreeLLMAPI picks the best)" else m, color = p.text, fontSize = 14.sp, maxLines = 2, modifier = Modifier.weight(1f))
+        if (sel) Lucide("check", p.accent, 18.dp)
+      }
+    }
+    if (list == null) Text(if (err) "Couldn't load the list. Make sure the engine is running and you added a provider key." else "Loading models", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+    else if (list!!.isEmpty()) Text("No models yet. Add a provider key in Settings, Provider keys.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+  }
+}
+
+@Composable
+fun UsageTab(st: AppState) {
+  val p = LocalPal.current
+  var rows by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+  var err by remember { mutableStateOf(false) }
+  LaunchedEffect(Engine.state) {
+    try { rows = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.usage(st.store) }; err = false } catch (e: Exception) { err = true }
+  }
+  Text("On this phone", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+  Spacer(Modifier.height(8.dp))
+  UsageRow("Chats", st.chats.size.toString()); UsageRow("Messages you sent", st.store.sent.toString()); UsageRow("Replies received", st.store.replies.toString())
+  Spacer(Modifier.height(20.dp))
+  Text("FreeLLMAPI engine", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+  Spacer(Modifier.height(8.dp))
+  rows?.forEach { UsageRow(it.first, it.second) }
+  if (rows == null) Text(if (err) "The engine isn't answering yet. Open Terminal to see why." else "Loading", color = p.muted, fontSize = 14.sp)
+}
+
+@Composable
+fun UsageRow(k: String, v: String) {
+  val p = LocalPal.current
+  Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) { Text(k, color = p.muted, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text(v, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+}
+
+@Composable
+fun MemoryTab(st: AppState) {
+  val p = LocalPal.current
+  var about by remember { mutableStateOf(st.about) }
+  var mem by remember { mutableStateOf(st.memory) }
+  Text("About you", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+  Text("Nexa reads this at the start of every chat.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+  OutlinedTextField(about, { about = it; st.saveAbout(it) }, Modifier.fillMaxWidth().heightIn(min = 90.dp), label = { Text("For example: I'm a nurse who likes short answers") }, shape = rs(14),
+    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.line, focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent))
+  Spacer(Modifier.height(22.dp))
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) { Text("Memory", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Text("Notes Nexa keeps in mind. One per line.", color = p.muted, fontSize = 13.sp) }
+    Switch(st.memOn, { st.pickMemOn(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+  }
+  Spacer(Modifier.height(10.dp))
+  OutlinedTextField(mem, { mem = it; st.saveMemory(it) }, Modifier.fillMaxWidth().heightIn(min = 160.dp), label = { Text("Memory notes") }, shape = rs(14),
+    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.line, focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent))
+  Text("Stored only on this phone. They are sent to the model with each message while Memory is on.", color = p.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
 }

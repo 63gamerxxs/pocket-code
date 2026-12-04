@@ -23,6 +23,13 @@ class Store(ctx: Context) {
   var flPass: String get() = Crypto.dec(p.getString("flPass", "")!!); set(v) = p.edit().putString("flPass", Crypto.enc(v)).apply()
   var round: Float get() = p.getFloat("round", 1f); set(v) = p.edit().putFloat("round", v).apply()
   var accent: Int get() = p.getInt("accent", 0); set(v) = p.edit().putInt("accent", v).apply()
+  var model: String get() = p.getString("model", "auto")!!; set(v) = p.edit().putString("model", v).apply()
+  var effort: String get() = p.getString("effort", "auto")!!; set(v) = p.edit().putString("effort", v).apply()
+  var about: String get() = p.getString("about", "")!!; set(v) = p.edit().putString("about", v).apply()
+  var memory: String get() = p.getString("memory", "")!!; set(v) = p.edit().putString("memory", v).apply()
+  var memOn: Boolean get() = p.getBoolean("memOn", true); set(v) = p.edit().putBoolean("memOn", v).apply()
+  var sent: Int get() = p.getInt("sent", 0); set(v) = p.edit().putInt("sent", v).apply()
+  var replies: Int get() = p.getInt("replies", 0); set(v) = p.edit().putInt("replies", v).apply()
   var name: String get() = p.getString("name", "")!!; set(v) = p.edit().putString("name", v.trim()).apply()
   var accepted: Boolean get() = p.getString("policy", "") == POLICY_VERSION; set(v) = p.edit().putString("policy", if (v) POLICY_VERSION else "").apply()
 

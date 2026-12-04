@@ -39,6 +39,12 @@ class AppState(val store: Store, private val app: Context) {
   var customAccent by mutableStateOf(store.customAccent)
   var customBg by mutableStateOf(store.customBg)
   var confirmReq by mutableStateOf<Confirm?>(null)
+  var model by mutableStateOf(store.model)
+  var effort by mutableStateOf(store.effort)
+  var about by mutableStateOf(store.about)
+  var memory by mutableStateOf(store.memory)
+  var memOn by mutableStateOf(store.memOn)
+  var slash by mutableStateOf<Skill?>(null)
 
   init { if (store.bgOn) loadBg() }
 
@@ -118,6 +124,11 @@ class AppState(val store: Store, private val app: Context) {
   fun pickMode(m: Int) { store.themeMode = m; themeMode = m }
   fun pickCustomAccent(c: Int) { store.customAccent = c; customAccent = c }
   fun pickCustomBg(c: Int) { store.customBg = c; customBg = c }
+  fun pickModel(m: String) { store.model = m; model = m }
+  fun pickEffort(e: String) { store.effort = e; effort = e }
+  fun saveAbout(t: String) { store.about = t.trim(); about = t.trim() }
+  fun saveMemory(t: String) { store.memory = t.trim(); memory = t.trim() }
+  fun pickMemOn(v: Boolean) { store.memOn = v; memOn = v }
   fun confirm(title: String, text: String, yes: String, onYes: () -> Unit) { confirmReq = Confirm(title, text, yes, onYes) }
 
   /** A new chat only joins the history once something is sent in it. */
@@ -129,7 +140,7 @@ class AppState(val store: Store, private val app: Context) {
     if (current.id == c.id) current = Chat()
   }
   fun wipe() {
-    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; accent = 0; round = 1f; themeMode = 0; customAccent = 0; customBg = 0; error = null
+    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; slash = null; accent = 0; round = 1f; themeMode = 0; customAccent = 0; customBg = 0; error = null
   }
   fun stop() { job?.cancel() }
 
@@ -249,9 +260,13 @@ class AppState(val store: Store, private val app: Context) {
       } catch (e: Exception) { notice = e.message ?: "Couldn't add that" }
     }
   }
-  private fun systemPrompt(): String {
+  private fun systemPrompt(forced: Skill?): String {
     val sb = StringBuilder("You are Nexa, a helpful assistant.")
-    val on = skills.filter { it.on }
+    if (store.name.isNotBlank()) sb.append("\nThe user's name is ").append(store.name).append('.')
+    if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
+    if (memOn && memory.isNotBlank()) sb.append("\n\nThings to remember about the user:\n").append(memory.take(3000))
+    if (forced != null) sb.append("\n\nThe user invoked the skill \"").append(forced.name).append("\" for this message. Follow it:\n").append(forced.body.take(6000))
+    val on = skills.filter { it.on && it.id != forced?.id }
     if (on.isNotEmpty()) {
       sb.append("\n\nThe user has turned on these skills. Follow them when they apply.")
       for (s in on) { if (sb.length > 16000) break; sb.append("\n\n## ").append(s.name).append('\n').append(s.body.take(4000)) }
@@ -268,6 +283,8 @@ class AppState(val store: Store, private val app: Context) {
     val t = text.trim(); if ((t.isEmpty() && pending.isEmpty()) || busy) return
     error = null; steps.clear()
     val files = pending.toList(); pending.clear()
+    val forced = slash; slash = null
+    store.sent = store.sent + 1
     val imgs = files.filter { it.dataUrl != null }
     var shown = t
     files.forEach { f -> shown += if (f.text != null) "\n\nFile: ${f.name}\n```\n${f.text}\n```" else "\n\n[Image: ${f.name}]" }
@@ -290,7 +307,7 @@ class AppState(val store: Store, private val app: Context) {
     job = scope.launch {
       val sb = StringBuilder()
       try {
-        val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt()))
+        val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt(forced)))
         asked.msgs.forEachIndexed { i, m ->
           val o = JSONObject().put("role", m.role)
           if (i == asked.msgs.lastIndex && imgs.isNotEmpty()) {
@@ -305,11 +322,11 @@ class AppState(val store: Store, private val app: Context) {
           activity = if (round == 1) "Thinking" else "Weighing the result"
           val rt = StringBuilder()
           val calls = withContext(Dispatchers.IO) {
-            Router.stream(store.providers, msgs, if (map.isEmpty()) null else tools) { d ->
+            Router.stream(store.providers, model, effort, msgs, if (map.isEmpty()) null else tools) { d ->
               rt.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) }
             }
           }
-          if (calls.isEmpty()) break
+          if (calls.isEmpty()) { store.replies = store.replies + 1; break }
           val tc = JSONArray()
           calls.forEach { tc.put(JSONObject().put("id", it.id).put("type", "function").put("function", JSONObject().put("name", it.name).put("arguments", it.args.ifBlank { "{}" }))) }
           msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString()).put("tool_calls", tc))

@@ -20,9 +20,10 @@ object Api {
   private class Acc(var id: String = "", var name: String = "", val args: StringBuilder = StringBuilder())
 
   /** Streams a chat completion. Text goes to onDelta as it arrives. Returns any tool calls the model asked for. */
-  suspend fun stream(base: String, key: String, model: String, msgs: JSONArray, tools: JSONArray?, onDelta: (String) -> Unit) =
+  suspend fun stream(base: String, key: String, model: String, effort: String, msgs: JSONArray, tools: JSONArray?, onDelta: (String) -> Unit) =
     suspendCancellableCoroutine<List<ToolCall>> { cont ->
       val bj = JSONObject().put("model", model).put("stream", true).put("messages", msgs)
+      if (effort != "auto") bj.put("reasoning_effort", effort)
       if (tools != null && tools.length() > 0) bj.put("tools", tools)
       val rb = Request.Builder().url("$base/chat/completions").post(bj.toString().toRequestBody("application/json".toMediaType()))
       if (key.isNotEmpty()) rb.header("Authorization", "Bearer $key")
