@@ -20,6 +20,7 @@ class Store(ctx: Context) {
   var themeMode: Int get() = p.getInt("mode", 0); set(v) = p.edit().putInt("mode", v).apply()
   var customAccent: Int get() = p.getInt("cAccent", 0); set(v) = p.edit().putInt("cAccent", v).apply()
   var customBg: Int get() = p.getInt("cBg", 0); set(v) = p.edit().putInt("cBg", v).apply()
+  var flPass: String get() = Crypto.dec(p.getString("flPass", "")!!); set(v) = p.edit().putString("flPass", Crypto.enc(v)).apply()
   var round: Float get() = p.getFloat("round", 1f); set(v) = p.edit().putFloat("round", v).apply()
   var accent: Int get() = p.getInt("accent", 0); set(v) = p.edit().putInt("accent", v).apply()
   var name: String get() = p.getString("name", "")!!; set(v) = p.edit().putString("name", v.trim()).apply()

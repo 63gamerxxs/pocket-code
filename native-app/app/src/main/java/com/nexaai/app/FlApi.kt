@@ -1,0 +1,73 @@
+package com.nexaai.app
+
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
+
+class FlProv(val platform: String, val name: String, val kind: String, val keyless: Boolean, val keyCount: Int)
+class FlKey(val id: String, val platform: String, val label: String, val masked: String, val enabled: Boolean)
+
+/** Talks to FreeLLMAPI's own admin API on the phone. Nexa creates the owner account itself and keeps the password in the Keystore. */
+object FlApi {
+  private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+  private const val EMAIL = "owner@nexa.app"
+  private val JSON = "application/json".toMediaType()
+  private var token = ""
+  private var root = "http://127.0.0.1:3001"
+
+  private fun send(method: String, path: String, body: JSONObject?, auth: Boolean): Pair<Int, String> {
+    val rb = Request.Builder().url(root + path)
+    if (auth && token.isNotEmpty()) rb.header("Authorization", "Bearer $token")
+    val rq = body?.toString()?.toRequestBody(JSON)
+    rb.method(method, rq ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody(JSON))
+    http.newCall(rb.build()).execute().use { return it.code to (it.body?.string() ?: "") }
+  }
+
+  private fun errMsg(t: String) = try { JSONObject(t).optJSONObject("error")?.optString("message") ?: t.take(120) } catch (e: Exception) { t.take(120) }
+
+  private fun tokenOf(t: String) = try { JSONObject(t).optString("token") } catch (e: Exception) { "" }
+
+  /** Creates the owner account on first run, otherwise signs in. */
+  fun session(store: Store, address: String) {
+    root = address.removeSuffix("/").removeSuffix("/v1")
+    var pw = store.flPass
+    if (pw.isEmpty()) { pw = ByteArray(18).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }; store.flPass = pw }
+    val body = JSONObject().put("email", EMAIL).put("password", pw)
+    var (c, t) = send("POST", "/api/auth/setup", body, false)
+    if (c == 409) { val r = send("POST", "/api/auth/login", body, false); c = r.first; t = r.second }
+    if (c !in 200..201) throw IOException(errMsg(t).ifEmpty { "FreeLLMAPI answered $c" })
+    token = tokenOf(t)
+    if (token.isEmpty()) throw IOException("FreeLLMAPI gave no session")
+  }
+
+  private fun call(store: Store, method: String, path: String, body: JSONObject? = null): String {
+    if (token.isEmpty()) session(store, store.providers.first().base)
+    var r = send(method, path, body, true)
+    if (r.first == 401) { session(store, store.providers.first().base); r = send(method, path, body, true) }
+    if (r.first !in 200..299) throw IOException(errMsg(r.second).ifEmpty { "FreeLLMAPI answered ${r.first}" })
+    return r.second
+  }
+
+  fun apiKey(store: Store): String = JSONObject(call(store, "GET", "/api/settings/api-key")).optString("apiKey")
+
+  fun providers(store: Store): List<FlProv> {
+    val a = JSONObject(call(store, "GET", "/api/keys/providers")).optJSONArray("providers") ?: JSONArray()
+    return (0 until a.length()).map { val o = a.getJSONObject(it); FlProv(o.optString("platform"), o.optString("name"), o.optString("kind", "chat"), o.optBoolean("keyless"), o.optInt("keyCount")) }
+  }
+
+  fun keys(store: Store): List<FlKey> {
+    val t = call(store, "GET", "/api/keys").trim()
+    val a = if (t.startsWith("[")) JSONArray(t) else JSONObject(t).let { it.optJSONArray("keys") ?: it.optJSONArray("data") ?: JSONArray() }
+    return (0 until a.length()).map { val o = a.getJSONObject(it)
+      FlKey(o.opt("id").toString(), o.optString("platform"), o.optString("label"), o.optString("maskedKey", o.optString("masked_key")), o.optBoolean("enabled", true)) }
+  }
+
+  fun addKey(store: Store, platform: String, key: String) { call(store, "POST", "/api/keys", JSONObject().put("platform", platform).put("key", key)) }
+  fun deleteKey(store: Store, id: String) { call(store, "DELETE", "/api/keys/$id") }
+}

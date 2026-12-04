@@ -140,7 +140,7 @@ fun Home(st: AppState) {
     }
   }) {
     AnimatedContent(screen, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }, label = "screen") { sc ->
-      when (sc) { 1 -> SettingsScreen(st, { screen = 4 }) { screen = 0 }; 2 -> ConnectorsScreen(st) { screen = 0 }; 3 -> SkillsScreen(st) { screen = 0 }; 4 -> LogScreen { screen = 0 }; 5 -> DiscoverScreen(st) { screen = 0 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
+      when (sc) { 1 -> SettingsScreen(st, { screen = 4 }, { screen = 6 }) { screen = 0 }; 6 -> KeysScreen(st) { screen = 1 }; 2 -> ConnectorsScreen(st) { screen = 0 }; 3 -> SkillsScreen(st) { screen = 0 }; 4 -> LogScreen { screen = 0 }; 5 -> DiscoverScreen(st) { screen = 0 }; else -> ChatScreen(st) { scope.launch { drawer.open() } } }
     }
   }
   renaming?.let { c ->
@@ -247,7 +247,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
 }
 
 @Composable
-fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
+fun SettingsScreen(st: AppState, openLog: () -> Unit, openKeys: () -> Unit, back: () -> Unit) {
   val p = LocalPal.current
   var ps by remember { mutableStateOf(st.store.providers) }
   var name by remember { mutableStateOf(st.store.name) }
@@ -269,6 +269,8 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
       Field("API key", fl.key, secret = true) { v -> ps = listOf(fl.copy(key = v)) }
       Field("Model", fl.model) { v -> ps = listOf(fl.copy(model = v)) }
     }
+    Text("Engine: ${Engine.message}", color = p.muted, fontSize = 13.sp)
+    TextButton({ save(); openKeys() }, contentPadding = PaddingValues(0.dp)) { Text("Provider keys", color = p.text) }
     Spacer(Modifier.height(20.dp))
     Text("Appearance", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(12.dp))
@@ -306,7 +308,7 @@ fun SettingsScreen(st: AppState, openLog: () -> Unit, back: () -> Unit) {
     Spacer(Modifier.height(28.dp))
     TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
     TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
-    TextButton({ save(); openLog() }, contentPadding = PaddingValues(0.dp)) { Text("Activity log", color = p.text) }
+    TextButton({ save(); openLog() }, contentPadding = PaddingValues(0.dp)) { Text("Terminal", color = p.text) }
     TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
     Spacer(Modifier.height(16.dp))
     Pill("Save") { save(); back() }
@@ -416,11 +418,18 @@ fun SkillsScreen(st: AppState, back: () -> Unit) {
 @Composable
 fun LogScreen(back: () -> Unit) {
   val p = LocalPal.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
-      Text("Activity log", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+      Text("Terminal", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
       TextButton({ Log.clear() }) { Text("Clear", color = p.text) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+      Box(Modifier.size(10.dp).clip(rs(48)).background(when (Engine.state) { "ready" -> androidx.compose.ui.graphics.Color(0xFF2F9E6B); "error" -> androidx.compose.ui.graphics.Color(0xFFD94F4F); else -> p.muted }))
+      Spacer(Modifier.width(10.dp))
+      Text("FreeLLMAPI: ${Engine.message}", color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+      if (Engine.state == "error") TextButton({ Engine.restartApp(ctx) }) { Text("Restart app", color = p.text) }
     }
     Text("Keys and sign-in tokens are never written here.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
     val shape = rs(14)
@@ -472,5 +481,75 @@ fun ColorPicker(value: Int, onChange: (Int) -> Unit, onReset: () -> Unit) {
     Text("Brightness", color = p.muted, fontSize = 12.sp)
     Slider(v, { v = it; push() }, valueRange = 0f..1f, colors = cols)
     TextButton(onReset, contentPadding = PaddingValues(0.dp)) { Text("Reset to default", color = p.muted) }
+  }
+}
+
+@Composable
+fun KeysScreen(st: AppState, back: () -> Unit) {
+  val p = LocalPal.current
+  val scope = rememberCoroutineScope()
+  var provs by remember { mutableStateOf<List<FlProv>>(emptyList()) }
+  var keys by remember { mutableStateOf<List<FlKey>>(emptyList()) }
+  var loading by remember { mutableStateOf(true) }
+  var err by remember { mutableStateOf<String?>(null) }
+  var q by remember { mutableStateOf("") }
+  var refresh by remember { mutableStateOf(0) }
+  var adding by remember { mutableStateOf<FlProv?>(null) }
+  var keyText by remember { mutableStateOf("") }
+  LaunchedEffect(refresh, Engine.state) {
+    if (Engine.state != "ready") { loading = false; err = "The engine is not ready yet. Open Terminal to see progress."; return@LaunchedEffect }
+    loading = true; err = null
+    try {
+      provs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.providers(st.store) }
+      keys = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.keys(st.store) }
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { err = e.message ?: "Couldn't load your keys." }
+    loading = false
+  }
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      IconButton(back) { Lucide("arrow-left", p.text) }
+      Text("Provider keys", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    }
+    Text("Add keys from free AI providers. FreeLLMAPI on this phone uses them and picks the best one for each reply.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 8.dp))
+    if (loading) Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { PulseLogo(30.dp) }
+    else if (err != null) Text(err!!, color = p.muted, fontSize = 14.sp)
+    else {
+      Field("Search providers", q) { q = it }
+      LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+        if (keys.isNotEmpty() && q.isBlank()) {
+          item { Text("Your keys", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+          items(keys, key = { "k" + it.id }) { k ->
+            val shape = rs(14)
+            Row(Modifier.fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+              Column(Modifier.weight(1f)) {
+                Text(provs.firstOrNull { it.platform == k.platform }?.name ?: k.platform, color = p.text, fontSize = 15.sp, maxLines = 1)
+                Text(k.masked.ifEmpty { "Key saved" }, color = p.muted, fontSize = 12.sp, maxLines = 1)
+              }
+              IconButton({ st.confirm("Delete this key?", "Nexa will stop using this ${k.platform} key.", "Delete") {
+                scope.launch { try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.deleteKey(st.store, k.id) }; refresh++ } catch (e: Exception) { st.notice = e.message ?: "Couldn't delete the key" } } } }) { Lucide("trash", p.muted, 18.dp) }
+            }
+          }
+          item { Spacer(Modifier.height(6.dp)) }
+        }
+        item { Text("Add a key", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+        items(provs.filter { it.kind == "chat" && (q.isBlank() || it.name.contains(q, true)) }, key = { "p" + it.platform }) { pr ->
+          val shape = rs(14)
+          Row(Modifier.fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(pr.name, color = p.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            if (pr.keyCount > 0) Text("${pr.keyCount} added", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(end = 10.dp))
+            Text(if (pr.keyless) "Enable" else "Add", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { keyText = ""; adding = pr; if (pr.keyless) { /* no key needed */ } }.padding(horizontal = 16.dp, vertical = 7.dp))
+          }
+        }
+      }
+    }
+  }
+  adding?.let { pr ->
+    AlertDialog(onDismissRequest = { adding = null }, title = { Text("Add ${pr.name} key") },
+      text = { if (pr.keyless) Text("This provider works without a key.") else Field("API key", keyText, secret = true) { keyText = it } },
+      confirmButton = { TextButton({
+        val k = keyText; adding = null
+        scope.launch { try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.addKey(st.store, pr.platform, k) }; refresh++; st.notice = "${pr.name} added" } catch (e: Exception) { st.notice = e.message ?: "Couldn't add the key" } }
+      }) { Text(if (pr.keyless) "Enable" else "Add") } },
+      dismissButton = { TextButton({ adding = null }) { Text("Cancel") } })
   }
 }

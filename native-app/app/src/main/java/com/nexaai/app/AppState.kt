@@ -42,6 +42,22 @@ class AppState(val store: Store, private val app: Context) {
 
   init { if (store.bgOn) loadBg() }
 
+  private var synced = false
+  /** Once the built-in engine is up, sets up its owner account and uses its API key, so there is nothing to paste. */
+  init {
+    scope.launch {
+      while (true) {
+        if (!synced && Engine.state == "ready" && store.providers.first().base.contains("127.0.0.1")) {
+          try {
+            val k = withContext(Dispatchers.IO) { FlApi.session(store, store.providers.first().base); FlApi.apiKey(store) }
+            if (k.isNotBlank()) { store.providers = listOf(store.providers.first().copy(key = k)); synced = true; Log.add("Connected to the built-in FreeLLMAPI"); notice = "Engine ready" }
+          } catch (e: Exception) { Log.add("engine setup: ${e.message}"); delay(4000) }
+        }
+        delay(1500)
+      }
+    }
+  }
+
   // ---- background image
   fun loadBg() {
     scope.launch {
@@ -323,7 +339,8 @@ class AppState(val store: Store, private val app: Context) {
       } catch (e: NoProvider) {
         error = "Add a provider key in Settings to start chatting."
       } catch (e: Exception) {
-        error = "Couldn't get a reply. Check your providers in Settings."
+        error = if (Engine.state != "ready" && store.providers.first().base.contains("127.0.0.1")) "The engine is still starting. Open Terminal to see progress."
+          else "Couldn't get a reply. Check FreeLLMAPI in Settings."
       } finally {
         if (sb.isEmpty()) current = current.copy(msgs = current.msgs.dropLast(1)).also { upsert(it) } else setLast(sb.toString())
         busy = false; activity = null; persist()

@@ -15,10 +15,16 @@ mkdir -p build/libnode && unzip -q build/libnode.zip -d build/libnode
 [ -d build/libnode/bin ] || { d=$(find build/libnode -maxdepth 2 -type d -name bin | head -1); mv "$(dirname "$d")"/* build/libnode/; }
 ls build/libnode/bin
 
-echo "== Pocket Code"
-cp -r pocket-code build/nodejs-project/pocket-code
-cp app-icon.png build/nodejs-project/pocket-code/public/logo.png
-cp android/nodejs/main.js android/nodejs/freellm-entry.js build/nodejs-project/
+if [ -n "${NATIVE:-}" ]; then
+  echo "== native app: FreeLLMAPI engine only"
+  cp android/nodejs/main-native.js build/nodejs-project/main.js
+  cp android/nodejs/freellm-entry.js build/nodejs-project/
+else
+  echo "== Pocket Code"
+  cp -r pocket-code build/nodejs-project/pocket-code
+  cp app-icon.png build/nodejs-project/pocket-code/public/logo.png
+  cp android/nodejs/main.js android/nodejs/freellm-entry.js build/nodejs-project/
+fi
 
 echo "== FreeLLMAPI"
 git clone --depth 1 "$FREELLM_REPO" build/freellm-src
@@ -58,6 +64,7 @@ echo "{\"main\":\"$MAIN\"}" > build/nodejs-project/freellm-main.json
 mkdir -p build/nodejs-project/freellmapi
 ( cd build/freellm-src && tar --exclude=.git --exclude='./test' --exclude='./server/test' --exclude='./server/src' --exclude=./docs --exclude=./desktop --exclude=client/src -cf - . ) | tar -xf - -C build/nodejs-project/freellmapi
 
+P=build/nodejs-project/freellmapi
 # ---- The phone's Node has no Unicode property tables: /[\p{L}\p{N}_]/u throws "Invalid property name". Rewrite to plain ranges.
 echo "== Unicode property escapes found (before)"
 grep -rhoE '\\{1,2}[pP]\{[A-Za-z_=]+\}' "$P" --include='*.js' --include='*.mjs' --include='*.cjs' 2>/dev/null | sort | uniq -c | sort -rn | head -20 || true
