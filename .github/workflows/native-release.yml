@@ -7,11 +7,29 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
       - name: Check signing secrets
         run: |
-          [ -n "${{ secrets.KEYSTORE_B64 }}" ] || { echo "Add the KEYSTORE_B64, KEYSTORE_PASS, KEY_ALIAS and KEY_PASS secrets first."; exit 1; }
+          [ -n "${{ secrets.KEYSTORE_B64 }}" ] || { echo "Add the KEYSTORE_B64, KEYSTORE_PASS, KEY_ALIAS and KEY_PASS secrets first (run the 'Make upload key' workflow)."; exit 1; }
+      - name: Android NDK and CMake
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
+      - name: Build the FreeLLMAPI engine (16 KB pages if the libnode-16k release exists)
+        run: |
+          U="https://github.com/${{ github.repository }}/releases/download/libnode-16k/libnode-16k.zip"
+          if curl -fsIL "$U" > /dev/null; then export LIBNODE_URL="$U"; echo "using 16 KB libnode"; else echo "WARNING: libnode-16k release not found. Google Play will reject this bundle."; fi
+          NATIVE=1 scripts/assemble-node.sh
+      - name: Put the engine into the app
+        run: |
+          mkdir -p native-app/app/src/main/jniLibs/arm64-v8a native-app/app/src/main/assets
+          cp build/libnode/bin/arm64-v8a/libnode.so native-app/app/src/main/jniLibs/arm64-v8a/
+          cp build/nodejs-project.zip native-app/app/src/main/assets/
       - name: Restore keystore
         run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
       - name: Build AAB

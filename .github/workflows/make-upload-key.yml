@@ -1,0 +1,22 @@
+name: Make upload key (run once)
+on: workflow_dispatch
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate the key
+        run: |
+          PASS=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore nexa-upload.jks -alias nexa -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$PASS" -keypass "$PASS" -dname "CN=Nexa, O=Nexa, C=US" 2>/dev/null
+          {
+            echo "Save this folder somewhere safe (password manager). If you lose the key you cannot update the app."
+            echo
+            echo "KEYSTORE_PASS=$PASS"
+            echo "KEY_PASS=$PASS"
+            echo "KEY_ALIAS=nexa"
+            echo "KEYSTORE_B64 = the single line inside keystore-base64.txt"
+          } > README.txt
+          base64 -w0 nexa-upload.jks > keystore-base64.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: nexa-upload-key, path: "nexa-upload.jks\nkeystore-base64.txt\nREADME.txt", retention-days: 1 }
