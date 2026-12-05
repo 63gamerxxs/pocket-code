@@ -348,9 +348,11 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
     val shape = rs(18)
     var exp by remember { mutableStateOf(false) }
     val long = m.text.length > 400 || m.text.count { it == '\n' } > 7
-    Column(Modifier.clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(horizontal = 16.dp, vertical = 12.dp)) {
-      Text(m.text, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-      if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = 8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+      Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(m.text, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = 8.dp))
+      }
     }
     return
   }
@@ -387,7 +389,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
       }
     }
     Spacer(Modifier.height(20.dp))
-    AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { tab -> when (tab) {
+    AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { tab -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (tab) {
       0 -> {
         Text("Theme", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(12.dp))
         Presets.chunked(3).forEach { row ->
@@ -465,7 +467,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
       else -> UsageTab(st)
-    } }
+    } } }
     Spacer(Modifier.height(24.dp))
   }
   doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
