@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.IOException
-import java.net.URLEncoder
 
 /** kind: 0 connector, 1 skill, 2 plugin. For connectors a is the address. For skills and plugins a is owner/repo and b is the folder. */
 class DItem(val kind: Int, val name: String, val desc: String, val a: String, val b: String = "", val tag: String = "")
@@ -24,23 +23,7 @@ object Market {
   private var skillCache: List<DItem>? = null
   private var pluginCache: List<DItem>? = null
 
-  fun connectors(q: String): List<DItem> {
-    val u = "https://registry.modelcontextprotocol.io/v0.1/servers?version=latest&limit=30" + if (q.isNotBlank()) "&search=" + URLEncoder.encode(q.trim(), "UTF-8") else ""
-    val arr = JSONObject(Gh.get(u, "application/json") ?: throw IOException("Couldn't reach the connector list.")).optJSONArray("servers") ?: return emptyList()
-    val seen = HashSet<String>(); val out = ArrayList<DItem>()
-    for (i in 0 until arr.length()) {
-      val o = arr.getJSONObject(i); val s = o.optJSONObject("server") ?: o
-      val rem = s.optJSONArray("remotes") ?: continue
-      var url = ""
-      for (k in 0 until rem.length()) {
-        val r = rem.getJSONObject(k); val u2 = r.optString("url")
-        if (u2.isNotEmpty() && !u2.contains('{') && r.optString("type").contains("http", true) && (url.isEmpty() || r.optString("type").contains("streamable", true))) url = u2
-      }
-      val name = s.optString("name").substringAfterLast('/')
-      if (url.isNotEmpty() && name.isNotEmpty() && seen.add(url)) out.add(DItem(0, name, s.optString("description").take(220), url))
-    }
-    return out
-  }
+  fun connectors(q: String): List<DItem> = Catalog.search(q)
 
   suspend fun skills(q: String): List<DItem> {
     val all = skillCache ?: coroutineScope {
@@ -113,13 +96,15 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
         items(items, key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
           val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> false }
           val shape = rs(16)
-          Column(Modifier.fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
+          Column(Modifier.fillMaxWidth().animateItem().clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+              if (d.kind == 0) BrandTile(d.name, d.tag, 40.dp) else IconTile(if (d.kind == 1) "sparkles" else "puzzle", 40.dp)
+              Spacer(Modifier.width(12.dp))
               Text(d.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
               Spacer(Modifier.width(10.dp))
               if (added) Text("Added", color = p.muted, fontSize = 14.sp)
-              else Text("Add", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
-                if (d.kind == 0) st.addConn(d.name, d.a) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name)
+              else Text("Add", color = p.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
+                if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name)
               }.padding(horizontal = 18.dp, vertical = 8.dp))
             }
             if (d.desc.isNotEmpty()) Text(d.desc, color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.padding(top = 6.dp))

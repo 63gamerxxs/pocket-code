@@ -74,8 +74,10 @@ object Gh {
     return Scan(o, r, b, skillPaths, paths.count { Regex("\\.(js|mjs|cjs|ts|py|sh|rb|jar|exe)$").containsMatchIn(it) })
   }
 
-  fun load(sc: Scan): List<Skill> {
+  fun load(sc: Scan, onStep: (Int, Int, String) -> Unit = { _, _, _ -> }): List<Skill> {
+    var n = 0
     val skills = sc.skills.mapNotNull { p ->
+      onStep(n++, sc.skills.size, p.substringBeforeLast('/', sc.r).substringAfterLast('/'))
       val text = get("https://raw.githubusercontent.com/${sc.o}/${sc.r}/${sc.b}/${p.replace(" ", "%20")}") ?: return@mapNotNull null
       parse(text, p.substringBeforeLast('/', sc.r).substringAfterLast('/'))
     }

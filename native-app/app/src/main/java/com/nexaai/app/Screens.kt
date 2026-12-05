@@ -49,6 +49,7 @@ fun Root(st: AppState) {
       Text(n, color = p.text, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 24.dp, end = 24.dp)
         .clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).padding(horizontal = 18.dp, vertical = 10.dp))
     }
+    InstallOverlay(st)
     st.confirmReq?.let { c ->
       AlertDialog(onDismissRequest = { st.confirmReq = null }, title = { Text(c.title) }, text = { Text(c.text) },
         confirmButton = { TextButton({ st.confirmReq = null; c.onYes() }) { Text(c.yes, color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) } },
@@ -487,51 +488,6 @@ fun PulseLogo(size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-fun ConnectorsScreen(st: AppState, back: () -> Unit) {
-  val p = LocalPal.current
-  var name by remember { mutableStateOf("") }
-  var url by remember { mutableStateOf("") }
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      if (!LocalInWindow.current) { IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
-      Text("Connectors", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
-    }
-    Text("Let Nexa use your apps. You sign in on the service's own website.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
-    st.connectors.forEach { c ->
-      val shape = rs(16)
-      val on = c.tools.isNotEmpty()
-      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
-        Text(c.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        Text(if (on) "Connected · ${c.tools.size} tools" else "Sign in needed", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
-        Text("When Nexa wants to use it", color = p.muted, fontSize = 12.sp)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          listOf("ask" to "Ask", "always" to "Always", "never" to "Never").forEach { (k, label) ->
-            val sel = c.perm == k
-            Text(label, color = if (sel) p.onAccent else p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(if (sel) p.accent else p.bg)
-              .border(1.dp, if (sel) p.accent else p.line, rs(40)).pressable { st.setPerm(c, k) }.padding(horizontal = 16.dp, vertical = 8.dp))
-          }
-        }
-        Row(Modifier.padding(top = 6.dp)) {
-          TextButton({ st.connect(c.id) }, contentPadding = PaddingValues(end = 16.dp)) { Text(if (on) "Sign in again" else "Sign in", color = p.text) }
-          TextButton({ st.confirm("Remove ${c.name}?", "Nexa will stop using it and forget your sign-in.", "Remove") { st.removeConn(c) } }) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
-        }
-      }
-    }
-    Spacer(Modifier.height(8.dp))
-    Text("Add a connector", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-    Spacer(Modifier.height(12.dp))
-    Field("Name", name) { name = it }
-    Field("Address", url) { url = it }
-    Row { listOf("Notion" to "https://mcp.notion.com/mcp", "Linear" to "https://mcp.linear.app/mcp").forEach { (n, u) ->
-      TextButton({ name = n; url = u }, contentPadding = PaddingValues(end = 16.dp)) { Text(n, color = p.muted) } } }
-    Spacer(Modifier.height(8.dp))
-    Pill("Add connector") { st.addConn(name, url); name = ""; url = "" }
-    Spacer(Modifier.height(24.dp))
-  }
-}
-
-@Composable
 fun SkillsScreen(st: AppState, back: () -> Unit) {
   val p = LocalPal.current
   var url by remember { mutableStateOf("") }
@@ -547,6 +503,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit) {
       val shape = rs(16)
       Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+          IconTile("sparkles", 40.dp); Spacer(Modifier.width(12.dp))
           Column(Modifier.weight(1f)) {
             Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             if (s.desc.isNotEmpty()) Text(s.desc, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(top = 2.dp))

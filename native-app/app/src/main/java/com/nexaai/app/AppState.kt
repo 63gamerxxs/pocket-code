@@ -11,6 +11,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+/** A visible install: real steps, a progress value from 0 to 1, and the end state. */
+class Install(val title: String) {
+  var step by mutableStateOf("Starting"); var progress by mutableStateOf(0f); var done by mutableStateOf(false); var error by mutableStateOf<String?>(null)
+}
+
 class AskReq(val conn: String, val tool: String, val args: String, val answer: CompletableDeferred<Int>)
 
 class Confirm(val title: String, val text: String, val yes: String, val onYes: () -> Unit)
@@ -32,6 +37,8 @@ class AppState(val store: Store, private val app: Context) {
   var activity by mutableStateOf<String?>(null)
   var ask by mutableStateOf<AskReq?>(null)
   var notice by mutableStateOf<String?>(null)
+  var install by mutableStateOf<Install?>(null)
+  private var loop: Oauth.Loopback? = null
   var accepted by mutableStateOf(store.accepted)
   var accent by mutableStateOf(store.accent)
   var round by mutableStateOf(store.round)
@@ -164,12 +171,23 @@ class AppState(val store: Store, private val app: Context) {
   fun removeConn(c: Connector) { connectors.removeAll { it.id == c.id }; saveConns() }
   fun setPerm(c: Connector, perm: String) { conn(c.id)?.let { upConn(it.copy(perm = perm)) } }
 
-  fun addConn(name: String, url: String) {
+  fun setToolPerm(c: Connector, tool: String, perm: String) { conn(c.id)?.let { upConn(it.copy(tp = it.tp + (tool to perm))) } }
+  fun setAllToolPerms(c: Connector, perm: String) { conn(c.id)?.let { upConn(it.copy(perm = perm, tp = emptyMap())) } }
+
+  private fun finishInstall(i: Install, ok: Boolean, msg: String) {
+    i.error = if (ok) null else msg; i.step = if (ok) msg else "Failed"; i.progress = if (ok) 1f else i.progress; i.done = ok
+    scope.launch { delay(if (ok) 1300 else 4200); if (install === i) install = null }
+  }
+
+  fun addConn(name: String, url: String, domain: String = "") {
     val u = url.trim()
     val h = u.toHttpUrlOrNull()
     if (h == null) { notice = "Enter an address that starts with https://"; return }
-    val c = Connector(UUID.randomUUID().toString().take(6), name.trim().ifEmpty { h.host }, u)
-    upConn(c); probe(c)
+    if (connectors.any { it.url == u }) { notice = "Already added"; return }
+    val c = Connector(UUID.randomUUID().toString().take(6), name.trim().ifEmpty { h.host }, u, domain = domain.ifEmpty { h.host })
+    upConn(c)
+    val ins = Install(c.name); install = ins; ins.step = "Contacting ${h.host}"; ins.progress = 0.2f
+    probe(c, ins)
   }
 
   /** Runs a blocking call, refreshing the sign-in once if the service says it has expired. */
@@ -182,38 +200,73 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
 
-  fun probe(c: Connector) {
+  fun probe(c: Connector, ins: Install? = null) {
     scope.launch {
       try {
+        ins?.let { it.step = "Reading its tools"; it.progress = 0.55f }
         val tools = withContext(Dispatchers.IO) { withAuth(c.id) { Mcp.listTools(it) } }
-        conn(c.id)?.let { upConn(it.copy(tools = tools)) }; notice = "${c.name} is connected"
-      } catch (e: AuthNeeded) { connect(c.id) } catch (e: Exception) { notice = "Couldn't reach ${c.name}" }
+        conn(c.id)?.let { upConn(it.copy(tools = tools)) }
+        if (ins != null) finishInstall(ins, true, "${tools.size} tools ready") else notice = "${c.name} is connected"
+      } catch (e: AuthNeeded) {
+        ins?.let { it.step = "Waiting for you to sign in"; it.progress = 0.7f }
+        connect(c.id, ins)
+      } catch (e: Exception) {
+        if (ins != null) finishInstall(ins, false, "Couldn't reach ${c.name}: ${e.message}") else notice = "Couldn't reach ${c.name}: ${e.message}"
+      }
     }
   }
 
-  /** Opens the service's sign-in page in the phone's browser. */
-  fun connect(id: String) {
+  private var pendingInstall: Install? = null
+
+  /** Opens the service's sign-in page in the phone's browser. Tries a private return address on this phone first, then the app link. */
+  fun connect(id: String, ins: Install? = null) {
     val c = conn(id) ?: return
+    pendingInstall = ins
     scope.launch {
       try {
-        val (c2, url) = withContext(Dispatchers.IO) { Oauth.begin(c) }
+        loop?.stop()
+        val lb = try { Oauth.Loopback { u -> scope.launch { onRedirect(u) } } } catch (e: Exception) { null }
+        loop = lb
+        val (c2, url) = withContext(Dispatchers.IO) {
+          try { Oauth.begin(c, lb?.redirect ?: Oauth.SCHEME_REDIRECT) }
+          catch (e: Exception) { if (lb != null && e.message?.contains("refused to register") == true) { lb.stop(); loop = null; Oauth.begin(c, Oauth.SCHEME_REDIRECT) } else throw e }
+        }
+        loop?.start()
         upConn(c2)
         app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-      } catch (e: Exception) { notice = e.message ?: "Couldn't start sign-in" }
+      } catch (e: Exception) {
+        val m = e.message ?: "Couldn't start sign-in"
+        pendingInstall?.let { finishInstall(it, false, m) } ?: run { notice = m }
+        Log.add("Sign-in to ${c.name}: $m")
+      }
     }
   }
 
   fun onRedirect(uri: Uri) {
     val state = uri.getQueryParameter("state"); val code = uri.getQueryParameter("code")
     val c = connectors.firstOrNull { it.ps.isNotEmpty() && it.ps == state }
-    if (c == null || code == null) { notice = "Sign-in didn't finish"; return }
+    val ins = pendingInstall
+    if (c == null || code == null) {
+      if (uri.host == "return") return
+      val why = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
+      val m = "Sign-in didn't finish" + (why?.let { ": $it" } ?: "")
+      if (ins != null) finishInstall(ins, false, m) else notice = m; return
+    }
+    loop?.stop(); loop = null
     scope.launch {
       try {
+        ins?.let { it.step = "Finishing sign-in"; it.progress = 0.85f }
         val c2 = withContext(Dispatchers.IO) { Oauth.finish(c, code) }
         upConn(c2)
+        ins?.let { it.step = "Reading its tools"; it.progress = 0.95f }
         val tools = withContext(Dispatchers.IO) { Mcp.listTools(c2) }
-        upConn(c2.copy(tools = tools)); notice = "${c.name} is connected"
-      } catch (e: Exception) { notice = "Couldn't finish signing in to ${c.name}" }
+        upConn(c2.copy(tools = tools))
+        if (ins != null) finishInstall(ins, true, "${tools.size} tools ready") else notice = "${c.name} is connected"
+        pendingInstall = null
+      } catch (e: Exception) {
+        val m = e.message ?: "Couldn't finish signing in to ${c.name}"
+        if (ins != null) finishInstall(ins, false, m) else notice = m
+      }
     }
   }
 
@@ -233,21 +286,26 @@ class AppState(val store: Store, private val app: Context) {
   }
   /** Installs the skills in a repository folder. If the folder also has script files, asks first and says they never run. */
   fun installRepo(owner: String, repo: String, root: String, name: String) {
-    notice = "Looking at $name"
+    if (install != null) return
+    val ins = Install(name); install = ins; ins.step = "Reading $owner/$repo"; ins.progress = 0.08f
     scope.launch {
       try {
         val sc = withContext(Dispatchers.IO) { Gh.scan(owner, repo, null, root) }
+        ins.step = "Found ${sc.skills.size} skill file(s)"; ins.progress = 0.2f
         val go = {
           scope.launch {
             try {
-              val l = withContext(Dispatchers.IO) { Gh.load(sc) }
+              val l = withContext(Dispatchers.IO) { Gh.load(sc) { i, n, f -> ins.step = "Downloading $f (${i + 1} of $n)"; ins.progress = 0.2f + 0.6f * i / n.coerceAtLeast(1) } }
+              ins.step = "Checking them"; ins.progress = 0.88f; delay(250)
+              ins.step = "Saving to Nexa"; ins.progress = 0.95f
               l.forEach { upSkill(it) }
-              Log.add("Added ${l.size} skill(s) from $name"); notice = "Added $name"
-            } catch (e: Exception) { notice = e.message ?: "Couldn't add that" }
+              Log.add("Added ${l.size} skill(s) from $name")
+              finishInstall(ins, true, "Installed ${l.size} skill${if (l.size == 1) "" else "s"}")
+            } catch (e: Exception) { finishInstall(ins, false, e.message ?: "Couldn't add that") }
           }; Unit
         }
-        if (sc.code > 0) { notice = null; confirm("$name includes code", "It has ${sc.code} script files. Nexa adds only its instructions. The scripts are never run.", "Add anyway") { go() } } else go()
-      } catch (e: Exception) { notice = e.message ?: "Couldn't add that" }
+        if (sc.code > 0) { install = null; confirm("$name includes code", "It has ${sc.code} script files. Nexa adds only its instructions. The scripts are never run.", "Add anyway") { install = ins; go() } } else go()
+      } catch (e: Exception) { finishInstall(ins, false, e.message ?: "Couldn't add that") }
     }
   }
 
@@ -297,8 +355,8 @@ class AppState(val store: Store, private val app: Context) {
     busy = true
 
     val map = HashMap<String, Pair<Connector, Tool>>(); val tools = JSONArray()
-    connectors.filter { it.perm != "never" && it.tools.isNotEmpty() }.forEach { c ->
-      c.tools.forEach { tl ->
+    connectors.filter { it.tools.isNotEmpty() }.forEach { c ->
+      c.tools.filter { c.permFor(it.name) != "never" }.forEach { tl ->
         val fn = "${c.id}_${tl.name}".replace(Regex("[^A-Za-z0-9_-]"), "_").take(64)
         map[fn] = c to tl
         val params = try { JSONObject(tl.schema) } catch (e: Exception) { JSONObject().put("type", "object").put("properties", JSONObject()) }
@@ -340,8 +398,8 @@ class AppState(val store: Store, private val app: Context) {
               val (c0, tl) = hit
               val c = conn(c0.id) ?: c0
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
-              var ok = c.perm == "always"
-              if (!ok) when (askUser(c, tl.name, args)) { 0 -> ok = true; 1 -> { ok = true; setPerm(c, "always") } }
+              var ok = c.permFor(tl.name) == "always"
+              if (!ok) when (askUser(c, tl.name, args)) { 0 -> ok = true; 1 -> { ok = true; setToolPerm(c, tl.name, "always") } }
               if (!ok) result = "The user did not allow this action."
               else {
                 activity = "Using ${c.name}: ${tl.name}"
