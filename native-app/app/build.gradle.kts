@@ -12,7 +12,7 @@ android {
   if (File(libnode, "bin/arm64-v8a/libnode.so").exists()) {
     ndkVersion = "26.1.10909125"
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
-    defaultConfig { ndk { abiFilters += listOf("arm64-v8a") }; externalNativeBuild { cmake { arguments += "-DLIBNODE=${libnode.absolutePath}" } } }
+    defaultConfig { ndk { abiFilters += listOf("arm64-v8a") }; externalNativeBuild { cmake { arguments += listOf("-DLIBNODE=${libnode.absolutePath}", "-DANDROID_STL=c++_shared") } } }
   }
   packaging { jniLibs { useLegacyPackaging = true } }
   buildFeatures { compose = true }

@@ -10,6 +10,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -141,8 +142,8 @@ fun Home(st: AppState) {
         Text("RECENT", color = p.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
         val shown = st.chats.filter { q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) } }
         LazyColumn(Modifier.weight(1f)) {
-          items(shown, key = { it.id }) { c ->
-            Row(Modifier.fillMaxWidth().clip(rs(14)).background(if (c.id == st.current.id) p.card else androidx.compose.ui.graphics.Color.Transparent)
+          itemsIndexed(shown, key = { _, it -> it.id }) { idx, c ->
+            Row(Modifier.fillMaxWidth().enter(minOf(idx, 8) * 35, dxDp = -10f).clip(rs(14)).background(if (c.id == st.current.id) p.card else androidx.compose.ui.graphics.Color.Transparent)
               .pressable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
               Lucide("message-square", p.muted, 18.dp); Spacer(Modifier.width(12.dp))
               Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
@@ -169,10 +170,12 @@ fun Home(st: AppState) {
     }
   }) {
     Box(Modifier.fillMaxSize()) {
-      AnimatedContent(screen, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }, label = "screen") { sc ->
+      AnimatedContent(screen, transitionSpec = { (fadeIn(tween(320, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(360, easing = NxEase), initialScale = 0.97f)) togetherWith fadeOut(tween(160)) }, label = "screen") { sc ->
         when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }) { screen = 0 }; else -> ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }, { win = 4 }) }
       }
-      if (tools && screen == 0) {
+      androidx.compose.animation.AnimatedVisibility(tools && screen == 0, Modifier.fillMaxSize(),
+        enter = fadeIn(tween(220, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(300, easing = NxEase), initialScale = 0.94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)) + androidx.compose.animation.slideInVertically(tween(300, easing = NxEase)) { -16 },
+        exit = fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.96f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f))) { Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().pressable { tools = false })
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(p.card).border(1.dp, p.line, rs(28)).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
@@ -190,7 +193,7 @@ fun Home(st: AppState) {
             }
           }
         }
-      }
+      } }
       if (win != 0 && screen == 0 || win != 0 && screen == 1) {
         val title = when (win) { 2 -> "Connectors"; 3 -> "Skills & plugins"; 4 -> "Terminal"; else -> "Provider keys" }
         val icon = when (win) { 2 -> "plug"; 3 -> "puzzle"; 4 -> "code"; else -> "key-round" }
@@ -253,18 +256,20 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, open
     }
     if (c.msgs.isEmpty()) {
       val glow = if (p.dark) 0.16f else 0.3f
+      val drift by rememberInfiniteTransition(label = "glow").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift")
       Column(Modifier.weight(1f).fillMaxWidth().drawBehind {
         val w = size.width; val h = size.height
-        fun blob(cx: Float, cy: Float, col: Long) = drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(col).copy(alpha = glow), androidx.compose.ui.graphics.Color.Transparent), Offset(cx, cy), w * 0.42f), w * 0.42f, Offset(cx, cy))
-        blob(w * 0.30f, h * 0.55f, 0xFF9AD0FF); blob(w * 0.52f, h * 0.48f, 0xFFFFB38A); blob(w * 0.74f, h * 0.56f, 0xFFC6A8FF)
+        fun blob(cx: Float, cy: Float, col: Long, k: Float) { val r = w * 0.42f * (1f + 0.14f * k)
+          drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(col).copy(alpha = glow), androidx.compose.ui.graphics.Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy)) }
+        blob(w * (0.30f + 0.05f * drift), h * 0.55f, 0xFF9AD0FF, drift); blob(w * (0.52f - 0.04f * drift), h * (0.48f + 0.02f * drift), 0xFFFFB38A, 1f - drift); blob(w * (0.74f - 0.05f * drift), h * 0.56f, 0xFFC6A8FF, drift)
       }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
-        Logo(56.dp); Spacer(Modifier.height(26.dp))
-        Text(hello, color = p.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium)
+        Logo(56.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(26.dp))
+        Text(hello, color = p.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium, modifier = Modifier.enter(90, dyDp = 14f))
       }
     } else {
       Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-          items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2) { Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
+          items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2, c.msgs[i].role == "user") { Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
         }
         Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.bg, androidx.compose.ui.graphics.Color.Transparent))))
       }
@@ -323,10 +328,12 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, open
         }, contentAlignment = Alignment.Center) { Lucide("mic", p.text, 22.dp) }
         Spacer(Modifier.width(6.dp))
         val ready = st.busy || text.isNotBlank() || st.pending.isNotEmpty()
-        Box(Modifier.size(44.dp).clip(rs(48)).background(if (ready) p.accent else p.muted.copy(alpha = 0.35f)).pressable {
+        Box(Modifier.size(44.dp).clip(rs(48)).background(androidx.compose.animation.animateColorAsState(if (ready) p.accent else p.muted.copy(alpha = 0.35f), tween(260, easing = NxEase), label = "sendbg").value).pressable {
           if (st.busy) st.stop() else if (ready) { st.send(text); text = "" }
         }, contentAlignment = Alignment.Center) {
-          if (st.busy) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent)) else Lucide("arrow-up", if (ready) p.onAccent else p.card, 22.dp)
+          AnimatedContent(st.busy, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(300, easing = NxEase), initialScale = 0.4f)) togetherWith (fadeOut(tween(110)) + androidx.compose.animation.scaleOut(tween(150), targetScale = 0.5f)) }, label = "sendicon") { b ->
+            if (b) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent)) else Lucide("arrow-up", if (ready) p.onAccent else p.card, 22.dp)
+          }
         }
       }
     }
@@ -347,7 +354,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
     }
     return
   }
-  if (m.text.isEmpty() && live) { PulseLogo(26.dp); return }
+  if (m.text.isEmpty() && live) { TypingDots(); return }
   Column {
     MdText(m.text)
     if (!live) Row(Modifier.padding(top = 2.dp)) {
@@ -374,20 +381,22 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
     Spacer(Modifier.height(12.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       listOf("Look" to "palette", "Models" to "cpu", "Memory" to "folder", "Profile" to "user", "Usage" to "activity").forEachIndexed { i, (l, ic) ->
-        Row(Modifier.clip(rs(40)).background(if (tab == i) p.surface else androidx.compose.ui.graphics.Color.Transparent).pressable { tab = i }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clip(rs(40)).background(androidx.compose.animation.animateColorAsState(if (tab == i) p.surface else p.surface.copy(alpha = 0f), tween(260, easing = NxEase), label = "tabbg").value).pressable { tab = i }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
           Lucide(ic, if (tab == i) p.text else p.muted, 18.dp); Spacer(Modifier.width(8.dp)); Text(l, color = if (tab == i) p.text else p.muted, fontSize = 16.sp, fontWeight = if (tab == i) FontWeight.Medium else FontWeight.Normal)
         }
       }
     }
     Spacer(Modifier.height(20.dp))
-    when (tab) {
+    AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { tab -> when (tab) {
       0 -> {
         Text("Theme", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(12.dp))
         Presets.chunked(3).forEach { row ->
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { pr ->
               val i = Presets.indexOf(pr); val sel = st.theme == i
-              Column(Modifier.weight(1f).clip(rs(20)).background(p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.text else p.line, rs(20)).pressable { st.pickTheme(i) }.padding(10.dp)) {
+              val pop = remember { Animatable(1f) }
+              LaunchedEffect(sel) { if (sel) { pop.snapTo(0.93f); pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 420f)) } }
+              Column(Modifier.weight(1f).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(rs(20)).background(p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.text else p.line, rs(20)).pressable { st.pickTheme(i) }.padding(10.dp)) {
                 Box(Modifier.fillMaxWidth().height(34.dp).clip(rs(10)).background(androidx.compose.ui.graphics.Color(pr.sb)).drawBehind {
                   val path = androidx.compose.ui.graphics.Path(); path.moveTo(size.width * 0.38f, size.height); path.lineTo(size.width * 0.62f, 0f); path.lineTo(size.width, 0f); path.lineTo(size.width, size.height); path.close()
                   drawPath(path, androidx.compose.ui.graphics.Color(if (i == 0) (if (p.dark) 0xFFECECEC else 0xFF0D0D0D) else pr.sa))
@@ -456,7 +465,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
       else -> UsageTab(st)
-    }
+    } }
     Spacer(Modifier.height(24.dp))
   }
   doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
@@ -603,10 +612,14 @@ fun DrawerRow(icon: String, label: String, onClick: () -> Unit) {
 
 /** Plays a short fade and rise the first time a message shows. */
 @Composable
-fun Appear(animate: Boolean, content: @Composable () -> Unit) {
+fun Appear(animate: Boolean, user: Boolean = false, content: @Composable () -> Unit) {
   val a = remember { Animatable(if (animate) 0f else 1f) }
-  LaunchedEffect(Unit) { if (animate) a.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
-  Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 18f }) { content() }
+  val d = androidx.compose.ui.platform.LocalDensity.current.density
+  LaunchedEffect(Unit) { if (animate) a.animateTo(1f, tween(420, easing = NxEase)) }
+  Box(Modifier.graphicsLayer {
+    alpha = a.value; translationY = (1f - a.value) * (if (user) 8f else 12f) * d
+    if (user) { val sc = 0.97f + 0.03f * a.value; scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f) }
+  }) { content() }
 }
 
 @Composable
@@ -797,25 +810,31 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, content: @C
   val dens = androidx.compose.ui.platform.LocalDensity.current
   var mini by remember { mutableStateOf(false) }
   var full by remember { mutableStateOf(false) }
+  var shown by remember { mutableStateOf(false) }
+  val scope = rememberCoroutineScope()
+  LaunchedEffect(Unit) { shown = true }
+  val ap by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 360 else 170, easing = NxEase), label = "winpop")
+  val close: () -> Unit = { scope.launch { shown = false; kotlinx.coroutines.delay(180); onClose() } }
+  val bubbleScale by animateFloatAsState(if (mini) 1f else 0.6f, spring(dampingRatio = 0.5f, stiffness = 420f), label = "bubble")
   var off by remember { mutableStateOf(Offset.Zero) }
   var bubble by remember { mutableStateOf(Offset(with(dens) { (cfg.screenWidthDp - 76).dp.toPx() }, with(dens) { 96.dp.toPx() })) }
   var w by remember { mutableStateOf((cfg.screenWidthDp - 24).toFloat()) }
   var h by remember { mutableStateOf(cfg.screenHeightDp * 0.64f) }
   if (mini) {
-    Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(bubble.x.toInt(), bubble.y.toInt()) }.size(60.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(p.card).border(1.dp, p.line, CircleShape)
+    Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(bubble.x.toInt(), bubble.y.toInt()) }.size(60.dp).graphicsLayer { scaleX = bubbleScale; scaleY = bubbleScale }.shadow(14.dp, CircleShape).clip(CircleShape).background(p.card).border(1.dp, p.line, CircleShape)
       .pointerInput(Unit) { detectDragGestures { c, d -> c.consume(); bubble += d } }.clickable { mini = false }, contentAlignment = Alignment.Center) { Lucide(icon, p.text, 26.dp) }
     return
   }
   val frame = if (full) Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(8.dp)
   else Modifier.offset { androidx.compose.ui.unit.IntOffset(off.x.toInt(), off.y.toInt()) }.padding(start = 12.dp, top = 66.dp).statusBarsPadding().size(w.dp, h.dp)
-  Box(frame) {
+  Box(frame.graphicsLayer { alpha = ap; val sc = 0.96f + 0.04f * ap; scaleX = sc; scaleY = sc; translationY = (1f - ap) * 14f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }) {
     Column(Modifier.fillMaxSize().shadow(26.dp, rs(28)).clip(rs(28)).background(p.card).border(1.dp, p.line, rs(28)).consumeWindowInsets(WindowInsets.systemBars)) {
       Row(Modifier.fillMaxWidth().pointerInput(full) { if (!full) detectDragGestures { c, d -> c.consume(); off += d } }.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Lucide("grip", p.muted, 22.dp, stroke = 3f); Spacer(Modifier.width(12.dp))
         Text(title, color = p.text, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
         IconButton({ mini = true }) { Lucide("minus", p.text, 22.dp) }
         IconButton({ full = !full }) { Lucide(if (full) "shrink" else "maximize", p.text, 22.dp) }
-        IconButton(onClose) { Lucide("x", p.text, 22.dp) }
+        IconButton(close) { Lucide("x", p.text, 22.dp) }
       }
       Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
       Box(Modifier.fillMaxSize()) { content() }
@@ -823,5 +842,18 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, content: @C
     if (!full) Box(Modifier.align(Alignment.BottomEnd).size(40.dp).pointerInput(Unit) {
       detectDragGestures { c, d -> c.consume(); w = (w + d.x / dens.density).coerceIn(240f, cfg.screenWidthDp - 12f); h = (h + d.y / dens.density).coerceIn(260f, cfg.screenHeightDp - 120f) }
     }, contentAlignment = Alignment.BottomEnd) { Lucide("maximize", p.muted, 14.dp, Modifier.padding(10.dp)) }
+  }
+}
+
+
+@Composable
+fun TypingDots() {
+  val p = LocalPal.current
+  val t = rememberInfiniteTransition(label = "dots")
+  Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    repeat(3) { i ->
+      val v by t.animateFloat(0f, 1f, infiniteRepeatable(keyframes { durationMillis = 1200; 0f at i * 160; 1f at i * 160 + 260 using NxEase; 0f at i * 160 + 620 using NxEase; 0f at 1200 }), label = "d$i")
+      Box(Modifier.size(8.dp).graphicsLayer { translationY = -v * 14f; alpha = 0.4f + 0.6f * v }.clip(CircleShape).background(p.muted))
+    }
   }
 }

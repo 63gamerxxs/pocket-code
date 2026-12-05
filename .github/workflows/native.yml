@@ -33,7 +33,10 @@ jobs:
           "$SDKM" "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
       - name: Build the FreeLLMAPI engine
-        run: NATIVE=1 scripts/assemble-node.sh
+        run: |
+          U="https://github.com/${{ github.repository }}/releases/download/libnode-16k/libnode-16k.zip"
+          if curl -fsIL "$U" > /dev/null; then export LIBNODE_URL="$U"; echo "using 16 KB libnode"; fi
+          NATIVE=1 scripts/assemble-node.sh
       - name: Put the engine into the app
         run: |
           mkdir -p native-app/app/src/main/jniLibs/arm64-v8a native-app/app/src/main/assets
@@ -42,5 +45,9 @@ jobs:
           ls -la native-app/app/src/main/assets native-app/app/src/main/jniLibs/arm64-v8a
       - name: Build
         run: gradle -p native-app assembleDebug --no-daemon
+      - name: Check the engine libraries are inside the APK
+        run: |
+          unzip -l native-app/app/build/outputs/apk/debug/app-debug.apk | grep -E "\.so|nodejs-project|fonts/" || true
+          unzip -l native-app/app/build/outputs/apk/debug/app-debug.apk | grep -q "libc++_shared.so" || { echo "libc++_shared.so is missing"; exit 1; }
       - uses: actions/upload-artifact@v4
         with: { name: Nexa-native-apk, path: native-app/app/build/outputs/apk/debug/app-debug.apk }

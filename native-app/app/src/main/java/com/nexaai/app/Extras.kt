@@ -66,10 +66,22 @@ fun highlightShell(code: String, p: Pal): AnnotatedString {
 }
 
 @Composable
+/** The website's easing curve. */
+val NxEase = androidx.compose.animation.core.CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+
+@androidx.compose.runtime.Composable
 fun pressScale(src: androidx.compose.foundation.interaction.MutableInteractionSource): Float {
   val pressed by src.collectIsPressedAsState()
-  val s by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.97f else 1f, androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "press")
+  val s by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.95f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 650f), label = "press")
   return s
+}
+
+/** Fades and slides a view in once, like the website's rowIn and up animations. */
+fun Modifier.enter(delayMs: Int = 0, dxDp: Float = 0f, dyDp: Float = 0f): Modifier = composed {
+  val a = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+  val d = androidx.compose.ui.platform.LocalDensity.current.density
+  androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(delayMs.toLong()); a.animateTo(1f, androidx.compose.animation.core.tween(380, easing = NxEase)) }
+  this.graphicsLayer { alpha = a.value; translationX = (1f - a.value) * dxDp * d; translationY = (1f - a.value) * dyDp * d }
 }
 
 /** A click with a short, smooth press-in. No bounce. */
