@@ -42,3 +42,18 @@ if (typeof globalThis.Intl === 'undefined') {
   class Collator { compare(a, b) { return a < b ? -1 : a > b ? 1 : 0; } }
   globalThis.Intl = { DateTimeFormat, NumberFormat, Collator, getCanonicalLocales: (l) => [].concat(l || []) };
 }
+
+// Node without ICU rejects `new TextDecoder(enc, { fatal: true })`, which the jose library does on start.
+// Accept the option and decode leniently instead (invalid bytes become U+FFFD rather than throwing).
+try {
+  const Native = globalThis.TextDecoder;
+  let needs = false;
+  try { new Native('utf-8', { fatal: true }); } catch (_) { needs = true; }
+  if (needs) {
+    const Lenient = class TextDecoder extends Native {
+      constructor(enc, opts) { super(enc, opts ? Object.assign({}, opts, { fatal: false }) : opts); }
+    };
+    globalThis.TextDecoder = Lenient;
+    try { require('util').TextDecoder = Lenient; } catch (_) {}
+  }
+} catch (_) {}
