@@ -110,7 +110,7 @@ fun Gate(st: AppState) {
     Row(Modifier.fillMaxWidth().pressable { ok = !ok }, verticalAlignment = Alignment.Top) {
       Box(Modifier.padding(top = 2.dp).size(24.dp).clip(rs(6)).background(if (ok) p.accent else androidx.compose.ui.graphics.Color.Transparent).border(1.5.dp, if (ok) p.accent else p.muted, rs(6)), contentAlignment = Alignment.Center) { if (ok) Lucide("check", p.onAccent, 16.dp) }
       Spacer(Modifier.width(14.dp))
-      Text("I have read and accept the Privacy Policy and the Terms of Use. I understand that AI replies can be wrong.", color = p.text, fontSize = 16.sp, lineHeight = 23.sp)
+      Text("I have read and accept the Privacy Policy and the Terms of Use. I am at least 13 years old, and I understand that AI replies can be wrong.", color = p.text, fontSize = 16.sp, lineHeight = 23.sp)
     }
     Spacer(Modifier.height(20.dp))
     Box(Modifier.fillMaxWidth().height(54.dp).clip(rs(40)).background(if (ok) p.accent else p.muted.copy(alpha = 0.4f)).pressable { if (ok) st.accept() }, contentAlignment = Alignment.Center) {
@@ -132,6 +132,10 @@ fun Home(st: AppState) {
   var tools by remember { mutableStateOf(false) }
   var q by remember { mutableStateOf("") }
   var renaming by remember { mutableStateOf<Chat?>(null) }
+  var editing by remember { mutableStateOf<Project?>(null) }
+  var pName by remember { mutableStateOf("") }
+  var pIns by remember { mutableStateOf("") }
+  var showProj by remember { mutableStateOf(true) }
   var newName by remember { mutableStateOf("") }
   ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = true, drawerContent = {
     ModalDrawerSheet(drawerContainerColor = p.surface, modifier = Modifier.width(310.dp)) {
@@ -140,6 +144,22 @@ fun Home(st: AppState) {
         Spacer(Modifier.height(16.dp))
         SearchBox("Search", q) { q = it }
         Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text("PROJECTS", color = p.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+          Row(Modifier.clip(rs(40)).pressable { editing = Project(id = "", name = ""); pName = ""; pIns = "" }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Lucide("plus", p.text, 16.dp); Spacer(Modifier.width(4.dp)); Text("New project", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+          }
+        }
+        if (st.projects.isEmpty()) Text("Group chats that share instructions.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, bottom = 10.dp))
+        st.projects.take(4).forEach { pr ->
+          Row(Modifier.fillMaxWidth().animateContentSize().clip(rs(14)).pressable { st.newChat(pr.id); screen = 0; scope.launch { drawer.close() } }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Lucide("folder", p.muted, 18.dp); Spacer(Modifier.width(12.dp))
+            Text(pr.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+            IconButton({ editing = pr; pName = pr.name; pIns = pr.instructions }) { Lucide("pencil", p.muted, 18.dp) }
+            IconButton({ st.confirm("Delete project?", "\"${pr.name}\" is removed. Its chats stay.", "Delete") { st.deleteProject(pr) } }) { Lucide("trash", p.muted, 18.dp) }
+          }
+        }
+        Spacer(Modifier.height(10.dp))
         Text("RECENT", color = p.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
         val shown = st.chats.filter { q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) } }
         LazyColumn(Modifier.weight(1f)) {
@@ -147,7 +167,10 @@ fun Home(st: AppState) {
             Row(Modifier.fillMaxWidth().enter(minOf(idx, 8) * 35, dxDp = -10f).clip(rs(14)).background(if (c.id == st.current.id) p.card else androidx.compose.ui.graphics.Color.Transparent)
               .pressable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
               Lucide("message-square", p.muted, 18.dp); Spacer(Modifier.width(12.dp))
-              Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+              Column(Modifier.weight(1f)) {
+                Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                st.projects.firstOrNull { it.id == c.project }?.let { Text(it.name, color = p.muted, fontSize = 12.sp, maxLines = 1) }
+              }
               IconButton({ renaming = c; newName = c.title }) { Lucide("pencil", p.muted, 18.dp) }
               IconButton({ st.confirm("Delete chat?", "\"${c.title}\" will be removed from this phone.", "Delete") { st.delete(c) } }) { Lucide("trash", p.muted, 18.dp) }
             }
@@ -219,6 +242,12 @@ fun Home(st: AppState) {
         }
       }
     }
+  }
+  editing?.let { e ->
+    AlertDialog(onDismissRequest = { editing = null }, title = { Text(if (e.id.isEmpty()) "New project" else "Edit project") },
+      text = { Column { Field("Name", pName) { pName = it }
+        OutlinedTextField(pIns, { pIns = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp), label = { Text("Instructions for every chat") }, shape = rs(14)) } },
+      confirmButton = { TextButton({ st.saveProject(e.id.ifEmpty { null }, pName, pIns); if (pName.isNotBlank()) editing = null }) { Text("Save") } }, dismissButton = { TextButton({ editing = null }) { Text("Cancel") } })
   }
   renaming?.let { c ->
     AlertDialog(onDismissRequest = { renaming = null }, title = { Text("Rename chat") }, text = { Field("Name", newName) { newName = it } },

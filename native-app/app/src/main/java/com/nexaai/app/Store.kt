@@ -6,7 +6,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 data class Msg(val role: String, val text: String)
-data class Chat(val id: String = UUID.randomUUID().toString(), val title: String = "New chat", val msgs: List<Msg> = emptyList())
+data class Chat(val id: String = UUID.randomUUID().toString(), val title: String = "New chat", val msgs: List<Msg> = emptyList(), val project: String = "")
+data class Project(val id: String = UUID.randomUUID().toString().take(8), val name: String, val instructions: String = "")
 
 const val POLICY_VERSION = "2026-12-03"
 
@@ -38,7 +39,7 @@ class Store(ctx: Context) {
     val a = JSONArray(p.getString("chats", "[]"))
     (0 until a.length()).map { i ->
       val o = a.getJSONObject(i); val m = o.getJSONArray("m")
-      Chat(o.getString("id"), o.getString("t"), (0 until m.length()).map { Msg(m.getJSONObject(it).getString("r"), m.getJSONObject(it).getString("x")) })
+      Chat(o.getString("id"), o.getString("t"), (0 until m.length()).map { Msg(m.getJSONObject(it).getString("r"), m.getJSONObject(it).getString("x")) }, o.optString("pj"))
     }
   } catch (e: Exception) { emptyList() }
 
@@ -46,9 +47,18 @@ class Store(ctx: Context) {
     val a = JSONArray()
     list.forEach { c ->
       val m = JSONArray(); c.msgs.forEach { m.put(JSONObject().put("r", it.role).put("x", it.text)) }
-      a.put(JSONObject().put("id", c.id).put("t", c.title).put("m", m))
+      a.put(JSONObject().put("id", c.id).put("t", c.title).put("m", m).put("pj", c.project))
     }
     p.edit().putString("chats", a.toString()).apply()
+  }
+
+  fun loadProjects(): List<Project> = try {
+    val a = JSONArray(p.getString("projects", "[]"))
+    (0 until a.length()).map { val o = a.getJSONObject(it); Project(o.getString("id"), o.getString("n"), o.optString("i")) }
+  } catch (e: Exception) { emptyList() }
+  fun saveProjects(l: List<Project>) {
+    val a = JSONArray(); l.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("i", it.instructions)) }
+    p.edit().putString("projects", a.toString()).apply()
   }
 
   fun wipe() { p.edit().clear().apply() }

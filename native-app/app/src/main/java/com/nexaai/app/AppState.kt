@@ -32,6 +32,7 @@ class AppState(val store: Store, private val app: Context) {
   val pending = mutableStateListOf<Att>()
   var bg by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
   var current by mutableStateOf(Chat())
+  val projects = mutableStateListOf<Project>().also { it.addAll(store.loadProjects()) }
   var busy by mutableStateOf(false)
   var error by mutableStateOf<String?>(null)
   var activity by mutableStateOf<String?>(null)
@@ -141,7 +142,18 @@ class AppState(val store: Store, private val app: Context) {
   fun confirm(title: String, text: String, yes: String, onYes: () -> Unit) { confirmReq = Confirm(title, text, yes, onYes) }
 
   /** A new chat only joins the history once something is sent in it. */
-  fun newChat() { if (!busy && current.msgs.isNotEmpty()) current = Chat(); error = null }
+  fun newChat(project: String = "") { if (!busy && (current.msgs.isNotEmpty() || current.project != project)) current = Chat(project = project); error = null }
+  fun saveProject(id: String?, name: String, instructions: String) {
+    if (name.isBlank()) { notice = "Give the project a name"; return }
+    val i = projects.indexOfFirst { it.id == id }
+    if (i >= 0) projects[i] = projects[i].copy(name = name.trim(), instructions = instructions.trim()) else projects.add(0, Project(name = name.trim(), instructions = instructions.trim()))
+    store.saveProjects(projects.toList())
+  }
+  fun deleteProject(pr: Project) {
+    projects.removeAll { it.id == pr.id }; store.saveProjects(projects.toList())
+    for (i in chats.indices) if (chats[i].project == pr.id) chats[i] = chats[i].copy(project = "")
+    if (current.project == pr.id) current = current.copy(project = ""); persist()
+  }
   fun open(c: Chat) { if (!busy) { current = c; error = null } }
   fun delete(c: Chat) {
     if (busy) return
@@ -149,7 +161,7 @@ class AppState(val store: Store, private val app: Context) {
     if (current.id == c.id) current = Chat()
   }
   fun wipe() {
-    job?.cancel(); busy = false; store.wipe(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; slash = null; accent = 0; round = 1f; themeMode = 0; theme = 0; customAccent = 0; customBg = 0; error = null
+    job?.cancel(); busy = false; store.wipe(); projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; slash = null; accent = 0; round = 1f; themeMode = 0; theme = 0; customAccent = 0; customBg = 0; error = null
   }
   fun stop() { job?.cancel() }
 
@@ -325,6 +337,7 @@ class AppState(val store: Store, private val app: Context) {
     if (store.name.isNotBlank()) sb.append("\nThe user's name is ").append(store.name).append('.')
     if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
     if (memOn && memory.isNotBlank()) sb.append("\n\nThings to remember about the user:\n").append(memory.take(3000))
+    projects.firstOrNull { it.id == current.project }?.let { if (it.instructions.isNotBlank()) sb.append("\n\nProject \"").append(it.name).append("\" instructions:\n").append(it.instructions.take(6000)) }
     if (forced != null) sb.append("\n\nThe user invoked the skill \"").append(forced.name).append("\" for this message. Follow it:\n").append(forced.body.take(6000))
     val on = skills.filter { it.on && it.id != forced?.id }
     if (on.isNotEmpty()) {
