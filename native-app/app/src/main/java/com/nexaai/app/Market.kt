@@ -90,7 +90,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
     Spacer(Modifier.height(12.dp))
     Field("Search", q) { q = it }
     Box(Modifier.weight(1f).fillMaxWidth()) {
-      if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PulseLogo(30.dp) }
+      if (loading) Column(Modifier.fillMaxSize().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { repeat(5) { Skeleton() } }
       else if (err != null || items.isEmpty()) Text(err ?: "Nothing found.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
       else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
         items(items, key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
@@ -112,5 +112,18 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
         }
       }
     }
+  }
+}
+
+/** A shimmering placeholder row shown while a list loads. */
+@Composable
+fun Skeleton() {
+  val p = LocalPal.current
+  val x by androidx.compose.animation.core.rememberInfiniteTransition(label = "sk").animateFloat(-1f, 2f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing)), label = "x")
+  val br = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.surface, p.line.copy(alpha = 0.55f), p.surface), startX = 800f * (x - 0.5f), endX = 800f * (x + 0.5f))
+  Row(Modifier.fillMaxWidth().clip(rs(16)).background(br).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(40.dp).clip(rs(11)).background(p.bg.copy(alpha = 0.6f)))
+    Spacer(Modifier.width(12.dp))
+    Column { Box(Modifier.width(130.dp).height(12.dp).clip(rs(6)).background(p.bg.copy(alpha = 0.6f))); Spacer(Modifier.height(8.dp)); Box(Modifier.width(210.dp).height(10.dp).clip(rs(5)).background(p.bg.copy(alpha = 0.6f))) }
   }
 }

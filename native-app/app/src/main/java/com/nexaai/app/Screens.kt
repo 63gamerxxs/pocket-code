@@ -586,8 +586,12 @@ fun LogScreen(back: () -> Unit) {
 @Composable
 fun Chip(label: String, sel: Boolean, onClick: () -> Unit) {
   val p = LocalPal.current
-  Text(label, color = if (sel) p.onAccent else p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(if (sel) p.accent else p.surface)
-    .border(1.dp, if (sel) p.accent else p.line, rs(40)).pressable(onClick).padding(horizontal = 18.dp, vertical = 9.dp))
+  val spec = androidx.compose.animation.core.tween<androidx.compose.ui.graphics.Color>(260, easing = NxEase)
+  val bg by androidx.compose.animation.animateColorAsState(if (sel) p.accent else p.surface, spec, label = "chipbg")
+  val fg by androidx.compose.animation.animateColorAsState(if (sel) p.onAccent else p.text, spec, label = "chipfg")
+  val bd by androidx.compose.animation.animateColorAsState(if (sel) p.accent else p.line, spec, label = "chipbd")
+  Text(label, color = fg, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(bg)
+    .border(1.dp, bd, rs(40)).pressable(onClick).padding(horizontal = 18.dp, vertical = 9.dp))
 }
 
 @Composable
