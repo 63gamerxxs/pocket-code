@@ -19,12 +19,12 @@ ls build/libnode/bin
 if [ -n "${NATIVE:-}" ]; then
   echo "== native app: FreeLLMAPI engine only"
   cp android/nodejs/main-native.js build/nodejs-project/main.js
-  cp android/nodejs/freellm-entry.js build/nodejs-project/
+  cp android/nodejs/freellm-entry.js android/nodejs/intl-lite.js build/nodejs-project/
 else
   echo "== Pocket Code"
   cp -r pocket-code build/nodejs-project/pocket-code
   cp app-icon.png build/nodejs-project/pocket-code/public/logo.png
-  cp android/nodejs/main.js android/nodejs/freellm-entry.js build/nodejs-project/
+  cp android/nodejs/main.js android/nodejs/freellm-entry.js android/nodejs/intl-lite.js build/nodejs-project/
 fi
 
 echo "== FreeLLMAPI"

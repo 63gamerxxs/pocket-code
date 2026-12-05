@@ -3,6 +3,7 @@
 // The assemble script writes the real server path into freellm-main.json.
 const path = require('path');
 const { pathToFileURL } = require('url');
+require('./intl-lite.js');
 const main = require('./freellm-main.json').main;
 
 // FreeLLMAPI uses the built-in node:sqlite driver when process.platform is 'android'.
