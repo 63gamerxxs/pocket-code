@@ -65,7 +65,6 @@ fun highlightShell(code: String, p: Pal): AnnotatedString {
   }
 }
 
-@Composable
 /** The website's easing curve. */
 val NxEase = androidx.compose.animation.core.CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
