@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateFloat
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.IOException
@@ -119,7 +120,8 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
 @Composable
 fun Skeleton() {
   val p = LocalPal.current
-  val x by androidx.compose.animation.core.rememberInfiniteTransition(label = "sk").animateFloat(-1f, 2f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing)), label = "x")
+  val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "sk")
+  val x by tr.animateFloat(-1f, 2f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing)), label = "x")
   val br = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.surface, p.line.copy(alpha = 0.55f), p.surface), startX = 800f * (x - 0.5f), endX = 800f * (x + 0.5f))
   Row(Modifier.fillMaxWidth().clip(rs(16)).background(br).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.size(40.dp).clip(rs(11)).background(p.bg.copy(alpha = 0.6f)))
