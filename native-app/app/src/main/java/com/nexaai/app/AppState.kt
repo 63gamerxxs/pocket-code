@@ -37,6 +37,7 @@ class AppState(val store: Store, private val app: Context) {
   var current by mutableStateOf(Chat())
   val projects = mutableStateListOf<Project>().also { it.addAll(store.loadProjects()) }
   var busy by mutableStateOf(false)
+  var callOn by mutableStateOf(false)
   var error by mutableStateOf<String?>(null)
   var activity by mutableStateOf<String?>(null)
   var ask by mutableStateOf<AskReq?>(null)

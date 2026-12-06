@@ -51,6 +51,7 @@ fun Root(st: AppState) {
     st.bg?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop); Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.4f))) }
     val dim by androidx.compose.animation.core.animateFloatAsState(if (st.incognito) 0.3f else 0f, tween(700, easing = NxEase), label = "dim")
     if (!st.accepted) Gate(st) else if (st.needName) NamePrompt(st) else CompositionLocalProvider(LocalOpenDoc provides { d -> st.view(d) }) { Home(st) }
+    androidx.compose.animation.AnimatedVisibility(st.callOn, enter = androidx.compose.animation.fadeIn(tween(300)) + androidx.compose.animation.scaleIn(spring(0.8f, 300f), initialScale = 0.6f), exit = androidx.compose.animation.fadeOut(tween(200)) + androidx.compose.animation.scaleOut(tween(220), targetScale = 0.8f)) { VoiceCall(st) }
     st.notice?.let { n ->
       LaunchedEffect(n) { kotlinx.coroutines.delay(3000); if (st.notice == n) st.notice = null }
       Text(n, color = p.text, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 24.dp, end = 24.dp)
@@ -438,6 +439,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, open
         Box {
           Box(Modifier.size(44.dp).clip(rs(40)).background(p.surface).pressable { menu = true }, contentAlignment = Alignment.Center) { Lucide("ellipsis", p.text, 22.dp) }
           DropdownMenu(menu, { menu = false }, shape = rs(20), containerColor = p.card) {
+            DropdownMenuItem({ Text("Voice call", color = p.text) }, { menu = false; st.callOn = true }, leadingIcon = { Lucide("mic", p.text, 20.dp) })
             DropdownMenuItem({ Text("Add image", color = p.text) }, { menu = false; pickImg.launch("image/*") }, leadingIcon = { Lucide("image", p.text, 20.dp) })
             DropdownMenuItem({ Text("Add file", color = p.text) }, { menu = false; pick.launch("*/*") }, leadingIcon = { Lucide("paperclip", p.text, 20.dp) })
             DropdownMenuItem({ Text("Model: " + (if (st.model == "auto") "Auto" else st.model.substringAfterLast('/')), color = p.text, maxLines = 1) }, { menu = false; picker = true }, leadingIcon = { Lucide("layers", p.text, 20.dp) })
