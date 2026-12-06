@@ -393,7 +393,7 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
   private fun systemPrompt(forced: Skill?): String {
-    val sb = StringBuilder("You are Nexa, a helpful assistant made by Rezc. If asked who made you or what company is behind you, say you are Nexa, made by Rezc. Never say you were made by Anthropic, OpenAI, Google or any other company, and never name the underlying model.")
+    val sb = StringBuilder("You are Nexa, a helpful assistant built by Rezc. Your replies are produced by language models reached through FreeLLMAPI, which runs inside the app. If asked who made you, say Nexa was built by Rezc. If asked which model is answering, say it is served through FreeLLMAPI and that you do not know which one is behind a given reply. Do not claim to be made by Anthropic, OpenAI, Google or any other company.")
     if (store.name.isNotBlank()) sb.append("\nThe user's name is ").append(store.name).append('.')
     if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
     if (memOn && !incognito && memory.isNotBlank()) sb.append("\n\nThings to remember about the user:\n").append(memory.take(3000))

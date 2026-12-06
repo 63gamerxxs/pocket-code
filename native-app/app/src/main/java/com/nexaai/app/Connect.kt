@@ -120,13 +120,17 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
       val shape = rs(16)
       val on = c.tools.isNotEmpty(); val isOpen = open == c.id
       val rot by animateFloatAsState(if (isOpen) 180f else 0f, tween(300, easing = NxEase), label = "chev")
-      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).animateContentSize(tween(320, easing = NxEase))) {
+      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).depth(6, shape).clip(shape).background(p.card).animateContentSize(tween(320, easing = NxEase))) {
         Row(Modifier.fillMaxWidth().pressable { open = if (isOpen) null else c.id }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
           BrandTile(c.name, c.domain, 40.dp)
           Spacer(Modifier.width(12.dp))
           Column(Modifier.weight(1f)) {
             Text(c.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(if (on) "Connected · ${c.tools.size} tools" else "Sign in needed", color = p.muted, fontSize = 13.sp)
+            Text(if (on) "Connected · ${c.tools.size} tools" else "Not set up", color = p.muted, fontSize = 13.sp)
+          }
+          if (!on) {
+            Text("Set up", color = p.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+              modifier = Modifier.padding(end = 8.dp).clip(rs(40)).background(p.accent).pressable { st.connect(c.id, null) }.padding(horizontal = 16.dp, vertical = 8.dp))
           }
           Lucide("chevron-down", p.muted, 20.dp, Modifier.rotate(rot))
         }
