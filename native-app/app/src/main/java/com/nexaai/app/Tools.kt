@@ -247,7 +247,7 @@ fun BrowserPane() {
       }
     }
     if (loading) Box(Modifier.fillMaxWidth().height(2.dp).background(p.accent)) else Spacer(Modifier.height(2.dp))
-    AndroidView(Modifier.fillMaxSize(), factory = { c ->
+    AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
       WebView(c).apply {
         settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.allowFileAccess = false; settings.allowContentAccess = false
         settings.setSupportMultipleWindows(false)
