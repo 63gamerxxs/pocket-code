@@ -265,7 +265,7 @@ fun Home(st: AppState) {
     }
   }) {
     Box(Modifier.fillMaxSize()) {
-      AnimatedContent(screen, transitionSpec = { { val fwd = targetState > initialState; (slideInHorizontally(tween(460, easing = NxEase)) { if (fwd) it else -it / 3 } + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(460, easing = NxEase)) { if (fwd) -it / 3 else it } + fadeOut(tween(240))) } }, label = "screen") { sc ->
+      AnimatedContent(screen, transitionSpec = { val fwd = targetState > initialState; (slideInHorizontally(tween(460, easing = NxEase)) { if (fwd) it else -it / 3 } + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(460, easing = NxEase)) { if (fwd) -it / 3 else it } + fadeOut(tween(240))) }, label = "screen") { sc ->
         when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }) { screen = 0 }; else -> androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize()) { pg -> if (pg == 0) ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }, { scope.launch { pager.animateScrollToPage(1) } }) else WorkPane(st) } }
       }
       androidx.compose.animation.AnimatedVisibility(tools && screen == 0, Modifier.fillMaxSize(),
@@ -354,7 +354,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, open
   var stick by remember { mutableStateOf(true) }
   LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress to list.canScrollForward }.collect { (moving, more) -> if (moving && more) stick = false else if (!more) stick = true } }
   LaunchedEffect(c.msgs.size) { stick = true }
-  LaunchedEffect(c.msgs.size, total) { if (stick && c.msgs.isNotEmpty()) { list.scrollToItem(c.msgs.size - 1); list.scrollBy(100000f) } }
+  LaunchedEffect(c.msgs.size, total) { if (stick && c.msgs.isNotEmpty()) { list.scrollToItem(c.msgs.size - 1); list.dispatchRawDelta(100000f) } }
 
   Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding().statusBarsPadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
