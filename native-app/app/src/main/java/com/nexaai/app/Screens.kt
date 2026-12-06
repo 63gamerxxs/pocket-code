@@ -363,6 +363,14 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, open
         Text(if (c.msgs.isEmpty()) "New chat" else c.title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         AnimatedContent((if (st.incognito) "Incognito  ·  " else "Chat  ·  ") + (if (st.model == "auto") "auto" else st.model), transitionSpec = { (fadeIn(tween(340, easing = NxEase)) + slideInVertically(spring(0.8f, 280f)) { it / 2 }) togetherWith (fadeOut(tween(160)) + slideOutVertically(tween(220, easing = NxEase)) { -it / 2 }) }, label = "sub") { s -> Text(s, color = p.muted, fontSize = 13.sp, maxLines = 1) }
       }
+      if (c.msgs.isNotEmpty()) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        IconButton({
+          val body = c.msgs.joinToString("\n\n") { (if (it.role == "user") "You: " else "Nexa: ") + it.text }
+          val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_SUBJECT, c.title); putExtra(android.content.Intent.EXTRA_TEXT, body) }
+          ctx.startActivity(android.content.Intent.createChooser(i, "Share chat"))
+        }) { Lucide("share", p.text, 22.dp) }
+      }
       IconButton(openLive) { Lucide("activity", p.text, 24.dp) }
       Box {
         IconButton(openTools) { Lucide("layout-grid", p.text, 24.dp) }
@@ -903,8 +911,18 @@ fun MemoryTab(st: AppState) {
     }.padding(horizontal = 20.dp, vertical = 14.dp))
   }
   Spacer(Modifier.height(10.dp))
-  OutlinedTextField(mem, { mem = it; st.saveMemory(it) }, Modifier.fillMaxWidth().heightIn(min = 160.dp), label = { Text("Memory notes") }, shape = rs(14),
-    colors = flatColors(p))
+  val lines = mem.split("\n").filter { it.isNotBlank() }
+  fun commit(l: List<String>) { mem = l.joinToString("\n"); st.saveMemory(mem) }
+  if (lines.isEmpty()) Text("No memories yet.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
+  lines.forEachIndexed { i, line ->
+    key(i) {
+      var v by remember(line) { mutableStateOf(line) }
+      Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).depth(4, rs(16)).clip(rs(16)).background(p.card).padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicTextField(v, { n -> v = n.replace("\n", " "); commit(lines.toMutableList().also { it[i] = v.trim() }) }, Modifier.weight(1f).padding(vertical = 10.dp), textStyle = TextStyle(color = p.text, fontSize = 15.sp, lineHeight = 21.sp), cursorBrush = SolidColor(p.accent))
+        IconButton({ commit(lines.toMutableList().also { it.removeAt(i) }) }) { Lucide("trash", p.muted, 20.dp) }
+      }
+    }
+  }
   Text("Stored only on this phone. They are sent to the model with each message while Memory is on.", color = p.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
 }
 
