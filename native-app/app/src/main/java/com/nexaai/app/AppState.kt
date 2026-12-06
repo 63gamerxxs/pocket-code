@@ -59,7 +59,8 @@ class AppState(val store: Store, private val app: Context) {
   var notifyOn by mutableStateOf(store.notify)
   fun pickFont(f: String) { font = f; store.font = f }
   fun pickNotify(v: Boolean) { notifyOn = v; store.notify = v }
-  var codeMode by mutableStateOf(false)
+  /** Code mode is on only while the terminal chat, Code & files or the browser is open. */
+  val codeMode: Boolean get() = wins.any { it.kind == "code" || it.kind == "shell" || it.kind == "browser" }
   var codeTarget by mutableStateOf<String?>(null)
   private val localAllowed = HashSet<String>()
   fun openWin(w: Win) { if (wins.none { it.id == w.id }) wins.add(w) }

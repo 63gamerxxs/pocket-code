@@ -276,7 +276,7 @@ fun Home(st: AppState) {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(p.card).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
           Spacer(Modifier.height(8.dp))
-          val items = listOf(Triple("code", "Code & files", 0), Triple("terminal", "Shell", 8), Triple("globe", "Browser", 9), Triple("film", "Work", 11), Triple("code", if (st.codeMode) "Code mode on" else "Code mode", 12), Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file", "Open a file", 13), Triple("activity", "Engine log", 4), Triple("cpu", "FreeLLMAPI", 7))
+          val items = listOf(Triple("code", "Code & files", 0), Triple("terminal", "Shell", 8), Triple("globe", "Browser", 9), Triple("film", "Work", 11), Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file", "Open a file", 13), Triple("activity", "Engine log", 4), Triple("cpu", "FreeLLMAPI", 7))
           items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
               row.forEach { (ic, label, id) ->
@@ -287,7 +287,6 @@ fun Home(st: AppState) {
                     8 -> st.openWin(Win("shell", "shell", "Shell", "terminal"))
                     9 -> st.openWin(Win("browser", "browser", "Browser", "globe"))
                     11 -> scope.launch { pager.animateScrollToPage(1) }
-                    12 -> { st.codeMode = !st.codeMode; st.notice = if (st.codeMode) "Code mode on. Nexa can read and write files in your project." else "Code mode off" }
                     13 -> openFile.launch(arrayOf("*/*"))
                     1 -> st.toggleIncognito()
                     else -> { win = id; if (id == 3) winTab = 0 }

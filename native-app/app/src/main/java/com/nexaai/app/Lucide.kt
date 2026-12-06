@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 
 /** Draws a Lucide icon by name (see LucideData.kt). */
 @Composable
-fun Lucide(name: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifier, stroke: Float = 2f) {
+fun Lucide(name: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifier, stroke: Float = 2.15f) {
   val paths = remember(name) { (LucideSvg[name] ?: "").split("|").filter { it.isNotBlank() }.map { PathParser().parsePathString(it).toPath() } }
   Canvas(modifier.size(size)) {
     val s = this.size.width / 24f
