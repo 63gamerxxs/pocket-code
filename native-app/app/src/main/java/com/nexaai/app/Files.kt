@@ -118,7 +118,7 @@ fun DocViewer(doc: Doc) {
         bmp?.let { Image(it.asImageBitmap(), doc.title, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
       }
       doc.kind == "pdf" -> PdfPages(ctx, doc.uri!!)
-      doc.kind == "video" -> AndroidView(Modifier.fillMaxSize(), factory = { c ->
+      doc.kind == "video" -> AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         android.widget.VideoView(c).apply {
           val mc = android.widget.MediaController(c); mc.setAnchorView(this); setMediaController(mc)
           setVideoURI(doc.uri); setOnPreparedListener { it.isLooping = false; start() }

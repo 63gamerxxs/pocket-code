@@ -130,7 +130,7 @@ fun CodeWindow(st: AppState) {
   val tabs = remember { mutableStateListOf<File>() }
   var active by remember { mutableStateOf<File?>(null) }
   var tree by remember { mutableStateOf(true) }
-  val open = remember { mutableStateSetOf<String>() }
+  val expanded = remember { mutableStateListOf<String>() }
   var version by remember { mutableStateOf(0) }
   var dirTarget by remember { mutableStateOf(Work.root) }
   var creating by remember { mutableStateOf<Boolean?>(null) } // true = folder
@@ -140,9 +140,9 @@ fun CodeWindow(st: AppState) {
   LaunchedEffect(st.codeTarget) { st.codeTarget?.let { t -> Work.resolve(t)?.let { f -> if (f.isFile) openFile(f) }; st.codeTarget = null } }
 
   fun flat(dir: File, depth: Int, acc: MutableList<Pair<File, Int>>) {
-    Work.list(dir).forEach { f -> acc.add(f to depth); if (f.isDirectory && f.path in open) flat(f, depth + 1, acc) }
+    Work.list(dir).forEach { f -> acc.add(f to depth); if (f.isDirectory && f.path in expanded) flat(f, depth + 1, acc) }
   }
-  val rows = remember(version, open.toList()) { ArrayList<Pair<File, Int>>().also { flat(Work.root, 0, it) } }
+  val rows = remember(version, expanded.toList()) { ArrayList<Pair<File, Int>>().also { flat(Work.root, 0, it) } }
 
   Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -169,10 +169,10 @@ fun CodeWindow(st: AppState) {
           if (rows.isEmpty()) Text("Empty. Ask Nexa in code mode, or add a file with the buttons above.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(12.dp))
           LazyColumn(Modifier.fillMaxSize()) {
             items(rows, key = { it.first.path }) { (f, depth) ->
-              Row(Modifier.fillMaxWidth().animateItem().pointerInput(f.path) { detectTapGestures(onTap = { if (f.isDirectory) { dirTarget = f; if (f.path in open) open.remove(f.path) else open.add(f.path) } else openFile(f) },
+              Row(Modifier.fillMaxWidth().animateItem().pointerInput(f.path) { detectTapGestures(onTap = { if (f.isDirectory) { dirTarget = f; if (f.path in expanded) expanded.remove(f.path) else expanded.add(f.path) } else openFile(f) },
                 onLongPress = { st.confirm("Delete ${f.name}?", "It will be removed from the project folder.", "Delete") { f.deleteRecursively(); tabs.removeAll { it.path.startsWith(f.path) }; if (active?.path?.startsWith(f.path) == true) active = tabs.firstOrNull(); version++ } }) }
                 .background(if (f.path == active?.path) p.text.copy(alpha = 0.07f) else Color.Transparent).padding(start = (10 + depth * 14).dp, top = 9.dp, bottom = 9.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Lucide(if (f.isDirectory) (if (f.path in open) "chevron-down" else "chevron-right") else "file", p.muted, 15.dp); Spacer(Modifier.width(8.dp))
+                Lucide(if (f.isDirectory) (if (f.path in expanded) "chevron-down" else "chevron-right") else "file", p.muted, 15.dp); Spacer(Modifier.width(8.dp))
                 Text(f.name, color = p.text, fontSize = 14.sp, maxLines = 1)
               }
             }
@@ -191,7 +191,7 @@ fun CodeWindow(st: AppState) {
       confirmButton = { TextButton({
         val base = if (dirTarget.isDirectory) dirTarget else Work.root
         val t = Work.resolve(newName.trim(), base)
-        if (t != null && newName.isNotBlank()) { if (isDir) t.mkdirs() else { t.parentFile?.mkdirs(); t.createNewFile(); openFile(t) }; open.add(base.path); version++ } else st.notice = "That name isn't allowed"
+        if (t != null && newName.isNotBlank()) { if (isDir) t.mkdirs() else { t.parentFile?.mkdirs(); t.createNewFile(); openFile(t) }; if (base.path !in expanded) expanded.add(base.path); version++ } else st.notice = "That name isn't allowed"
         creating = null
       }) { Text("Create") } }, dismissButton = { TextButton({ creating = null }) { Text("Cancel") } })
   }
@@ -216,7 +216,7 @@ private fun Editor(ctx: android.content.Context, f: File) {
   val vt = remember(ext, dark) { VisualTransformation { t -> TransformedText(highlightCode(t.text, ext, dark), OffsetMapping.Identity) } }
   Box(Modifier.fillMaxSize()) {
     BasicTextField(tf, { tf = it }, Modifier.fillMaxSize().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(16.dp),
-      textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = p.text), cursorBrush = SolidColor(p.accent), visualTransformation = vt, softWrap = false,
+      textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = p.text), cursorBrush = SolidColor(p.accent), visualTransformation = vt,
       keyboardOptions = KeyboardOptions(autoCorrect = false, capitalization = KeyboardCapitalization.None))
     Text(if (saved) "Saved" else "Saving", color = p.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp))
   }
