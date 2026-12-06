@@ -40,6 +40,13 @@ class AppState(val store: Store, private val app: Context) {
   var notice by mutableStateOf<String?>(null)
   var install by mutableStateOf<Install?>(null)
   var viewing by mutableStateOf<Doc?>(null)
+  var tokenFor by mutableStateOf<Connector?>(null)
+  fun saveToken(c: Connector, t: String) {
+    val tok = t.trim(); if (tok.isEmpty()) return
+    val c2 = c.copy(token = tok); upConn(c2); tokenFor = null
+    val ins = Install(c.name); install = ins; ins.step = "Checking the token"; ins.progress = 0.4f
+    probe(c2, ins)
+  }
   var incognito by mutableStateOf(false)
   private var stash: Chat? = null
   var needName by mutableStateOf(store.accepted && !store.nameAsked)
@@ -286,6 +293,7 @@ class AppState(val store: Store, private val app: Context) {
         app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       } catch (e: Exception) {
         val m = e.message ?: "Couldn't start sign-in"
+        if (m.contains("needs a client ID") || m.contains("doesn't publish a sign-in page")) { install = null; tokenFor = conn(id) ?: c; return@launch }
         pendingInstall?.let { finishInstall(it, false, m) } ?: run { notice = m }
         Log.add("Sign-in to ${c.name}: $m")
       }

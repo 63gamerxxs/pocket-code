@@ -71,23 +71,32 @@ val NxEase = androidx.compose.animation.core.CubicBezierEasing(0.32f, 0.72f, 0f,
 @androidx.compose.runtime.Composable
 fun pressScale(src: androidx.compose.foundation.interaction.MutableInteractionSource): Float {
   val pressed by src.collectIsPressedAsState()
-  val s by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.95f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 650f), label = "press")
+  val s by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.93f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 520f), label = "press")
   return s
 }
 
-/** Fades and slides a view in once, like the website's rowIn and up animations. */
+/** Blur radius for the layer, on Android 12 and up. Older phones skip the blur and keep the fade and scale. */
+fun androidx.compose.ui.graphics.GraphicsLayerScope.softBlur(r: Float) {
+  if (android.os.Build.VERSION.SDK_INT >= 31 && r > 0.5f) renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal)
+}
+
+/** Springs a view in: it fades up out of a soft blur, stretches slightly and settles. */
 fun Modifier.enter(delayMs: Int = 0, dxDp: Float = 0f, dyDp: Float = 0f): Modifier = composed {
   val a = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
   val d = androidx.compose.ui.platform.LocalDensity.current.density
-  androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(delayMs.toLong()); a.animateTo(1f, androidx.compose.animation.core.tween(380, easing = NxEase)) }
-  this.graphicsLayer { alpha = a.value; translationX = (1f - a.value) * dxDp * d; translationY = (1f - a.value) * dyDp * d }
+  androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(delayMs.toLong()); a.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 240f)) }
+  this.graphicsLayer {
+    val v = a.value; alpha = v.coerceIn(0f, 1f); translationX = (1f - v) * dxDp * d; translationY = (1f - v) * (if (dyDp == 0f && dxDp == 0f) 14f else dyDp) * d
+    val sc = 0.94f + 0.06f * v; scaleX = sc; scaleY = 0.9f + 0.1f * v
+    softBlur((1f - v.coerceIn(0f, 1f)) * 14f * d)
+  }
 }
 
 /** A click with a short, smooth press-in. No bounce. */
 fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
   val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   val s = pressScale(src)
-  this.graphicsLayer { scaleX = s; scaleY = s }.clickable(interactionSource = src, indication = null, onClick = onClick)
+  this.graphicsLayer { scaleX = s - (1f - s) * 0.25f; scaleY = 1f - (1f - s) * 0.6f }.clickable(interactionSource = src, indication = null, onClick = onClick)
 }
 
 /** Text field colours with no outline: a soft filled box that follows the theme. */

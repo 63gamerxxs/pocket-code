@@ -51,6 +51,18 @@ fun Root(st: AppState) {
         .clip(rs(40)).background(p.surface).padding(horizontal = 18.dp, vertical = 10.dp))
     }
     InstallOverlay(st)
+    st.tokenFor?.let { c ->
+      var tok by remember(c.id) { mutableStateOf("") }
+      val ctxT = androidx.compose.ui.platform.LocalContext.current
+      val page = if (c.url.contains("githubcopilot.com")) "https://github.com/settings/personal-access-tokens/new" else null
+      AlertDialog(onDismissRequest = { st.tokenFor = null }, title = { Text("Connect ${c.name}") },
+        text = { Column {
+          Text("${c.name} doesn't let apps sign in automatically. Create an access token on its website, copy it, and paste it here. Nexa keeps it encrypted on this phone.", color = p.muted, fontSize = 14.sp, lineHeight = 21.sp)
+          if (page != null) TextButton({ try { ctxT.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { st.notice = "Couldn't open the browser" } }, contentPadding = PaddingValues(vertical = 8.dp)) { Text("Open GitHub token page", color = p.text) }
+          Field("Access token", tok, secret = true) { tok = it }
+        } },
+        confirmButton = { TextButton({ st.saveToken(c, tok) }) { Text("Connect") } }, dismissButton = { TextButton({ st.tokenFor = null }) { Text("Cancel") } })
+    }
     st.confirmReq?.let { c ->
       AlertDialog(onDismissRequest = { st.confirmReq = null }, title = { Text(c.title) }, text = { Text(c.text) },
         confirmButton = { TextButton({ st.confirmReq = null; c.onYes() }) { Text(c.yes, color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) } },
@@ -245,11 +257,11 @@ fun Home(st: AppState) {
     }
   }) {
     Box(Modifier.fillMaxSize()) {
-      AnimatedContent(screen, transitionSpec = { (fadeIn(tween(320, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(360, easing = NxEase), initialScale = 0.97f)) togetherWith fadeOut(tween(160)) }, label = "screen") { sc ->
+      AnimatedContent(screen, transitionSpec = { (fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.75f, stiffness = 300f), initialScale = 0.92f)) togetherWith (fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(180), targetScale = 1.04f)) }, label = "screen") { sc ->
         when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }) { screen = 0 }; else -> ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }, { win = 4 }) }
       }
       androidx.compose.animation.AnimatedVisibility(tools && screen == 0, Modifier.fillMaxSize(),
-        enter = fadeIn(tween(220, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(300, easing = NxEase), initialScale = 0.94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)) + androidx.compose.animation.slideInVertically(tween(300, easing = NxEase)) { -16 },
+        enter = fadeIn(tween(220, easing = NxEase)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.7f, stiffness = 320f), initialScale = 0.8f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)) + androidx.compose.animation.slideInVertically(tween(300, easing = NxEase)) { -16 },
         exit = fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.96f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f))) { Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().pressable { tools = false })
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(p.card).padding(16.dp)) {
@@ -662,10 +674,12 @@ fun DrawerRow(icon: String, label: String, onClick: () -> Unit) {
 fun Appear(animate: Boolean, user: Boolean = false, content: @Composable () -> Unit) {
   val a = remember { Animatable(if (animate) 0f else 1f) }
   val d = androidx.compose.ui.platform.LocalDensity.current.density
-  LaunchedEffect(Unit) { if (animate) a.animateTo(1f, tween(420, easing = NxEase)) }
+  LaunchedEffect(Unit) { if (animate) a.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 260f)) }
   Box(Modifier.graphicsLayer {
-    alpha = a.value; translationY = (1f - a.value) * (if (user) 8f else 12f) * d
-    if (user) { val sc = 0.97f + 0.03f * a.value; scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f) }
+    val v = a.value; alpha = v.coerceIn(0f, 1f); translationY = (1f - v) * (if (user) 18f else 22f) * d
+    val sc = 0.9f + 0.1f * v; scaleX = sc; scaleY = 0.86f + 0.14f * v
+    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (user) 1f else 0f, 1f)
+    softBlur((1f - v.coerceIn(0f, 1f)) * 10f * d)
   }) { content() }
 }
 
