@@ -190,6 +190,7 @@ fun Home(st: AppState) {
   var settingsTab by remember { mutableStateOf(0) }
   var win by remember { mutableStateOf(0) }
   var winTab by remember { mutableStateOf(0) }
+  val pager = androidx.compose.foundation.pager.rememberPagerState { 2 }
   var tools by remember { mutableStateOf(false) }
   val ctxH = androidx.compose.ui.platform.LocalContext.current
   val openFile = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> u?.let { st.view(Docs.open(ctxH, it)) } }
@@ -200,7 +201,7 @@ fun Home(st: AppState) {
   var pIns by remember { mutableStateOf("") }
   var showProj by remember { mutableStateOf(true) }
   var newName by remember { mutableStateOf("") }
-  ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = true, drawerContent = {
+  ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = pager.currentPage == 0, drawerContent = {
     ModalDrawerSheet(drawerContainerColor = p.surface, modifier = Modifier.width(310.dp)) {
       Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Logo(36.dp); Spacer(Modifier.width(12.dp)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); IconButton({ scope.launch { drawer.close() } }) { Lucide("x", p.text, 22.dp) } }
@@ -225,7 +226,7 @@ fun Home(st: AppState) {
         Spacer(Modifier.height(10.dp))
         Text("RECENT", color = p.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
         val shown = st.chats.filter { q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) } }
-        LazyColumn(Modifier.weight(1f)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
           itemsIndexed(shown, key = { _, it -> it.id }) { idx, c ->
             Row(Modifier.fillMaxWidth().enter(minOf(idx, 8) * 35, dxDp = -10f).clip(rs(14)).background(if (c.id == st.current.id) p.card else androidx.compose.ui.graphics.Color.Transparent)
               .pressable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -258,22 +259,31 @@ fun Home(st: AppState) {
   }) {
     Box(Modifier.fillMaxSize()) {
       AnimatedContent(screen, transitionSpec = { (fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.75f, stiffness = 300f), initialScale = 0.92f)) togetherWith (fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(180), targetScale = 1.04f)) }, label = "screen") { sc ->
-        when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }) { screen = 0 }; else -> ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }, { win = 4 }) }
+        when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }) { screen = 0 }; else -> androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize()) { pg -> if (pg == 0) ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }, { scope.launch { pager.animateScrollToPage(1) } }) else WorkPane(st) } }
       }
       androidx.compose.animation.AnimatedVisibility(tools && screen == 0, Modifier.fillMaxSize(),
         enter = fadeIn(tween(220, easing = NxEase)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.7f, stiffness = 320f), initialScale = 0.8f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)) + androidx.compose.animation.slideInVertically(tween(300, easing = NxEase)) { -16 },
         exit = fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.96f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f))) { Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().pressable { tools = false })
-        Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(p.card).padding(16.dp)) {
+        Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(p.card).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
           Spacer(Modifier.height(8.dp))
-          val items = listOf(Triple("file", "Files", 0), Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("code", "Terminal", 4), Triple("cpu", "FreeLLMAPI", 7))
+          val items = listOf(Triple("code", "Code & files", 0), Triple("terminal", "Shell", 8), Triple("globe", "Browser", 9), Triple("film", "Work", 11), Triple("code", if (st.codeMode) "Code mode on" else "Code mode", 12), Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file", "Open a file", 13), Triple("activity", "Engine log", 4), Triple("cpu", "FreeLLMAPI", 7))
           items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
               row.forEach { (ic, label, id) ->
                 Column(Modifier.weight(1f).height(92.dp).clip(rs(20)).background(p.surface).pressable {
                   tools = false
-                  when (id) { 0 -> openFile.launch(arrayOf("*/*")); 1 -> st.toggleIncognito(); else -> { win = id; if (id == 3) winTab = 0 } }
+                  when (id) {
+                    0 -> st.openWin(Win("code", "code", "Code", "code"))
+                    8 -> st.openWin(Win("shell", "shell", "Shell", "terminal"))
+                    9 -> st.openWin(Win("browser", "browser", "Browser", "globe"))
+                    11 -> scope.launch { pager.animateScrollToPage(1) }
+                    12 -> { st.codeMode = !st.codeMode; st.notice = if (st.codeMode) "Code mode on. Nexa can read and write files in your project." else "Code mode off" }
+                    13 -> openFile.launch(arrayOf("*/*"))
+                    1 -> st.toggleIncognito()
+                    else -> { win = id; if (id == 3) winTab = 0 }
+                  }
                 }.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) { Lucide(ic, p.text, 24.dp); Text(label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
               }
               if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -307,9 +317,7 @@ fun Home(st: AppState) {
       }
     }
   }
-  st.viewing?.let { d ->
-    key(d) { FloatingWindow(d.title, "file", { st.viewing = null }) { CompositionLocalProvider(LocalInWindow provides true) { DocViewer(d) } } }
-  }
+  st.wins.toList().forEachIndexed { i, w -> key(w.id) { FloatingWindow(w.title, w.icon, { st.closeWin(w.id) }, slot = i) { CompositionLocalProvider(LocalInWindow provides true) { WinContent(st, w) } } } }
   editing?.let { e ->
     AlertDialog(onDismissRequest = { editing = null }, title = { Text(if (e.id.isEmpty()) "New project" else "Edit project") },
       text = { Column { Field("Name", pName) { pName = it }
@@ -400,8 +408,8 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, open
         Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
       }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).clip(rs(28)).background(p.card).padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 10.dp)) {
-      Box(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 4.dp, vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).clip(rs(28)).background(p.card).padding(start = 20.dp, end = 14.dp, top = 18.dp, bottom = 14.dp)) {
+      Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 10.dp)) {
         if (text.isEmpty()) Text("Message, or type / for skills", color = p.muted, fontSize = 16.sp)
         BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6)
       }
@@ -874,7 +882,7 @@ val LocalInWindow = compositionLocalOf { false }
 
 /** A draggable window that floats over the chat. It can shrink to a corner bubble or fill the screen. */
 @Composable
-fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, slot: Int = 0, content: @Composable () -> Unit) {
   val p = LocalPal.current
   val dens = androidx.compose.ui.platform.LocalDensity.current
   var mode by remember { mutableStateOf(0) } // 0 window, 1 full screen, 2 bubble
@@ -887,8 +895,8 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, content: @C
   val d = dens.density
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val sw = constraints.maxWidth.toFloat(); val sh = constraints.maxHeight.toFloat()
-    var off by remember { mutableStateOf(Offset.Zero) }
-    var bubble by remember { mutableStateOf(Offset(sw - 76 * d, top + 96 * d)) }
+    var off by remember { mutableStateOf(Offset(slot * 26 * d, slot * 30 * d)) }
+    var bubble by remember { mutableStateOf(Offset(sw - 76 * d, top + (96 + slot * 70) * d)) }
     var w by remember { mutableStateOf(sw - 24 * d) }
     var h by remember { mutableStateOf(sh * 0.64f) }
     val tx = when (mode) { 1 -> 8 * d; 2 -> bubble.x; else -> 12 * d + off.x }

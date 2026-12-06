@@ -16,6 +16,9 @@ class Install(val title: String) {
   var step by mutableStateOf("Starting"); var progress by mutableStateOf(0f); var done by mutableStateOf(false); var error by mutableStateOf<String?>(null)
 }
 
+/** A window the person has open: a browser, a shell, the code editor, a file, and so on. Several can be open at once. */
+class Win(val id: String, val kind: String, val title: String, val icon: String, val doc: Doc? = null)
+
 class AskReq(val conn: String, val tool: String, val args: String, val answer: CompletableDeferred<Int>)
 
 class Confirm(val title: String, val text: String, val yes: String, val onYes: () -> Unit)
@@ -50,7 +53,14 @@ class AppState(val store: Store, private val app: Context) {
   var incognito by mutableStateOf(false)
   private var stash: Chat? = null
   var needName by mutableStateOf(store.accepted && !store.nameAsked)
-  fun view(d: Doc) { viewing = d }
+  val wins = mutableStateListOf<Win>()
+  var codeMode by mutableStateOf(false)
+  var codeTarget by mutableStateOf<String?>(null)
+  private val localAllowed = HashSet<String>()
+  fun openWin(w: Win) { if (wins.none { it.id == w.id }) wins.add(w) }
+  fun closeWin(id: String) { wins.removeAll { it.id == id } }
+  fun view(d: Doc) = openWin(Win("doc:" + d.title + ":" + d.hashCode(), "doc", d.title, "file", d))
+  init { Work.init(app) }
   fun toggleIncognito() {
     if (busy) return
     if (!incognito) { stash = current; current = Chat(); incognito = true; notice = "Incognito is on. This chat isn't saved." }
@@ -206,7 +216,7 @@ class AppState(val store: Store, private val app: Context) {
     if (current.id == c.id) current = Chat()
   }
   fun wipe() {
-    job?.cancel(); busy = false; store.wipe(); incognito = false; viewing = null; projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; slash = null; accent = 0; round = 1f; themeMode = 0; theme = 0; customAccent = 0; customBg = 0; error = null
+    job?.cancel(); busy = false; store.wipe(); wins.clear(); incognito = false; viewing = null; projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; slash = null; accent = 0; round = 1f; themeMode = 0; theme = 0; customAccent = 0; customBg = 0; error = null
   }
   fun stop() { job?.cancel() }
 
@@ -384,6 +394,7 @@ class AppState(val store: Store, private val app: Context) {
     if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
     if (memOn && !incognito && memory.isNotBlank()) sb.append("\n\nThings to remember about the user:\n").append(memory.take(3000))
     projects.firstOrNull { it.id == current.project }?.let { if (it.instructions.isNotBlank()) sb.append("\n\nProject \"").append(it.name).append("\" instructions:\n").append(it.instructions.take(6000)) }
+    if (codeMode) sb.append("\n\nCode mode is on. You can work in the person's project folder with files_list, files_read, files_write and shell_run. Read files before changing them, make small edits, and say what you changed. Videos and other results you make go in the folder so the person can see them in the Work page.")
     if (forced != null) sb.append("\n\nThe user invoked the skill \"").append(forced.name).append("\" for this message. Follow it:\n").append(forced.body.take(6000))
     val on = skills.filter { it.on && it.id != forced?.id }
     if (on.isNotEmpty()) {
@@ -423,6 +434,7 @@ class AppState(val store: Store, private val app: Context) {
       }
     }
 
+    if (codeMode) { val lt = Work.tools(); for (i in 0 until lt.length()) tools.put(lt.get(i)) }
     job = scope.launch {
       val sb = StringBuilder()
       try {
@@ -441,7 +453,7 @@ class AppState(val store: Store, private val app: Context) {
           activity = if (round == 1) "Thinking" else "Weighing the result"
           val rt = StringBuilder()
           val calls = withContext(Dispatchers.IO) {
-            Router.stream(store.providers, model, effort, msgs, if (map.isEmpty()) null else tools) { d ->
+            Router.stream(store.providers, model, effort, msgs, if (map.isEmpty() && !codeMode) null else tools) { d ->
               rt.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) }
             }
           }
@@ -452,7 +464,13 @@ class AppState(val store: Store, private val app: Context) {
           for (call in calls) {
             val hit = map[call.name]
             var result: String
-            if (hit == null) result = "That tool isn't available."
+            if (call.name in Work.toolNames) {
+              val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
+              var ok = !Work.needsApproval(call.name) || call.name in localAllowed
+              if (!ok) { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
+              if (!ok) result = "The user did not allow this action."
+              else { activity = Work.describe(call.name, args); result = withContext(Dispatchers.IO) { Work.call(call.name, args) }; steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
+            } else if (hit == null) result = "That tool isn't available."
             else {
               val (c0, tl) = hit
               val c = conn(c0.id) ?: c0

@@ -44,19 +44,22 @@ object Docs {
   private val textExt = setOf("txt", "md", "markdown", "json", "js", "mjs", "ts", "tsx", "jsx", "py", "kt", "kts", "java", "c", "h", "cpp", "hpp", "cs", "go", "rs", "rb", "php", "swift", "sh", "bash",
     "css", "scss", "xml", "yml", "yaml", "toml", "ini", "conf", "csv", "tsv", "sql", "gradle", "properties", "log", "env", "svg", "vue", "lua", "dart", "r", "pl", "bat", "ps1", "dockerfile", "gitignore")
 
+  fun fromFile(ctx: Context, f: File): Doc = open(ctx, Uri.fromFile(f)).let { d -> Doc(f.name, d.kind, d.text, d.uri, f.path, d.ext) }
+
   fun open(ctx: Context, uri: Uri): Doc {
-    var name = "file"
-    ctx.contentResolver.query(uri, null, null, null, null)?.use { c -> if (c.moveToFirst()) { val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0) name = c.getString(i) } }
+    var name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+    if (uri.scheme == "content") ctx.contentResolver.query(uri, null, null, null, null)?.use { c -> if (c.moveToFirst()) { val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0) name = c.getString(i) } }
     val ext = name.substringAfterLast('.', "").lowercase()
     val mime = ctx.contentResolver.getType(uri).orEmpty()
     val kind = when {
+      mime.startsWith("video/") || ext in setOf("mp4", "webm", "mkv", "mov", "3gp") -> "video"
       ext in setOf("html", "htm", "xhtml") -> "html"
       ext in setOf("md", "markdown") -> "markdown"
       mime.startsWith("image/") && ext != "svg" -> "image"
       ext == "pdf" || mime == "application/pdf" -> "pdf"
       else -> "text"
     }
-    if (kind == "image" || kind == "pdf") return Doc(name, kind, null, uri, ext = ext)
+    if (kind == "image" || kind == "pdf" || kind == "video") return Doc(name, kind, null, uri, ext = ext)
     val bytes = ctx.contentResolver.openInputStream(uri)?.use { i -> val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536); var t = 0; while (t <= MAX) { val n = i.read(b); if (n < 0) break; o.write(b, 0, n); t += n }; o.toByteArray() } ?: ByteArray(0)
     if (bytes.size > MAX) return Doc(name, "other", "This file is larger than 6 MB, which is too big to show here.", null, ext = ext)
     val binary = bytes.take(4096).any { it == 0.toByte() }
@@ -115,6 +118,12 @@ fun DocViewer(doc: Doc) {
         bmp?.let { Image(it.asImageBitmap(), doc.title, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
       }
       doc.kind == "pdf" -> PdfPages(ctx, doc.uri!!)
+      doc.kind == "video" -> AndroidView(Modifier.fillMaxSize(), factory = { c ->
+        android.widget.VideoView(c).apply {
+          val mc = android.widget.MediaController(c); mc.setAnchorView(this); setMediaController(mc)
+          setVideoURI(doc.uri); setOnPreparedListener { it.isLooping = false; start() }
+        }
+      }, onRelease = { it.stopPlayback() })
       doc.kind == "other" -> Text(doc.text ?: "", color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(20.dp))
       else -> {
         val ext = if (doc.kind == "html") "html" else doc.ext
