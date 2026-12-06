@@ -473,7 +473,7 @@ class AppState(val store: Store, private val app: Context) {
               var ok = !Work.needsApproval(call.name) || call.name in localAllowed
               if (!ok) { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
               if (!ok) result = "The user did not allow this action."
-              else { activity = Work.describe(call.name, args); result = withContext(Dispatchers.IO) { Work.call(call.name, args) }; steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
+              else { activity = Work.describe(call.name, args); result = withContext(Dispatchers.IO) { Work.call(call.name, args) }; if (call.name == "files_write" && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(args.optString("path")) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(s2) }; steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
             } else if (hit == null) result = "That tool isn't available."
             else {
               val (c0, tl) = hit

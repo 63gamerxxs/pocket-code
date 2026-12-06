@@ -486,7 +486,11 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
   }
   if (m.text.isEmpty() && live) { TypingDots(); return }
   Column {
-    MdText(m.text)
+    val fileRe = remember { Regex("\\[\\[file:(.+?)]]") }
+    val parts = remember(m.text) { m.text.split(fileRe).map { it.trim() } }
+    val files = remember(m.text) { fileRe.findAll(m.text).map { it.groupValues[1] }.distinct().toList() }
+    MdText(parts.filter { it.isNotEmpty() }.joinToString("\n\n"))
+    files.forEach { FileCard(it) }
     if (!live) Row(Modifier.padding(top = 2.dp)) {
       TextButton({ clip.setText(androidx.compose.ui.text.AnnotatedString(m.text)) }, contentPadding = PaddingValues(end = 14.dp)) { Text("Copy", color = p.muted, fontSize = 13.sp) }
       if (canRetry) TextButton(onRetry, contentPadding = PaddingValues(0.dp)) { Text("Retry", color = p.muted, fontSize = 13.sp) }
@@ -1012,4 +1016,42 @@ fun TypingDots() {
       Box(Modifier.size(8.dp).graphicsLayer { translationY = -v * 14f; alpha = 0.4f + 0.6f * v }.clip(CircleShape).background(p.muted))
     }
   }
+}
+
+
+@Composable
+fun FileCard(path: String) {
+  val p = LocalPal.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val open = LocalOpenDoc.current
+  val f = remember(path) { Work.resolve(path) }
+  if (f == null || !f.exists()) return
+  val size = f.length().let { if (it < 1024) "$it B" else "${it / 1024} KB" }
+  var saved by remember { mutableStateOf(false) }
+  Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).depth(6, rs(18)).clip(rs(18)).background(p.card).pressable { open(Docs.fromFile(ctx, f)) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(42.dp).clip(rs(12)).background(p.surface), contentAlignment = Alignment.Center) { Lucide("file-text", p.text, 22.dp) }
+    Spacer(Modifier.width(12.dp))
+    Column(Modifier.weight(1f)) {
+      Text(f.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      Text(if (saved) "Saved to Downloads" else "$size  ·  tap to open", color = p.muted, fontSize = 12.sp)
+    }
+    Box(Modifier.size(40.dp).clip(rs(40)).background(p.surface).pressable { saved = Downloads.save(ctx, f) }, contentAlignment = Alignment.Center) { Lucide("download", p.text, 20.dp) }
+  }
+}
+
+object Downloads {
+  fun save(ctx: android.content.Context, f: java.io.File): Boolean = try {
+    if (android.os.Build.VERSION.SDK_INT >= 29) {
+      val cv = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Downloads.DISPLAY_NAME, f.name)
+        put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Nexa")
+      }
+      val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)!!
+      ctx.contentResolver.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+    } else {
+      val d = ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)!!.also { it.mkdirs() }
+      f.copyTo(java.io.File(d, f.name), overwrite = true)
+    }
+    true
+  } catch (e: Exception) { false }
 }
