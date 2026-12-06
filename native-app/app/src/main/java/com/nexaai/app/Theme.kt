@@ -75,7 +75,7 @@ fun Typography.withFont(f: androidx.compose.ui.text.font.FontFamily) = Typograph
   labelLarge.copy(fontFamily = f), labelMedium.copy(fontFamily = f), labelSmall.copy(fontFamily = f))
 
 @Composable
-fun NexaTheme(accent: Int, customAccent: Int, customBg: Int, mode: Int, round: Float, theme: Int, content: @Composable () -> Unit) {
+fun NexaTheme(accent: Int, customAccent: Int, customBg: Int, mode: Int, round: Float, theme: Int, fontKey: String = "geist", content: @Composable () -> Unit) {
   val p = palFor(isSystemInDarkTheme(), mode, accent, customAccent, customBg, theme)
   val ctx = androidx.compose.ui.platform.LocalContext.current
   val font = remember { loadFont(ctx) }
@@ -89,7 +89,8 @@ fun NexaTheme(accent: Int, customAccent: Int, customBg: Int, mode: Int, round: F
   }
   fun r(x: Int) = androidx.compose.foundation.shape.RoundedCornerShape((x * round).dp)
   val shapes = Shapes(small = r(8), medium = r(12), large = r(16), extraLarge = r(28))
-  val ty = if (font != null) Typography().withFont(font) else Typography()
+  val fam: androidx.compose.ui.text.font.FontFamily? = when (fontKey) { "serif" -> androidx.compose.ui.text.font.FontFamily.Serif; "mono" -> androidx.compose.ui.text.font.FontFamily.Monospace; "system" -> null; else -> font }
+  val ty = if (fam != null) Typography().withFont(fam) else Typography()
   CompositionLocalProvider(LocalPal provides p, LocalRound provides round) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = ty, content = content) }
 }
 

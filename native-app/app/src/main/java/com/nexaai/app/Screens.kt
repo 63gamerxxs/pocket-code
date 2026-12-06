@@ -7,6 +7,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,12 +49,14 @@ fun Root(st: AppState) {
   val p = LocalPal.current
   Box(Modifier.fillMaxSize().background(p.bg)) {
     st.bg?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop); Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.4f))) }
+    val dim by androidx.compose.animation.core.animateFloatAsState(if (st.incognito) 0.3f else 0f, tween(700, easing = NxEase), label = "dim")
     if (!st.accepted) Gate(st) else if (st.needName) NamePrompt(st) else CompositionLocalProvider(LocalOpenDoc provides { d -> st.view(d) }) { Home(st) }
     st.notice?.let { n ->
       LaunchedEffect(n) { kotlinx.coroutines.delay(3000); if (st.notice == n) st.notice = null }
       Text(n, color = p.text, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 24.dp, end = 24.dp)
         .clip(rs(40)).background(p.surface).padding(horizontal = 18.dp, vertical = 10.dp))
     }
+    if (dim > 0.005f) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim)))
     InstallOverlay(st)
     st.tokenFor?.let { c ->
       var tok by remember(c.id) { mutableStateOf("") }
@@ -92,7 +99,7 @@ fun Pill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
   val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   val sc = pressScale(src)
   Button(onClick, modifier.fillMaxWidth().height(52.dp).graphicsLayer { scaleX = sc; scaleY = sc }, shape = rs(40), interactionSource = src,
-    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
 @Composable
@@ -258,7 +265,7 @@ fun Home(st: AppState) {
     }
   }) {
     Box(Modifier.fillMaxSize()) {
-      AnimatedContent(screen, transitionSpec = { (fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.75f, stiffness = 300f), initialScale = 0.92f)) togetherWith (fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(180), targetScale = 1.04f)) }, label = "screen") { sc ->
+      AnimatedContent(screen, transitionSpec = { { val fwd = targetState > initialState; (slideInHorizontally(tween(460, easing = NxEase)) { if (fwd) it else -it / 3 } + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(460, easing = NxEase)) { if (fwd) -it / 3 else it } + fadeOut(tween(240))) } }, label = "screen") { sc ->
         when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }) { screen = 0 }; else -> androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize()) { pg -> if (pg == 0) ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }, { scope.launch { pager.animateScrollToPage(1) } }) else WorkPane(st) } }
       }
       androidx.compose.animation.AnimatedVisibility(tools && screen == 0, Modifier.fillMaxSize(),
@@ -344,14 +351,17 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, open
     val t = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
     if (t != null) text = (text + " " + t).trim()
   }
-  LaunchedEffect(c.msgs.size, total) { if (c.msgs.isNotEmpty()) list.scrollToItem(c.msgs.size - 1) }
+  var stick by remember { mutableStateOf(true) }
+  LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress to list.canScrollForward }.collect { (moving, more) -> if (moving && more) stick = false else if (!more) stick = true } }
+  LaunchedEffect(c.msgs.size) { stick = true }
+  LaunchedEffect(c.msgs.size, total) { if (stick && c.msgs.isNotEmpty()) { list.scrollToItem(c.msgs.size - 1); list.scrollBy(100000f) } }
 
   Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding().statusBarsPadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
       IconButton(openDrawer) { Lucide("menu", p.text, 24.dp) }
       Column(Modifier.weight(1f).padding(start = 4.dp)) {
         Text(if (c.msgs.isEmpty()) "New chat" else c.title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        Text((if (st.incognito) "Incognito  ·  " else "Chat  ·  ") + (if (st.model == "auto") "auto" else st.model), color = p.muted, fontSize = 13.sp, maxLines = 1)
+        AnimatedContent((if (st.incognito) "Incognito  ·  " else "Chat  ·  ") + (if (st.model == "auto") "auto" else st.model), transitionSpec = { (fadeIn(tween(340, easing = NxEase)) + slideInVertically(spring(0.8f, 280f)) { it / 2 }) togetherWith (fadeOut(tween(160)) + slideOutVertically(tween(220, easing = NxEase)) { -it / 2 }) }, label = "sub") { s -> Text(s, color = p.muted, fontSize = 13.sp, maxLines = 1) }
       }
       IconButton(openLive) { Lucide("activity", p.text, 24.dp) }
       Box {
@@ -408,24 +418,29 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, open
         Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
       }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).clip(rs(28)).background(p.card).padding(start = 20.dp, end = 14.dp, top = 18.dp, bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).depth(14, rs(28)).clip(rs(28)).background(p.card).padding(start = 20.dp, end = 14.dp, top = 18.dp, bottom = 14.dp)) {
       Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 10.dp)) {
         if (text.isEmpty()) Text("Message, or type / for skills", color = p.muted, fontSize = 16.sp)
-        BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6)
+        BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
+          keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
       }
       Spacer(Modifier.height(6.dp))
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(rs(40)).pressable { pickImg.launch("image/*") }, contentAlignment = Alignment.Center) { Lucide("image", p.text, 22.dp) }
-        Box(Modifier.size(40.dp).clip(rs(40)).pressable { pick.launch("*/*") }, contentAlignment = Alignment.Center) { Lucide("paperclip", p.text, 22.dp) }
-        Spacer(Modifier.width(4.dp))
-        Text(if (st.model == "auto") "Auto" else st.model.substringAfterLast('/'), color = p.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).clip(rs(40)).background(p.surface).pressable { picker = true }.padding(horizontal = 14.dp, vertical = 8.dp))
-        Spacer(Modifier.width(6.dp))
+        var menu by remember { mutableStateOf(false) }
         Box {
-          Text(if (st.effort == "auto") "Effort" else st.effort.replaceFirstChar { it.uppercase() }, color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { effMenu = true }.padding(horizontal = 14.dp, vertical = 8.dp))
-          DropdownMenu(effMenu, { effMenu = false }) {
-            listOf("auto", "low", "medium", "high").forEach { e -> DropdownMenuItem({ Text(e.replaceFirstChar { it.uppercase() }) }, { st.pickEffort(e); effMenu = false }) }
+          Box(Modifier.size(44.dp).clip(rs(40)).background(p.surface).pressable { menu = true }, contentAlignment = Alignment.Center) { Lucide("ellipsis", p.text, 22.dp) }
+          DropdownMenu(menu, { menu = false }, shape = rs(20), containerColor = p.card) {
+            DropdownMenuItem({ Text("Add image", color = p.text) }, { menu = false; pickImg.launch("image/*") }, leadingIcon = { Lucide("image", p.text, 20.dp) })
+            DropdownMenuItem({ Text("Add file", color = p.text) }, { menu = false; pick.launch("*/*") }, leadingIcon = { Lucide("paperclip", p.text, 20.dp) })
+            DropdownMenuItem({ Text("Model: " + (if (st.model == "auto") "Auto" else st.model.substringAfterLast('/')), color = p.text, maxLines = 1) }, { menu = false; picker = true }, leadingIcon = { Lucide("layers", p.text, 20.dp) })
+            DropdownMenuItem({ Text("Effort: " + st.effort.replaceFirstChar { it.uppercase() }, color = p.text) }, { menu = false; effMenu = true }, leadingIcon = { Lucide("gauge", p.text, 20.dp) })
+          }
+          DropdownMenu(effMenu, { effMenu = false }, shape = rs(20), containerColor = p.card) {
+            listOf("auto", "low", "medium", "high").forEach { e -> DropdownMenuItem({ Text(e.replaceFirstChar { it.uppercase() }, color = p.text) }, { st.pickEffort(e); effMenu = false }) }
           }
         }
+        Spacer(Modifier.width(8.dp))
+        Text(if (st.model == "auto") "Auto" else st.model.substringAfterLast('/'), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Spacer(Modifier.weight(1f))
         Box(Modifier.size(40.dp).clip(rs(40)).pressable {
           try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
@@ -538,6 +553,15 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         Spacer(Modifier.height(18.dp))
         Text("Corner roundness  ${(st.round * 100).toInt()}%", color = p.muted, fontSize = 13.sp)
         Slider(st.round, { st.round = it }, valueRange = 0f..1.6f, onValueChangeFinished = { st.pickRound(st.round) }, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent))
+        Spacer(Modifier.height(10.dp))
+        Text("Font", color = p.muted, fontSize = 13.sp)
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("geist" to "Geist", "system" to "System", "serif" to "Serif", "mono" to "Mono").forEach { (k, l) -> Chip(l, st.font == k) { st.pickFont(k) } } }
+        Spacer(Modifier.height(10.dp))
+        val permNotif = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) { Text("Tell me when work is done", color = p.text, fontSize = 16.sp); Text("Sends a notification if Nexa finishes while the app is in the background.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
+          Switch(st.notifyOn, { v -> st.pickNotify(v); if (v && android.os.Build.VERSION.SDK_INT >= 33) permNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+        }
         Spacer(Modifier.height(10.dp))
         Text("Background image", color = p.muted, fontSize = 13.sp)
         Row { TextButton({ pickBg.launch("image/*") }, contentPadding = PaddingValues(end = 16.dp)) { Text("Choose image", color = p.text) }
@@ -665,7 +689,7 @@ fun Chip(label: String, sel: Boolean, onClick: () -> Unit) {
   val bg by androidx.compose.animation.animateColorAsState(if (sel) p.accent else p.surface, spec, label = "chipbg")
   val fg by androidx.compose.animation.animateColorAsState(if (sel) p.onAccent else p.text, spec, label = "chipfg")
   val bd by androidx.compose.animation.animateColorAsState(if (sel) p.accent else p.line, spec, label = "chipbd")
-  Text(label, color = fg, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(bg)
+  Text(label, color = fg, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.clip(rs(40)).background(bg)
     .pressable(onClick).padding(horizontal = 18.dp, vertical = 9.dp))
 }
 
@@ -694,20 +718,31 @@ fun Appear(animate: Boolean, user: Boolean = false, content: @Composable () -> U
 @Composable
 fun ColorPicker(value: Int, onChange: (Int) -> Unit, onReset: () -> Unit) {
   val p = LocalPal.current
-  val init = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(if (value != 0) value else 0xFFD97757.toInt(), it) } }
-  var h by remember { mutableStateOf(init[0]) }
-  var sat by remember { mutableStateOf(init[1]) }
-  var v by remember { mutableStateOf(init[2]) }
-  fun push() { onChange(android.graphics.Color.HSVToColor(floatArrayOf(h, sat, v))) }
-  val cols = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent)
+  val start = if (value != 0) value else 0xFFD97757.toInt()
+  var r by remember { mutableStateOf(android.graphics.Color.red(start).toFloat()) }
+  var g by remember { mutableStateOf(android.graphics.Color.green(start).toFloat()) }
+  var b by remember { mutableStateOf(android.graphics.Color.blue(start).toFloat()) }
+  var hex by remember { mutableStateOf(String.format("%02X%02X%02X", r.toInt(), g.toInt(), b.toInt())) }
+  fun push() { hex = String.format("%02X%02X%02X", r.toInt(), g.toInt(), b.toInt()); onChange(android.graphics.Color.rgb(r.toInt(), g.toInt(), b.toInt())) }
   Column(Modifier.padding(top = 10.dp)) {
-    Box(Modifier.fillMaxWidth().height(36.dp).clip(rs(12)).background(androidx.compose.ui.graphics.Color(android.graphics.Color.HSVToColor(floatArrayOf(h, sat, v)))))
-    Text("Hue", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-    Slider(h, { h = it; push() }, valueRange = 0f..360f, colors = cols)
-    Text("Saturation", color = p.muted, fontSize = 12.sp)
-    Slider(sat, { sat = it; push() }, valueRange = 0f..1f, colors = cols)
-    Text("Brightness", color = p.muted, fontSize = 12.sp)
-    Slider(v, { v = it; push() }, valueRange = 0f..1f, colors = cols)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Box(Modifier.size(52.dp).clip(rs(14)).background(androidx.compose.ui.graphics.Color(android.graphics.Color.rgb(r.toInt(), g.toInt(), b.toInt()))))
+      Spacer(Modifier.width(14.dp))
+      Row(Modifier.weight(1f).clip(rs(14)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("#", color = p.muted, fontSize = 16.sp)
+        BasicTextField(hex, { v -> val h = v.uppercase().filter { it in "0123456789ABCDEF" }.take(6); hex = h
+          if (h.length == 6) { val c = android.graphics.Color.parseColor("#$h"); r = android.graphics.Color.red(c).toFloat(); g = android.graphics.Color.green(c).toFloat(); b = android.graphics.Color.blue(c).toFloat(); onChange(c) } },
+          Modifier.fillMaxWidth().padding(start = 4.dp), textStyle = TextStyle(color = p.text, fontSize = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace), cursorBrush = SolidColor(p.accent), singleLine = true)
+      }
+    }
+    val cols = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent)
+    listOf(Triple("Red", r, 0), Triple("Green", g, 1), Triple("Blue", b, 2)).forEach { (name, v, i) ->
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(name, color = p.muted, fontSize = 13.sp, modifier = Modifier.width(52.dp))
+        Slider(v, { n -> when (i) { 0 -> r = n; 1 -> g = n; else -> b = n }; push() }, Modifier.weight(1f), valueRange = 0f..255f, colors = cols)
+        Text(v.toInt().toString(), color = p.text, fontSize = 13.sp, modifier = Modifier.width(34.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+      }
+    }
     TextButton(onReset, contentPadding = PaddingValues(0.dp)) { Text("Reset to default", color = p.muted) }
   }
 }
@@ -859,6 +894,15 @@ fun MemoryTab(st: AppState) {
     Switch(st.memOn, { st.pickMemOn(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
   }
   Spacer(Modifier.height(10.dp))
+  var newMem by remember { mutableStateOf("") }
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.weight(1f)) { Field("Add a memory", newMem) { newMem = it } }
+    Spacer(Modifier.width(10.dp))
+    Text("Add", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
+      if (newMem.isNotBlank()) { mem = (mem.trimEnd() + "\n" + newMem.trim()).trim(); st.saveMemory(mem); newMem = ""; st.notice = "Memory added" }
+    }.padding(horizontal = 20.dp, vertical = 14.dp))
+  }
+  Spacer(Modifier.height(10.dp))
   OutlinedTextField(mem, { mem = it; st.saveMemory(it) }, Modifier.fillMaxWidth().heightIn(min = 160.dp), label = { Text("Memory notes") }, shape = rs(14),
     colors = flatColors(p))
   Text("Stored only on this phone. They are sent to the model with each message while Memory is on.", color = p.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
@@ -909,15 +953,20 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, slot: Int =
     val aw by animateFloatAsState(tw, spec(), label = "ww"); val ah by animateFloatAsState(th, spec(), label = "wh")
     val mp by animateFloatAsState(if (mode == 2) 1f else 0f, tween(320, easing = NxEase), label = "mini")
     val ap by animateFloatAsState(if (shown) 1f else 0f, if (shown) spring(0.68f, 300f) else tween(200, easing = NxEase), label = "winpop")
+    val origin = remember { LastTap.rect }
     val radius = (28f + 2f * mp).dp
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(radius)
     val cw = if (mode == 1) sw - 16 * d else w; val ch = if (mode == 1) sh - top - bottom - 16 * d else h
-    Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(ax.toInt(), ay.toInt()) }.size((aw / d).dp, (ah / d).dp)
-      .graphicsLayer { alpha = ap.coerceIn(0f, 1f); val sc = 0.86f + 0.14f * ap; scaleX = sc; scaleY = sc; translationY = (1f - ap) * 24f * d; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }
+    val fx = if (origin != null) androidx.compose.ui.util.lerp(origin.left, ax, ap) else ax
+    val fy = if (origin != null) androidx.compose.ui.util.lerp(origin.top, ay, ap) else ay
+    val fw = if (origin != null) androidx.compose.ui.util.lerp(origin.width, aw, ap) else aw
+    val fh = if (origin != null) androidx.compose.ui.util.lerp(origin.height, ah, ap) else ah
+    Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(fx.toInt(), fy.toInt()) }.size((fw.coerceAtLeast(8f) / d).dp, (fh.coerceAtLeast(8f) / d).dp)
+      .graphicsLayer { alpha = (ap * 2f).coerceIn(0f, 1f); if (origin == null) { val sc = 0.86f + 0.14f * ap; scaleX = sc; scaleY = sc } }
       .shadow(24.dp, shape).clip(shape).background(p.card)
       .then(if (mode == 2) Modifier.pointerInput(Unit) { detectDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { c, dd -> c.consume(); bubble = Offset((bubble.x + dd.x).coerceIn(0f, sw - 60 * d), (bubble.y + dd.y).coerceIn(0f, sh - 60 * d - bottom)) } }.clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { mode = 0 } else Modifier)) {
       Box(Modifier.align(Alignment.Center).graphicsLayer { alpha = mp; val s = 0.6f + 0.4f * mp; scaleX = s; scaleY = s }) { Lucide(icon, p.text, 26.dp) }
-      Column(Modifier.align(Alignment.TopStart).requiredSize((cw / d).dp, (ch / d).dp).graphicsLayer { alpha = (1f - mp * 2f).coerceIn(0f, 1f) }.consumeWindowInsets(WindowInsets.systemBars)) {
+      Column(Modifier.align(Alignment.TopStart).layout { m, c -> val pl = m.measure(c); if (mode == 2) layout(0, 0) { } else layout(pl.width, pl.height) { pl.place(0, 0) } }.requiredSize((cw / d).dp, (ch / d).dp).graphicsLayer { alpha = ((1f - mp * 2f) * ((ap - 0.45f) / 0.55f)).coerceIn(0f, 1f) }.consumeWindowInsets(WindowInsets.systemBars)) {
         Row(Modifier.fillMaxWidth().pointerInput(mode) { if (mode == 0) detectDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { c, dd -> c.consume(); off += dd } }.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
           Lucide("grip", p.muted, 22.dp, stroke = 3f); Spacer(Modifier.width(12.dp))
           Text(title, color = p.text, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))

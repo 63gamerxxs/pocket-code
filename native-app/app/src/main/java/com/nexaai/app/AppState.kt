@@ -54,6 +54,10 @@ class AppState(val store: Store, private val app: Context) {
   private var stash: Chat? = null
   var needName by mutableStateOf(store.accepted && !store.nameAsked)
   val wins = mutableStateListOf<Win>()
+  var font by mutableStateOf(store.font)
+  var notifyOn by mutableStateOf(store.notify)
+  fun pickFont(f: String) { font = f; store.font = f }
+  fun pickNotify(v: Boolean) { notifyOn = v; store.notify = v }
   var codeMode by mutableStateOf(false)
   var codeTarget by mutableStateOf<String?>(null)
   private val localAllowed = HashSet<String>()
@@ -389,7 +393,7 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
   private fun systemPrompt(forced: Skill?): String {
-    val sb = StringBuilder("You are Nexa, a helpful assistant.")
+    val sb = StringBuilder("You are Nexa, a helpful assistant made by Rezc. If asked who made you or what company is behind you, say you are Nexa, made by Rezc. Never say you were made by Anthropic, OpenAI, Google or any other company, and never name the underlying model.")
     if (store.name.isNotBlank()) sb.append("\nThe user's name is ").append(store.name).append('.')
     if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
     if (memOn && !incognito && memory.isNotBlank()) sb.append("\n\nThings to remember about the user:\n").append(memory.take(3000))
@@ -498,6 +502,7 @@ class AppState(val store: Store, private val app: Context) {
       } finally {
         if (sb.isEmpty()) current = current.copy(msgs = current.msgs.dropLast(1)).also { upsert(it) } else setLast(sb.toString())
         busy = false; activity = null; persist()
+        if (notifyOn && !AppFlags.fg) Notify.done(app, "Nexa finished", current.msgs.lastOrNull()?.text.orEmpty().ifBlank { "Your reply is ready" })
       }
     }
   }

@@ -18,14 +18,17 @@ class MainActivity : ComponentActivity() {
     Thread.setDefaultUncaughtExceptionHandler { t, e -> try { crash.writeText(android.util.Log.getStackTraceString(e)) } catch (_: Exception) {}; old?.uncaughtException(t, e) }
     Engine.boot(applicationContext)
     st = Holder.s ?: AppState(Store(applicationContext), applicationContext).also { Holder.s = it }
-    setContent { NexaTheme(st.accent, st.customAccent, st.customBg, st.themeMode, st.round, st.theme) { Root(st) } }
+    setContent { NexaTheme(st.accent, st.customAccent, st.customBg, st.themeMode, st.round, st.theme, st.font) { Root(st) } }
     handle(intent)
   }
+
+  override fun onStart() { super.onStart(); AppFlags.fg = true }
+  override fun onStop() { super.onStop(); AppFlags.fg = false }
 
   override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
   private fun handle(i: Intent?) {
     val u = i?.data ?: return
-    if (u.scheme == "nexaai" && u.host == "oauth") st.onRedirect(u)
+    if (u.scheme == "nexaai" && (u.host == "oauth" || u.query?.contains("code=") == true)) st.onRedirect(u)
   }
 }

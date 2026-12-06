@@ -4,6 +4,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
@@ -96,7 +102,9 @@ fun Modifier.enter(delayMs: Int = 0, dxDp: Float = 0f, dyDp: Float = 0f): Modifi
 fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
   val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   val s = pressScale(src)
-  this.graphicsLayer { scaleX = s - (1f - s) * 0.25f; scaleY = 1f - (1f - s) * 0.6f }.clickable(interactionSource = src, indication = null, onClick = onClick)
+  var co by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+  this.graphicsLayer { scaleX = s - (1f - s) * 0.25f; scaleY = 1f - (1f - s) * 0.6f }.androidx_onPlaced { co = it }
+    .clickable(interactionSource = src, indication = null) { co?.takeIf { it.isAttached }?.let { LastTap.rect = it.boundsInRoot() }; onClick() }
 }
 
 /** Text field colours with no outline: a soft filled box that follows the theme. */
@@ -104,3 +112,26 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
 fun flatColors(p: Pal) = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
   focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
   focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent)
+
+object AppFlags { @Volatile var fg = true }
+
+object Notify {
+  private const val CH = "done"
+  fun done(ctx: android.content.Context, title: String, text: String) {
+    try {
+      val nm = ctx.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+      if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(android.app.NotificationChannel(CH, "Work finished", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+      val open = android.app.PendingIntent.getActivity(ctx, 0, android.content.Intent(ctx, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), android.app.PendingIntent.FLAG_IMMUTABLE)
+      val n = androidx.core.app.NotificationCompat.Builder(ctx, CH).setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title).setContentText(text.take(120)).setContentIntent(open).setAutoCancel(true).build()
+      nm.notify(7, n)
+    } catch (e: Exception) { }
+  }
+}
+
+/** A soft layered shadow so surfaces sit above the background. */
+fun Modifier.androidx_onPlaced(f: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit): Modifier = this.onGloballyPositioned(f)
+
+fun Modifier.depth(elevation: Int, shape: androidx.compose.ui.graphics.Shape): Modifier = this.shadow(elevation.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.28f))
+
+/** Where the last button the person pressed sat on screen, so the next window can grow out of it. */
+object LastTap { @Volatile var rect: androidx.compose.ui.geometry.Rect? = null }
