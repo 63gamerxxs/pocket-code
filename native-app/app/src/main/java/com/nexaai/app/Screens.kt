@@ -205,7 +205,7 @@ fun Home(st: AppState) {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(p.card).border(1.dp, p.line, rs(28)).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
           Spacer(Modifier.height(8.dp))
-          val items = listOf(Triple("file", "Files", 0), Triple("ghost", "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("code", "Terminal", 4))
+          val items = listOf(Triple("file", "Files", 0), Triple("ghost", "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("key-round", "FreeLLMAPI", 5), Triple("code", "Terminal", 4))
           items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
               row.forEach { (ic, label, id) ->
@@ -220,8 +220,8 @@ fun Home(st: AppState) {
         }
       } }
       if (win != 0 && screen == 0 || win != 0 && screen == 1) {
-        val title = when (win) { 2 -> "Connectors"; 3 -> "Skills & plugins"; 4 -> "Terminal"; else -> "Provider keys" }
-        val icon = when (win) { 2 -> "plug"; 3 -> "puzzle"; 4 -> "code"; else -> "key-round" }
+        val title = when (win) { 2 -> "Connectors"; 3 -> "Skills & plugins"; 4 -> "Terminal"; 5 -> "FreeLLMAPI"; else -> "Provider keys" }
+        val icon = when (win) { 2 -> "plug"; 3 -> "puzzle"; 4 -> "code"; 5 -> "key-round"; else -> "key-round" }
         key(win) {
           FloatingWindow(title, icon, { win = 0 }) {
             CompositionLocalProvider(LocalInWindow provides true) {
@@ -236,6 +236,7 @@ fun Home(st: AppState) {
                   Box(Modifier.weight(1f)) { if (winTab == 0) DiscoverScreen(st) { win = 0 } else SkillsScreen(st) { win = 0 } }
                 }
                 4 -> LogScreen { win = 0 }
+                5 -> FreeLlmView(st)
                 else -> KeysScreen(st) { win = 0 }
               }
             }

@@ -54,6 +54,9 @@ object FlApi {
     return r.second
   }
 
+  /** Dashboard session token, so the in-app website opens already signed in. */
+  fun sessionToken(store: Store): String { if (token.isEmpty()) session(store, store.providers.first().base); return token }
+
   fun apiKey(store: Store): String = JSONObject(call(store, "GET", "/api/settings/api-key")).optString("apiKey")
 
   fun providers(store: Store): List<FlProv> {
