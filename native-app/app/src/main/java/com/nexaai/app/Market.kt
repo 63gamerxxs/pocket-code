@@ -97,7 +97,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
         items(items, key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
           val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> false }
           val shape = rs(16)
-          Column(Modifier.fillMaxWidth().animateItem().clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(14.dp)) {
+          Column(Modifier.fillMaxWidth().animateItem().clip(shape).background(p.surface).padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               if (d.kind == 0) BrandTile(d.name, d.tag, 40.dp) else IconTile(if (d.kind == 1) "sparkles" else "puzzle", 40.dp)
               Spacer(Modifier.width(12.dp))

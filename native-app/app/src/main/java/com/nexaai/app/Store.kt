@@ -32,6 +32,7 @@ class Store(ctx: Context) {
   var memOn: Boolean get() = p.getBoolean("memOn", true); set(v) = p.edit().putBoolean("memOn", v).apply()
   var sent: Int get() = p.getInt("sent", 0); set(v) = p.edit().putInt("sent", v).apply()
   var replies: Int get() = p.getInt("replies", 0); set(v) = p.edit().putInt("replies", v).apply()
+  var nameAsked: Boolean get() = p.getBoolean("nameAsked", false); set(v) = p.edit().putBoolean("nameAsked", v).apply()
   var name: String get() = p.getString("name", "")!!; set(v) = p.edit().putString("name", v.trim()).apply()
   var accepted: Boolean get() = p.getString("policy", "") == POLICY_VERSION; set(v) = p.edit().putString("policy", if (v) POLICY_VERSION else "").apply()
 

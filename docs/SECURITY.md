@@ -15,7 +15,7 @@ Checked against the "20 things before launching" list and the legal checklist. L
 | Analytics, cookies, ads | None. Fonts are bundled. The only third-party requests are the ones the user triggers (AI provider, connector, GitHub for skills, connector icons from the service's own domain). |
 | Children (COPPA) | The welcome gate and Terms state 13+. |
 | Licenses | FreeLLMAPI, nodejs-mobile and Geist are open source. Keep their notices in the store listing. No stock images. |
-| Privacy policy | `docs/privacy.html` and `Legal.kt`. Replace `CONTACT_EMAIL` before publishing. |
+| Privacy policy | `docs/privacy.html` and `Legal.kt`. Replace `63gamerxd@gmail.com` before publishing. |
 | Payments, accounts, email | None. |
 
 Still to do by the publisher: signing secrets, Pages for `/docs`, contact email, store screenshots, Data safety form (answers are in `store/listing.md`).

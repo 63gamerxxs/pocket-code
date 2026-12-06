@@ -89,3 +89,9 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
   val s = pressScale(src)
   this.graphicsLayer { scaleX = s; scaleY = s }.clickable(interactionSource = src, indication = null, onClick = onClick)
 }
+
+/** Text field colours with no outline: a soft filled box that follows the theme. */
+@Composable
+fun flatColors(p: Pal) = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+  focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
+  focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent)

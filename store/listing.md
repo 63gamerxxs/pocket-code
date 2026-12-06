@@ -31,6 +31,6 @@ Answer the IARC questionnaire honestly: AI chat that can produce user-generated 
 Phone screenshots (at least 2), a 512×512 icon (the launcher icon works), and a 1024×500 feature graphic.
 
 ## Before you publish
-1. Replace CONTACT_EMAIL in docs/privacy.html and Legal.kt with your real email.
+1. Replace 63gamerxd@gmail.com in docs/privacy.html and Legal.kt with your real email.
 2. Personal developer accounts created after Nov 2023 must run a closed test with 12+ testers for 14 days before applying for production.
 3. Declare AI-generated content and fill the Data safety form with the answers above.

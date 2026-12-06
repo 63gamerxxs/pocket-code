@@ -39,6 +39,44 @@ class AppState(val store: Store, private val app: Context) {
   var ask by mutableStateOf<AskReq?>(null)
   var notice by mutableStateOf<String?>(null)
   var install by mutableStateOf<Install?>(null)
+  var viewing by mutableStateOf<Doc?>(null)
+  var incognito by mutableStateOf(false)
+  private var stash: Chat? = null
+  var needName by mutableStateOf(store.accepted && !store.nameAsked)
+  fun view(d: Doc) { viewing = d }
+  fun toggleIncognito() {
+    if (busy) return
+    if (!incognito) { stash = current; current = Chat(); incognito = true; notice = "Incognito is on. This chat isn't saved." }
+    else { current = stash ?: Chat(); stash = null; incognito = false; notice = "Incognito is off" }
+  }
+
+  private val badWords = setOf("fuck", "shit", "bitch", "asshole", "cunt", "dick", "pussy", "bastard", "slut", "whore", "nigger", "nigga", "faggot", "retard", "cock", "penis", "vagina", "porn", "rape", "nazi", "hitler", "puta", "putang", "putangina", "gago", "tangina", "pakyu", "bobo", "tanga", "ulol", "kantot", "jakol", "tite", "puke", "pekpek", "burat", "pene", "mierda", "joder", "scheisse", "merde", "idiot", "stupid", "damn")
+  private fun leet(s: String) = s.lowercase().map { when (it) { '0' -> 'o'; '1' -> 'i'; '3' -> 'e'; '4' -> 'a'; '5' -> 's'; '7' -> 't'; '@' -> 'a'; '$' -> 's'; '!' -> 'i'; else -> it } }.filter { it.isLetter() }.joinToString("")
+  /** Quick check on this phone: does the name contain a cuss word? */
+  fun localBad(n: String): Boolean { val t = leet(n); return badWords.any { t.contains(it) } }
+
+  /** Checks locally, then asks the model. If the model can't be reached, the local check decides. Returns null when fine, or a reason. */
+  suspend fun nameProblem(n: String): String? {
+    val name = n.trim()
+    if (name.length > 40) return "Please use a shorter name"
+    if (localBad(name)) return "Please pick a different name"
+    if (name.isEmpty()) return null
+    return try {
+      val sb = StringBuilder()
+      val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", "You check names. Reply with exactly one word: OK if the text is fine as a person's first name or nickname, or BAD if it is a swear word, slur, sexual, hateful or otherwise offensive in any language, or a disguised version of one."))
+        .put(JSONObject().put("role", "user").put("content", name))
+      withTimeout(20_000) { Router.stream(store.providers, "auto", "auto", msgs, null) { sb.append(it) } }
+      if (sb.toString().uppercase().contains("BAD")) "Please pick a different name" else null
+    } catch (e: Exception) { null }
+  }
+
+  fun saveName(n: String, done: (String?) -> Unit = {}) {
+    scope.launch {
+      val why = nameProblem(n)
+      if (why == null) { store.name = n; store.nameAsked = true; needName = false }
+      done(why)
+    }
+  }
   private var loop: Oauth.Loopback? = null
   var accepted by mutableStateOf(store.accepted)
   var accent by mutableStateOf(store.accent)
@@ -124,10 +162,10 @@ class AppState(val store: Store, private val app: Context) {
     persist()
   }
 
-  private fun upsert(c: Chat) { val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = c else chats.add(0, c) }
-  private fun persist() = store.saveChats(chats.toList())
+  private fun upsert(c: Chat) { if (incognito) return; val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = c else chats.add(0, c) }
+  private fun persist() { if (!incognito) store.saveChats(chats.toList()) }
 
-  fun accept() { store.accepted = true; accepted = true }
+  fun accept() { store.accepted = true; accepted = true; needName = !store.nameAsked }
   fun pickAccent(i: Int) { store.accent = i; accent = i }
   fun pickRound(v: Float) { store.round = v; round = v }
   fun pickTheme(i: Int) { store.theme = i; theme = i; pickCustomBg(0); pickCustomAccent(0); pickAccent(0) }
@@ -154,14 +192,14 @@ class AppState(val store: Store, private val app: Context) {
     for (i in chats.indices) if (chats[i].project == pr.id) chats[i] = chats[i].copy(project = "")
     if (current.project == pr.id) current = current.copy(project = ""); persist()
   }
-  fun open(c: Chat) { if (!busy) { current = c; error = null } }
+  fun open(c: Chat) { if (!busy) { current = c; error = null; incognito = false; stash = null } }
   fun delete(c: Chat) {
     if (busy) return
     chats.removeAll { it.id == c.id }; persist()
     if (current.id == c.id) current = Chat()
   }
   fun wipe() {
-    job?.cancel(); busy = false; store.wipe(); projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; slash = null; accent = 0; round = 1f; themeMode = 0; theme = 0; customAccent = 0; customBg = 0; error = null
+    job?.cancel(); busy = false; store.wipe(); incognito = false; viewing = null; projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); bg = null; current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; slash = null; accent = 0; round = 1f; themeMode = 0; theme = 0; customAccent = 0; customBg = 0; error = null
   }
   fun stop() { job?.cancel() }
 
@@ -336,7 +374,7 @@ class AppState(val store: Store, private val app: Context) {
     val sb = StringBuilder("You are Nexa, a helpful assistant.")
     if (store.name.isNotBlank()) sb.append("\nThe user's name is ").append(store.name).append('.')
     if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
-    if (memOn && memory.isNotBlank()) sb.append("\n\nThings to remember about the user:\n").append(memory.take(3000))
+    if (memOn && !incognito && memory.isNotBlank()) sb.append("\n\nThings to remember about the user:\n").append(memory.take(3000))
     projects.firstOrNull { it.id == current.project }?.let { if (it.instructions.isNotBlank()) sb.append("\n\nProject \"").append(it.name).append("\" instructions:\n").append(it.instructions.take(6000)) }
     if (forced != null) sb.append("\n\nThe user invoked the skill \"").append(forced.name).append("\" for this message. Follow it:\n").append(forced.body.take(6000))
     val on = skills.filter { it.on && it.id != forced?.id }
@@ -357,7 +395,7 @@ class AppState(val store: Store, private val app: Context) {
     error = null; steps.clear()
     val files = pending.toList(); pending.clear()
     val forced = slash; slash = null
-    store.sent = store.sent + 1
+    if (!incognito) store.sent = store.sent + 1
     val imgs = files.filter { it.dataUrl != null }
     var shown = t
     files.forEach { f -> shown += if (f.text != null) "\n\nFile: ${f.name}\n```\n${f.text}\n```" else "\n\n[Image: ${f.name}]" }
@@ -399,7 +437,7 @@ class AppState(val store: Store, private val app: Context) {
               rt.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) }
             }
           }
-          if (calls.isEmpty()) { store.replies = store.replies + 1; break }
+          if (calls.isEmpty()) { if (!incognito) store.replies = store.replies + 1; break }
           val tc = JSONArray()
           calls.forEach { tc.put(JSONObject().put("id", it.id).put("type", "function").put("function", JSONObject().put("name", it.name).put("arguments", it.args.ifBlank { "{}" }))) }
           msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString()).put("tool_calls", tc))

@@ -1,0 +1,153 @@
+package com.nexaai.app
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Something to look at: [kind] is html, text, markdown, image, pdf or other. Text is in [text]; files on the phone are read from [uri] or [path]. */
+class Doc(val title: String, val kind: String, val text: String?, val uri: Uri?, val path: String? = null, val ext: String = "")
+
+val LocalOpenDoc = compositionLocalOf<(Doc) -> Unit> { {} }
+
+object Docs {
+  private const val MAX = 6_000_000
+  private val textExt = setOf("txt", "md", "markdown", "json", "js", "mjs", "ts", "tsx", "jsx", "py", "kt", "kts", "java", "c", "h", "cpp", "hpp", "cs", "go", "rs", "rb", "php", "swift", "sh", "bash",
+    "css", "scss", "xml", "yml", "yaml", "toml", "ini", "conf", "csv", "tsv", "sql", "gradle", "properties", "log", "env", "svg", "vue", "lua", "dart", "r", "pl", "bat", "ps1", "dockerfile", "gitignore")
+
+  fun open(ctx: Context, uri: Uri): Doc {
+    var name = "file"
+    ctx.contentResolver.query(uri, null, null, null, null)?.use { c -> if (c.moveToFirst()) { val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0) name = c.getString(i) } }
+    val ext = name.substringAfterLast('.', "").lowercase()
+    val mime = ctx.contentResolver.getType(uri).orEmpty()
+    val kind = when {
+      ext in setOf("html", "htm", "xhtml") -> "html"
+      ext in setOf("md", "markdown") -> "markdown"
+      mime.startsWith("image/") && ext != "svg" -> "image"
+      ext == "pdf" || mime == "application/pdf" -> "pdf"
+      else -> "text"
+    }
+    if (kind == "image" || kind == "pdf") return Doc(name, kind, null, uri, ext = ext)
+    val bytes = ctx.contentResolver.openInputStream(uri)?.use { i -> val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536); var t = 0; while (t <= MAX) { val n = i.read(b); if (n < 0) break; o.write(b, 0, n); t += n }; o.toByteArray() } ?: ByteArray(0)
+    if (bytes.size > MAX) return Doc(name, "other", "This file is larger than 6 MB, which is too big to show here.", null, ext = ext)
+    val binary = bytes.take(4096).any { it == 0.toByte() }
+    if (binary && ext !in textExt) return Doc(name, "other", "Nexa can't show this kind of file. It can show text, code, HTML, Markdown, images and PDFs.", null, ext = ext)
+    var txt = String(bytes, Charsets.UTF_8)
+    if (ext == "json") txt = try { if (txt.trimStart().startsWith("[")) JSONArray(txt).toString(2) else JSONObject(txt).toString(2) } catch (e: Exception) { txt }
+    return Doc(name, kind, txt, null, ext = ext)
+  }
+}
+
+/** A web page inside the app. With [html] it shows that markup, otherwise [url]. [hosts] limits where links may go. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun WebPane(url: String, modifier: Modifier = Modifier, html: String? = null, hosts: Set<String>? = null, token: String? = null) {
+  val p = LocalPal.current
+  AndroidView(modifier = modifier, factory = { ctx ->
+    WebView(ctx).apply {
+      setBackgroundColor(if (html != null) android.graphics.Color.WHITE else android.graphics.Color.argb(255, (p.bg.red * 255).toInt(), (p.bg.green * 255).toInt(), (p.bg.blue * 255).toInt()))
+      settings.javaScriptEnabled = true
+      settings.domStorageEnabled = true
+      settings.allowFileAccess = false
+      settings.allowContentAccess = false
+      var injected = token == null
+      webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean {
+          val h = r.url.host ?: return html == null
+          return hosts != null && h !in hosts
+        }
+        override fun onPageFinished(v: WebView, u: String?) {
+          if (!injected && token != null) {
+            injected = true
+            v.evaluateJavascript("localStorage.setItem('freellmapi_dashboard_token', ${JSONObject.quote(token)});", null)
+            v.reload()
+          }
+        }
+      }
+      if (html != null) loadDataWithBaseURL(null, html, "text/html", "utf-8", null) else loadUrl(url)
+    }
+  }, onRelease = { it.destroy() })
+}
+
+@Composable
+fun DocViewer(doc: Doc) {
+  val p = LocalPal.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  var tab by remember(doc) { mutableStateOf(0) }
+  Column(Modifier.fillMaxSize()) {
+    if (doc.kind == "html" || doc.kind == "markdown") Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Chip("Preview", tab == 0) { tab = 0 }; Chip("Code", tab == 1) { tab = 1 }
+    }
+    when {
+      doc.kind == "html" && tab == 0 -> WebPane("", Modifier.fillMaxSize(), html = doc.text ?: "")
+      doc.kind == "markdown" && tab == 0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) { MdText(doc.text ?: "") }
+      doc.kind == "image" -> {
+        val bmp by produceState<Bitmap?>(null, doc) { value = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(doc.uri!!)?.use { BitmapFactory.decodeStream(it) } } }
+        bmp?.let { Image(it.asImageBitmap(), doc.title, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
+      }
+      doc.kind == "pdf" -> PdfPages(ctx, doc.uri!!)
+      doc.kind == "other" -> Text(doc.text ?: "", color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(20.dp))
+      else -> {
+        val ext = if (doc.kind == "html") "html" else doc.ext
+        val code = doc.text ?: ""
+        val shown = remember(code, ext, p.dark) { if (code.length > 200_000) AnnotatedString(code) else highlightCode(code, ext, p.dark) }
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+          Text(shown, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(16.dp))
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun PdfPages(ctx: Context, uri: Uri) {
+  val pages by produceState<List<Bitmap>>(emptyList(), uri) {
+    value = withContext(Dispatchers.IO) {
+      val out = ArrayList<Bitmap>()
+      try {
+        val f = File(ctx.cacheDir, "view.pdf"); ctx.contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } }
+        PdfRenderer(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)).use { r ->
+          for (i in 0 until minOf(r.pageCount, 40)) r.openPage(i).use { pg ->
+            val w = 1080; val h = (w.toFloat() * pg.height / pg.width).toInt()
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); b.eraseColor(android.graphics.Color.WHITE)
+            pg.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY); out.add(b)
+          }
+        }
+      } catch (e: Exception) { }
+      out
+    }
+  }
+  LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
+    items(pages) { b -> Image(b.asImageBitmap(), null, Modifier.fillMaxWidth().clip(rs(8)), contentScale = ContentScale.FillWidth) }
+  }
+}

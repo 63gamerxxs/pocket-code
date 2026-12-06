@@ -17,21 +17,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.TextSelectionColors
 
 private sealed class Blk
 private class Code(val lang: String, val code: String) : Blk()
 private class Head(val level: Int, val text: String) : Blk()
 private class Item(val marker: String, val text: String, val indent: Int) : Blk()
 private class Para(val text: String) : Blk()
+private class Table(val head: List<String>, val rows: List<List<String>>) : Blk()
+private class Quote(val text: String) : Blk()
+private object Rule : Blk()
 
 private val headRe = Regex("^(#{1,6})\\s+(.*)$")
 private val bulletRe = Regex("^(\\s*)[-*+]\\s+(.*)$")
 private val numRe = Regex("^(\\s*)(\\d+)[.)]\\s+(.*)$")
+private val ruleRe = Regex("^\\s*([-*_])(\\s*\\1){2,}\\s*$")
+private val sepRe = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
 private val inlineRe = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`|\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)|(?<![\\w*])\\*([^*\\n]+?)\\*(?![\\w*])")
+private val brRe = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
+
+private fun cells(l: String): List<String> = l.trim().removePrefix("|").removeSuffix("|").split("|").map { it.trim().replace(brRe, "\n") }
 
 private fun parse(t: String): List<Blk> {
   val out = ArrayList<Blk>(); val buf = ArrayList<String>()
-  fun flush() { if (buf.isNotEmpty()) { out.add(Para(buf.joinToString("\n"))); buf.clear() } }
+  fun flush() { if (buf.isNotEmpty()) { out.add(Para(buf.joinToString("\n").replace(brRe, "\n"))); buf.clear() } }
   val lines = t.lines(); var i = 0
   while (i < lines.size) {
     val l = lines[i]
@@ -41,11 +58,19 @@ private fun parse(t: String): List<Blk> {
       while (i < lines.size && !lines[i].trimStart().startsWith("```")) { code.append(lines[i]).append('\n'); i++ }
       i++; out.add(Code(lang, code.toString().trimEnd('\n'))); continue
     }
+    if (l.contains('|') && i + 1 < lines.size && sepRe.matches(lines[i + 1]) && lines[i + 1].contains('-')) {
+      flush(); val head = cells(l); i += 2
+      val rows = ArrayList<List<String>>()
+      while (i < lines.size && lines[i].contains('|') && lines[i].isNotBlank()) { rows.add(cells(lines[i])); i++ }
+      out.add(Table(head, rows)); continue
+    }
     val h = headRe.matchEntire(l); val b = bulletRe.matchEntire(l); val n = numRe.matchEntire(l)
     when {
+      ruleRe.matches(l) -> { flush(); out.add(Rule) }
       h != null -> { flush(); out.add(Head(h.groupValues[1].length, h.groupValues[2])) }
       b != null -> { flush(); out.add(Item("•", b.groupValues[2], b.groupValues[1].length / 2)) }
       n != null -> { flush(); out.add(Item(n.groupValues[2] + ".", n.groupValues[3], n.groupValues[1].length / 2)) }
+      l.trimStart().startsWith(">") -> { flush(); out.add(Quote(l.trimStart().removePrefix(">").trim())) }
       l.isBlank() -> flush()
       else -> buf.add(l)
     }
@@ -54,13 +79,14 @@ private fun parse(t: String): List<Blk> {
   flush(); return out
 }
 
+@OptIn(ExperimentalTextApi::class)
 private fun inline(s: String, p: Pal): AnnotatedString = buildAnnotatedString {
   var last = 0
   for (m in inlineRe.findAll(s)) {
     append(s.substring(last, m.range.first))
     when {
       m.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groupValues[1]) }
-      m.groups[2] != null -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = p.surface, fontSize = 14.sp)) { append(m.groupValues[2]) }
+      m.groups[2] != null -> { val st = length; withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)) { append(m.groupValues[2]) }; addStringAnnotation("code", "1", st, length) }
       m.groups[3] != null -> withLink(LinkAnnotation.Url(m.groupValues[4], TextLinkStyles(SpanStyle(color = p.accent, textDecoration = TextDecoration.Underline)))) { append(m.groupValues[3]) }
       else -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[5]) }
     }
@@ -69,19 +95,66 @@ private fun inline(s: String, p: Pal): AnnotatedString = buildAnnotatedString {
   append(s.substring(last))
 }
 
+/** Text whose inline code spans sit on soft, rounded chips. */
+@Composable
+fun RichText(text: AnnotatedString, color: Color, fontSize: TextUnit, lineHeight: TextUnit, modifier: Modifier = Modifier, fontWeight: FontWeight? = null) {
+  val p = LocalPal.current
+  var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+  val chip = if (p.dark) Color(0xFF3A3A3C) else Color(0xFFE8E6E3)
+  val spans = remember(text) { text.getStringAnnotations("code", 0, text.length) }
+  Text(text, color = color, fontSize = fontSize, lineHeight = lineHeight, fontWeight = fontWeight, onTextLayout = { layout = it }, modifier = modifier.drawBehind {
+    val l = layout ?: return@drawBehind
+    val padX = 4.dp.toPx(); val r = 6.dp.toPx()
+    spans.forEach { a ->
+      if (a.end > l.layoutInput.text.length) return@forEach
+      val first = l.getLineForOffset(a.start); val lastLine = l.getLineForOffset((a.end - 1).coerceAtLeast(a.start))
+      for (line in first..lastLine) {
+        val left = if (line == first) l.getHorizontalPosition(a.start, true) else l.getLineLeft(line)
+        val lineEnd = l.getLineEnd(line, true)
+        val right = if (a.end <= lineEnd) l.getHorizontalPosition(a.end, true) else l.getLineRight(line)
+        val top = l.getLineTop(line); val bottom = l.getLineBottom(line)
+        drawRoundRect(chip, Offset(left - padX, top + 2.dp.toPx()), Size(right - left + padX * 2, bottom - top - 4.dp.toPx()), CornerRadius(r, r))
+      }
+    }
+  })
+}
+
 @Composable
 fun MdText(text: String) {
   val p = LocalPal.current
-  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    parse(text).forEach { b ->
-      when (b) {
-        is Head -> Text(inline(b.text, p), color = p.text, fontSize = when (b.level) { 1 -> 24.sp; 2 -> 20.sp; else -> 17.sp }, fontWeight = FontWeight.Medium, lineHeight = 28.sp)
-        is Item -> Row(Modifier.padding(start = (b.indent * 16).dp)) {
-          Text(b.marker, color = p.muted, fontSize = 16.sp, modifier = Modifier.width(24.dp))
-          Text(inline(b.text, p), color = p.text, fontSize = 16.sp, lineHeight = 25.sp, modifier = Modifier.weight(1f))
+  val sel = TextSelectionColors(handleColor = p.accent, backgroundColor = p.accent.copy(alpha = 0.22f))
+  CompositionLocalProvider(LocalTextSelectionColors provides sel) { SelectionContainer {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      parse(text).forEach { b ->
+        when (b) {
+          is Head -> RichText(inline(b.text, p), p.text, when (b.level) { 1 -> 24.sp; 2 -> 20.sp; else -> 17.sp }, 28.sp, fontWeight = FontWeight.Medium)
+          is Item -> Row(Modifier.padding(start = (b.indent * 16).dp)) {
+            Text(b.marker, color = p.muted, fontSize = 16.sp, modifier = Modifier.width(24.dp))
+            RichText(inline(b.text, p), p.text, 16.sp, 25.sp, Modifier.weight(1f))
+          }
+          is Para -> RichText(inline(b.text, p), p.text, 16.sp, 25.sp)
+          is Quote -> Row(Modifier.fillMaxWidth().clip(rs(12)).background(p.surface).padding(horizontal = 14.dp, vertical = 10.dp)) { RichText(inline(b.text, p), p.muted, 15.sp, 23.sp) }
+          is Rule -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(2.dp).clip(rs(2)).background(p.surface))
+          is Table -> TableBlock(b, p)
+          is Code -> CodeBlock(b.lang, b.code)
         }
-        is Para -> Text(inline(b.text, p), color = p.text, fontSize = 16.sp, lineHeight = 25.sp)
-        is Code -> CodeBlock(b.lang, b.code)
+      }
+    }
+  } }
+}
+
+@Composable
+private fun TableBlock(t: Table, p: Pal) {
+  val cols = maxOf(t.head.size, t.rows.maxOfOrNull { it.size } ?: 0).coerceAtLeast(1)
+  val wide = cols > 2
+  val cell = if (wide) Modifier.width(150.dp) else Modifier
+  Column(Modifier.fillMaxWidth().clip(rs(14)).background(p.surface).then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
+    (listOf(t.head) + t.rows).forEachIndexed { ri, row ->
+      Row(Modifier.then(if (ri % 2 == 1) Modifier.background(p.text.copy(alpha = 0.04f)) else Modifier).padding(vertical = 2.dp)) {
+        for (c in 0 until cols) {
+          val txt = row.getOrElse(c) { "" }
+          RichText(inline(txt, p), if (ri == 0) p.text else p.text, 14.sp, 21.sp, (if (wide) cell else Modifier.weight(1f)).padding(horizontal = 12.dp, vertical = 8.dp), if (ri == 0) FontWeight.Medium else null)
+        }
       }
     }
   }
@@ -91,14 +164,18 @@ fun MdText(text: String) {
 fun CodeBlock(lang: String, code: String) {
   val p = LocalPal.current
   val clip = LocalClipboardManager.current
+  val open = LocalOpenDoc.current
   var copied by remember { mutableStateOf(false) }
-  val shape = rs(12)
-  Column(Modifier.fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape)) {
+  val shape = rs(14)
+  val l = lang.lowercase()
+  val body = remember(code, lang, p.dark) { if (l in ShellLangs) highlightShell(code, p) else highlightCode(code, l, p.dark) }
+  Column(Modifier.fillMaxWidth().clip(shape).background(if (p.dark) Color(0xFF1A1A1A) else Color(0xFFF3F2F0))) {
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(lang.ifEmpty { "code" }, color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+      if (l in setOf("html", "htm", "svg")) TextButton({ open(Doc("Preview", "html", code, null)) }) { Text("Preview", color = p.muted, fontSize = 12.sp) }
       TextButton({ clip.setText(AnnotatedString(code)); copied = true }) { Text(if (copied) "Copied" else "Copy", color = p.muted, fontSize = 12.sp) }
     }
-    Text(if (lang.lowercase() in ShellLangs) highlightShell(code, p) else AnnotatedString(code), color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
+    Text(body, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
       modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 14.dp))
   }
 }

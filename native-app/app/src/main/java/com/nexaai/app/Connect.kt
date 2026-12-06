@@ -74,7 +74,7 @@ fun BrandTile(name: String, domain: String, size: Dp = 40.dp) {
   }
   val shape = rs((size.value * 0.28f).toInt())
   val hue = (name.fold(7) { a, ch -> a * 31 + ch.code } and 0x7fffffff) % 360
-  Box(Modifier.size(size).clip(shape).background(if (img != null) Color.White else Color.hsv(hue.toFloat(), 0.35f, if (p.dark) 0.45f else 0.9f)).border(1.dp, p.line, shape), contentAlignment = Alignment.Center) {
+  Box(Modifier.size(size).clip(shape).background(if (img != null) Color.White else Color.hsv(hue.toFloat(), 0.35f, if (p.dark) 0.45f else 0.9f)), contentAlignment = Alignment.Center) {
     Crossfade(img, animationSpec = tween(260, easing = NxEase), label = "brand") { b ->
       if (b != null) Image(b, null, Modifier.fillMaxSize().padding(size * 0.14f))
       else Text(name.take(1).uppercase(), color = if (p.dark) Color.White else Color(0xFF222222), fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Medium)
@@ -86,14 +86,14 @@ fun BrandTile(name: String, domain: String, size: Dp = 40.dp) {
 @Composable
 fun IconTile(icon: String, size: Dp = 40.dp) {
   val p = LocalPal.current; val shape = rs((size.value * 0.28f).toInt())
-  Box(Modifier.size(size).clip(shape).background(p.bg).border(1.dp, p.line, shape), contentAlignment = Alignment.Center) { Lucide(icon, p.text, size * 0.5f) }
+  Box(Modifier.size(size).clip(shape).background(p.bg), contentAlignment = Alignment.Center) { Lucide(icon, p.text, size * 0.5f) }
 }
 
 /** Three-way choice for one tool: Ask, Always, Never. */
 @Composable
 fun PermSeg(value: String, small: Boolean = false, onChange: (String) -> Unit) {
   val p = LocalPal.current
-  Row(Modifier.clip(rs(40)).background(p.bg).border(1.dp, p.line, rs(40)).padding(2.dp)) {
+  Row(Modifier.clip(rs(40)).background(p.bg).padding(2.dp)) {
     listOf("ask" to "Ask", "always" to "Allow", "never" to "Block").forEach { (k, l) ->
       val sel = value == k
       val bg by animateColorAsState(if (sel) p.accent else Color.Transparent, tween(220, easing = NxEase), label = "seg")
@@ -120,7 +120,7 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
       val shape = rs(16)
       val on = c.tools.isNotEmpty(); val isOpen = open == c.id
       val rot by animateFloatAsState(if (isOpen) 180f else 0f, tween(300, easing = NxEase), label = "chev")
-      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).animateContentSize(tween(320, easing = NxEase))) {
+      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).animateContentSize(tween(320, easing = NxEase))) {
         Row(Modifier.fillMaxWidth().pressable { open = if (isOpen) null else c.id }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
           BrandTile(c.name, c.domain, 40.dp)
           Spacer(Modifier.width(12.dp))
@@ -132,14 +132,14 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
         }
         AnimatedVisibility(isOpen, enter = fadeIn(tween(260, easing = NxEase)) + expandVertically(tween(320, easing = NxEase)), exit = fadeOut(tween(120)) + shrinkVertically(tween(240, easing = NxEase))) {
           Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 14.dp)) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+            Spacer(Modifier.height(1.dp))
             if (on) {
               Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("All ${c.tools.size} tools", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 PermSeg(if (c.tools.all { c.permFor(it.name) == c.permFor(c.tools[0].name) }) c.permFor(c.tools[0].name) else "", true) { st.setAllToolPerms(c, it) }
               }
               c.tools.forEachIndexed { i, t ->
-                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(p.line.copy(alpha = 0.6f)))
+                if (i > 0) Spacer(Modifier.height(1.dp))
                 Column(Modifier.padding(vertical = 10.dp)) {
                   Text(t.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                   if (t.desc.isNotBlank()) Text(t.desc.trim().replace(Regex("\\s+"), " "), color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 3, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
@@ -181,7 +181,7 @@ fun InstallOverlay(st: AppState) {
     val bad = i.error != null
     val spin = rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "s").value
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).pointerInputBlock(), contentAlignment = Alignment.Center) {
-      Column(Modifier.padding(32.dp).graphicsScale(pop.value).clip(rs(26)).background(p.card).border(1.dp, p.line, rs(26)).padding(horizontal = 30.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+      Column(Modifier.padding(32.dp).graphicsScale(pop.value).clip(rs(26)).background(p.card).padding(horizontal = 30.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
           val ring = if (bad) Color(0xFFD94F4F) else p.accent
           androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
