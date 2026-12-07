@@ -38,6 +38,8 @@ class AppState(val store: Store, private val app: Context) {
   val projects = mutableStateListOf<Project>().also { it.addAll(store.loadProjects()) }
   var busy by mutableStateOf(false)
   var callOn by mutableStateOf(false)
+  fun draftFor(id: String): String = store.draft(id)
+  fun setDraft(id: String, t: String) { store.setDraft(id, t) }
   var error by mutableStateOf<String?>(null)
   var activity by mutableStateOf<String?>(null)
   var ask by mutableStateOf<AskReq?>(null)
@@ -186,7 +188,7 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   private fun upsert(c: Chat) { if (incognito) return; val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = c else chats.add(0, c) }
-  private fun persist() { if (!incognito) store.saveChats(chats.toList()) }
+  private fun persist() { if (!incognito) persist() }
 
   fun accept() { store.accepted = true; accepted = true; needName = !store.nameAsked }
   fun pickAccent(i: Int) { store.accent = i; accent = i }
@@ -215,6 +217,7 @@ class AppState(val store: Store, private val app: Context) {
     for (i in chats.indices) if (chats[i].project == pr.id) chats[i] = chats[i].copy(project = "")
     if (current.project == pr.id) current = current.copy(project = ""); persist()
   }
+  fun moveChat(c: Chat, project: String) { val n = c.copy(project = project); val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = n; if (current.id == c.id) current = n; persist() }
   fun open(c: Chat) { if (!busy) { current = c; error = null; incognito = false; stash = null } }
   fun delete(c: Chat) {
     if (busy) return

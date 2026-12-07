@@ -31,7 +31,7 @@ object Browse {
   fun search(q: String, reason: String): String {
     log.add(BrowseEntry(System.currentTimeMillis(), "Search", q, reason))
     val url = "https://html.duckduckgo.com/html/?q=" + java.net.URLEncoder.encode(q, "UTF-8")
-    requests.add("https://duckduckgo.com/?q=" + java.net.URLEncoder.encode(q, "UTF-8"))
+    requests.add("https://www.google.com/search?q=" + java.net.URLEncoder.encode(q, "UTF-8"))
     val html = get(url)
     val re = Regex("(?s)<a[^>]*class=\"result__a\"[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>.*?class=\"result__snippet\"[^>]*>(.*?)</a>")
     val out = re.findAll(html).take(8).map { m ->

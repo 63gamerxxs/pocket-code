@@ -46,6 +46,7 @@ fun WinContent(st: AppState, w: Win) {
     "browser" -> BrowserPane()
     "shell" -> ShellScreen(st)
     "code" -> CodeWindow(st)
+    "work" -> WorkPane(st)
     "doc" -> DocViewer(w.doc!!)
   }
 }
@@ -235,7 +236,7 @@ fun BrowserPane() {
   var nextId by remember { mutableStateOf(1) }
   var address by remember { mutableStateOf("") }
   var showLog by remember { mutableStateOf(false) }
-  fun urlFor(t: String): String { val s = t.trim(); return if (s.startsWith("http://") || s.startsWith("https://")) s else if (s.contains('.') && !s.contains(' ')) "https://$s" else "https://duckduckgo.com/?q=" + java.net.URLEncoder.encode(s, "UTF-8") }
+  fun urlFor(t: String): String { val s = t.trim(); return if (s.startsWith("http://") || s.startsWith("https://")) s else if (s.contains('.') && !s.contains(' ')) "https://$s" else "https://www.google.com/search?q=" + java.net.URLEncoder.encode(s, "UTF-8") }
   fun newTab(url: String): BTab {
     val tab = BTab(nextId++, WebView(ctx).also { w ->
       w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
@@ -248,7 +249,7 @@ fun BrowserPane() {
     tab.web.loadUrl(url); tabs.add(tab); active = tabs.lastIndex
     return tab
   }
-  if (tabs.isEmpty()) newTab("https://duckduckgo.com")
+  if (tabs.isEmpty()) newTab("https://www.google.com")
   // pages the AI opened are shown in their own tab
   LaunchedEffect(Browse.requests.size) { while (Browse.requests.isNotEmpty()) newTab(Browse.requests.removeAt(0)) }
   DisposableEffect(Unit) { onDispose { tabs.forEach { it.web.destroy() } } }
@@ -264,7 +265,7 @@ fun BrowserPane() {
           Box(Modifier.size(28.dp).clip(rs(28)).pressable { if (tabs.size > 1) { t.web.destroy(); tabs.removeAt(i); active = active.coerceAtMost(tabs.lastIndex).let { if (i < active) active - 1 else it }.coerceIn(0, tabs.lastIndex) } }, contentAlignment = Alignment.Center) { Lucide("x", p.muted, 14.dp) }
         }
       }
-      Box(Modifier.size(34.dp).clip(rs(34)).background(p.surface).pressable { newTab("https://duckduckgo.com") }, contentAlignment = Alignment.Center) { Lucide("plus", p.text, 18.dp) }
+      Box(Modifier.size(34.dp).clip(rs(34)).background(p.surface).pressable { newTab("https://www.google.com") }, contentAlignment = Alignment.Center) { Lucide("plus", p.text, 18.dp) }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
       IconButton({ cur.web.goBack() }, Modifier.size(38.dp)) { Lucide("arrow-left", p.text, 20.dp) }

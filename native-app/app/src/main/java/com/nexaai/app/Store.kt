@@ -13,6 +13,8 @@ const val POLICY_VERSION = "2026-12-03"
 
 class Store(ctx: Context) {
   private val p = ctx.getSharedPreferences("nexa", Context.MODE_PRIVATE)
+  fun draft(id: String): String = p.getString("draft_$id", "") ?: ""
+  fun setDraft(id: String, t: String) { if (t.isEmpty()) p.edit().remove("draft_$id").apply() else p.edit().putString("draft_$id", t).apply() }
   var providers: List<Provider> get() = providersFromJson(p.getString("providers", null)); set(v) = p.edit().putString("providers", providersToJson(v)).apply()
   var connectors: List<Connector> get() = connectorsFromJson(p.getString("connectors", null)); set(v) = p.edit().putString("connectors", connectorsToJson(v)).apply()
   var skills: List<Skill> get() = skillsFromJson(p.getString("skills", null)); set(v) = p.edit().putString("skills", skillsToJson(v)).apply()
