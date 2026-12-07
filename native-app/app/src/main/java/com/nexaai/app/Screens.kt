@@ -388,6 +388,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
   val p = LocalPal.current
   val c = st.current
   val list = rememberLazyListState()
+  val gridAlpha by androidx.compose.animation.core.animateFloatAsState(if (toolsOpen) 0f else 1f, tween(300, easing = NxEase), label = "gi")
   var text by remember(c.id) { mutableStateOf(st.draftFor(c.id)) }
   LaunchedEffect(text) { st.setDraft(c.id, text) }
   val hello = remember(c.id) { Greetings.pick(st.store.name) }
@@ -411,7 +412,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         if (st.incognito) Text("Incognito", color = p.muted, fontSize = 13.sp, maxLines = 1)
       }
       Box {
-        IconButton(openTools) { Lucide("layout-grid", p.text, 24.dp, Modifier.graphicsLayer { alpha = androidx.compose.animation.core.animateFloatAsState(if (toolsOpen) 0f else 1f, tween(300, easing = NxEase), label = "gi").value }) }
+        IconButton(openTools) { Lucide("layout-grid", p.text, 24.dp, Modifier.graphicsLayer { alpha = gridAlpha }) }
         if (Engine.state != "ready") Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(9.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(0xFFE5534B)))
       }
     }
