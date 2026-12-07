@@ -72,11 +72,7 @@ fun Root(st: AppState) {
         } },
         confirmButton = { TextButton({ st.saveToken(c, tok) }) { Text("Connect") } }, dismissButton = { TextButton({ st.tokenFor = null }) { Text("Cancel") } })
     }
-    st.confirmReq?.let { c ->
-      AlertDialog(onDismissRequest = { st.confirmReq = null }, title = { Text(c.title) }, text = { Text(c.text) },
-        confirmButton = { TextButton({ st.confirmReq = null; c.onYes() }) { Text(c.yes, color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) } },
-        dismissButton = { TextButton({ st.confirmReq = null }) { Text("Cancel") } })
-    }
+    st.confirmReq?.let { c -> ConfirmMorph(c, { st.confirmReq = null }, { st.confirmReq = null; c.onYes() }) }
     st.ask?.let { a ->
       androidx.compose.ui.window.Dialog({ st.answer(2) }) {
         Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) {
@@ -123,12 +119,14 @@ fun Gate(st: AppState) {
     Spacer(Modifier.height(12.dp))
     Text("Please read how Nexa handles your data and how to use it. You need to accept both to continue.", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp)
     Spacer(Modifier.height(20.dp))
+    Column(Modifier.fillMaxWidth().clip(rs(20)).background(p.surface)) {
     listOf("Privacy Policy", "Terms of Use").forEach { d ->
-      Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(16)).background(p.surface).pressable { doc = d }.padding(horizontal = 18.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.fillMaxWidth().pressable { doc = d }.padding(horizontal = 18.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(d, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Lucide("chevron-right", p.muted, 18.dp)
       }
     }
-    Spacer(Modifier.height(8.dp))
+    }
+    Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth().pressable { ok = !ok }, verticalAlignment = Alignment.Top) {
       Box(Modifier.padding(top = 2.dp).size(24.dp).clip(rs(6)).background(if (ok) p.accent else androidx.compose.ui.graphics.Color.Transparent), contentAlignment = Alignment.Center) { if (ok) Lucide("check", p.onAccent, 16.dp) }
       Spacer(Modifier.width(14.dp))
@@ -965,7 +963,7 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, slot: Int =
   var dragging by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
   LaunchedEffect(Unit) { shown = true }
-  val close: () -> Unit = { scope.launch { shown = false; kotlinx.coroutines.delay(230); onClose() } }
+  val close: () -> Unit = { scope.launch { shown = false; kotlinx.coroutines.delay(350); onClose() } }
   val top = WindowInsets.statusBars.getTop(dens).toFloat(); val bottom = WindowInsets.navigationBars.getBottom(dens).toFloat()
   val d = dens.density
   BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -983,7 +981,7 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, slot: Int =
     val ax by animateFloatAsState(tx, spec(), label = "wx"); val ay by animateFloatAsState(ty, spec(), label = "wy")
     val aw by animateFloatAsState(tw, spec(), label = "ww"); val ah by animateFloatAsState(th, spec(), label = "wh")
     val mp by animateFloatAsState(if (mode == 2) 1f else 0f, tween(320, easing = NxEase), label = "mini")
-    val ap by animateFloatAsState(if (shown) 1f else 0f, if (shown) spring(0.68f, 300f) else tween(200, easing = NxEase), label = "winpop")
+    val ap by animateFloatAsState(if (shown) 1f else 0f, if (shown) spring(0.68f, 300f) else tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, 0.2f, 1f)), label = "winpop")
     val origin = remember { LastTap.rect }
     val radius = (28f + 2f * mp).dp
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(radius)
@@ -1028,6 +1026,16 @@ fun TypingDots() {
 }
 
 
+fun fileIcon(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+  "zip", "tar", "gz", "7z", "rar" -> "file-archive"
+  "html", "htm", "js", "ts", "css", "json", "py", "kt", "java", "xml", "sh", "c", "cpp", "go", "rs", "svg" -> "file-code"
+  "png", "jpg", "jpeg", "gif", "webp" -> "image"
+  "mp4", "mov", "webm", "mkv" -> "film"
+  "mp3", "wav", "ogg", "m4a" -> "music"
+  "csv", "xlsx", "tsv" -> "table"
+  else -> "file-text"
+}
+
 @Composable
 fun FileCard(path: String) {
   val p = LocalPal.current
@@ -1037,18 +1045,29 @@ fun FileCard(path: String) {
   if (f == null || !f.exists()) return
   val size = f.length().let { if (it < 1024) "$it B" else "${it / 1024} KB" }
   var saved by remember { mutableStateOf(false) }
-  Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).depth(6, rs(18)).clip(rs(18)).background(p.card).pressable { open(Docs.fromFile(ctx, f)) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(42.dp).clip(rs(12)).background(p.surface), contentAlignment = Alignment.Center) { Lucide("file-text", p.text, 22.dp) }
-    Spacer(Modifier.width(12.dp))
+  Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).depth(6, rs(20)).clip(rs(20)).background(p.card).pressable { open(Docs.fromFile(ctx, f)) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(46.dp).clip(rs(14)).background(p.surface), contentAlignment = Alignment.Center) { Lucide(fileIcon(f.name), p.text, 24.dp) }
+    Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
       Text(f.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-      Text(if (saved) "Saved to Downloads" else "$size  ·  tap to open", color = p.muted, fontSize = 12.sp)
+      Text(if (saved) "Saved to Downloads" else f.extension.uppercase().ifEmpty { "FILE" } + "  ·  " + size, color = p.muted, fontSize = 12.sp)
     }
-    Box(Modifier.size(40.dp).clip(rs(40)).background(p.surface).pressable { saved = Downloads.save(ctx, f) }, contentAlignment = Alignment.Center) { Lucide("download", p.text, 20.dp) }
+    Spacer(Modifier.width(10.dp))
+    Box(Modifier.size(42.dp).clip(rs(40)).background(p.surface).pressable { saved = Downloads.save(ctx, f) }, contentAlignment = Alignment.Center) { Lucide("download", p.text, 20.dp) }
+    Spacer(Modifier.width(8.dp))
+    Box(Modifier.size(42.dp).clip(rs(40)).background(p.surface).pressable { Downloads.share(ctx, f) }, contentAlignment = Alignment.Center) { Lucide("share", p.text, 20.dp) }
   }
 }
 
 object Downloads {
+  fun share(ctx: android.content.Context, f: java.io.File) {
+    try {
+      val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+      val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "application/octet-stream"
+      val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = mime; putExtra(android.content.Intent.EXTRA_STREAM, uri); addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+      ctx.startActivity(android.content.Intent.createChooser(i, "Share " + f.name).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) { }
+  }
   fun save(ctx: android.content.Context, f: java.io.File): Boolean = try {
     if (android.os.Build.VERSION.SDK_INT >= 29) {
       val cv = android.content.ContentValues().apply {

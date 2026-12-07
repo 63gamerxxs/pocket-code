@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -74,6 +77,40 @@ fun SlidingTabs(tabs: List<Pair<String, String>>, selected: Int, onSelect: (Int)
         val on = selected == i
         Row(Modifier.height(44.dp).clip(rs(40)).pressable { onSelect(i) }.padding(horizontal = 16.dp).onGloballyPositioned { xs[i] = it.positionInParent().x; ws[i] = it.size.width.toFloat() }, verticalAlignment = Alignment.CenterVertically) {
           Lucide(ic, if (on) p.text else p.muted, 18.dp); Spacer(Modifier.width(8.dp)); Text(l, color = if (on) p.text else p.muted, fontSize = 16.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
+        }
+      }
+    }
+  }
+}
+
+/** Confirmation that grows out of the button that was pressed; the button's icon fades into the dialog. */
+@Composable
+fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
+  val p = LocalPal.current
+  val d = LocalDensity.current.density
+  val origin = remember { LastTap.rect }
+  val f = remember { Animatable(0f) }
+  val scope = rememberCoroutineScope()
+  LaunchedEffect(Unit) { f.animateTo(1f, tween(480, easing = NxEase)) }
+  fun finish(after: () -> Unit) { scope.launch { f.animateTo(0f, tween(360, easing = CubicBezierEasing(0f, 0f, 0.2f, 1f))); after() } }
+  BoxWithConstraints(Modifier.fillMaxSize()) {
+    val sw = constraints.maxWidth.toFloat(); val sh = constraints.maxHeight.toFloat()
+    val tw = minOf(sw - 48 * d, 330 * d); val th = 230 * d
+    val tx = (sw - tw) / 2f; val ty = (sh - th) / 2f
+    val o = origin ?: androidx.compose.ui.geometry.Rect(sw / 2 - 20 * d, sh / 2 - 20 * d, sw / 2 + 20 * d, sh / 2 + 20 * d)
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * f.value)).pointerInput(Unit) { detectTapGestures { finish(onCancel) } })
+    val x = lerp(o.left, tx, f.value); val y = lerp(o.top, ty, f.value); val w = lerp(o.width, tw, f.value); val h = lerp(o.height, th, f.value)
+    val danger = c.yes.equals("Delete", true) || c.yes.equals("Remove", true)
+    val bg = androidx.compose.ui.graphics.lerp(if (danger) DangerRed.copy(alpha = 0.9f) else p.accent, p.card, ((f.value - 0.25f) / 0.6f).coerceIn(0f, 1f))
+    Box(Modifier.offset { IntOffset(x.toInt(), y.toInt()) }.size(with(LocalDensity.current) { w.toDp() }, with(LocalDensity.current) { h.toDp() }).graphicsLayer { shadowElevation = 40f * f.value; shape = rs(28 * 1f).let { androidx.compose.foundation.shape.RoundedCornerShape((18 + 10 * f.value).dp) }; clip = true }.background(bg)) {
+      Box(Modifier.align(Alignment.Center).graphicsLayer { alpha = (1f - f.value * 3f).coerceIn(0f, 1f) }) { Lucide(if (danger) "trash" else "check", Color.White, 22.dp) }
+      Column(Modifier.align(Alignment.TopStart).requiredSize(with(LocalDensity.current) { tw.toDp() }, with(LocalDensity.current) { th.toDp() }).graphicsLayer { alpha = ((f.value - 0.55f) / 0.45f).coerceIn(0f, 1f) }.padding(22.dp)) {
+        Text(c.title, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        Text(c.text, color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(p.surface).pressable { finish(onCancel) }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+          Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(if (danger) DangerRed else p.accent).pressable { finish(onYes) }, contentAlignment = Alignment.Center) { Text(c.yes, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
         }
       }
     }

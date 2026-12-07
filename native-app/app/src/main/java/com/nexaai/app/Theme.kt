@@ -100,14 +100,13 @@ fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier) {
   val p = LocalPal.current
   Canvas(modifier.size(size)) {
     val s = this.size.width / 100f
-    drawRoundRect(p.accent, cornerRadius = CornerRadius(22f * s, 22f * s))
-    fun poly(vararg v: Float) {
-      val path = Path(); path.moveTo(v[0] * s, v[1] * s)
-      var i = 2; while (i < v.size) { path.lineTo(v[i] * s, v[i + 1] * s); i += 2 }
-      path.close(); drawPath(path, p.onAccent)
-    }
-    poly(34.1f, 28.1f, 40.1f, 33.5f, 28.7f, 49.9f, 40.1f, 66.5f, 34.1f, 71.7f, 18.5f, 49.9f)
-    poly(65.9f, 28.1f, 81.5f, 49.9f, 65.9f, 71.7f, 59.9f, 66.5f, 71.3f, 49.9f, 59.9f, 33.5f)
-    poly(55.7f, 24.5f, 61.7f, 25.9f, 44.3f, 75.4f, 38.3f, 73.9f)
+    drawRoundRect(p.accent, cornerRadius = CornerRadius(26f * s, 26f * s))
+    val st = androidx.compose.ui.graphics.drawscope.Stroke(width = 6f * s, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    // minimal robot: rounded head, antenna, two eyes
+    drawRoundRect(p.onAccent, topLeft = androidx.compose.ui.geometry.Offset(24f * s, 36f * s), size = androidx.compose.ui.geometry.Size(52f * s, 38f * s), cornerRadius = CornerRadius(14f * s, 14f * s), style = st)
+    drawLine(p.onAccent, androidx.compose.ui.geometry.Offset(50f * s, 36f * s), androidx.compose.ui.geometry.Offset(50f * s, 25f * s), 6f * s, androidx.compose.ui.graphics.StrokeCap.Round)
+    drawCircle(p.onAccent, 4.5f * s, androidx.compose.ui.geometry.Offset(50f * s, 22f * s))
+    drawCircle(p.onAccent, 4.5f * s, androidx.compose.ui.geometry.Offset(39f * s, 55f * s))
+    drawCircle(p.onAccent, 4.5f * s, androidx.compose.ui.geometry.Offset(61f * s, 55f * s))
   }
 }
