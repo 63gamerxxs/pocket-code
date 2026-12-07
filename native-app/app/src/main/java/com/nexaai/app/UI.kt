@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
@@ -102,7 +101,7 @@ fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
     val x = lerp(o.left, tx, f.value); val y = lerp(o.top, ty, f.value); val w = lerp(o.width, tw, f.value); val h = lerp(o.height, th, f.value)
     val danger = c.yes.equals("Delete", true) || c.yes.equals("Remove", true)
     val bg = androidx.compose.ui.graphics.lerp(if (danger) DangerRed.copy(alpha = 0.9f) else p.accent, p.card, ((f.value - 0.25f) / 0.6f).coerceIn(0f, 1f))
-    Box(Modifier.offset { IntOffset(x.toInt(), y.toInt()) }.size(with(LocalDensity.current) { w.toDp() }, with(LocalDensity.current) { h.toDp() }).graphicsLayer { shadowElevation = 40f * f.value; shape = rs(28 * 1f).let { androidx.compose.foundation.shape.RoundedCornerShape((18 + 10 * f.value).dp) }; clip = true }.background(bg)) {
+    Box(Modifier.offset { IntOffset(x.toInt(), y.toInt()) }.size(with(LocalDensity.current) { w.toDp() }, with(LocalDensity.current) { h.toDp() }).graphicsLayer { shadowElevation = 40f * f.value; shape = androidx.compose.foundation.shape.RoundedCornerShape((18f + 10f * f.value) * d); clip = true }.background(bg)) {
       Box(Modifier.align(Alignment.Center).graphicsLayer { alpha = (1f - f.value * 3f).coerceIn(0f, 1f) }) { Lucide(if (danger) "trash" else "check", Color.White, 22.dp) }
       Column(Modifier.align(Alignment.TopStart).requiredSize(with(LocalDensity.current) { tw.toDp() }, with(LocalDensity.current) { th.toDp() }).graphicsLayer { alpha = ((f.value - 0.55f) / 0.45f).coerceIn(0f, 1f) }.padding(22.dp)) {
         Text(c.title, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
