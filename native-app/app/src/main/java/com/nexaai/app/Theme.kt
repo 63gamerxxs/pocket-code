@@ -89,7 +89,7 @@ fun NexaTheme(accent: Int, customAccent: Int, customBg: Int, mode: Int, round: F
   }
   fun r(x: Int) = androidx.compose.foundation.shape.RoundedCornerShape((x * round).dp)
   val shapes = Shapes(small = r(8), medium = r(12), large = r(16), extraLarge = r(28))
-  val fam: androidx.compose.ui.text.font.FontFamily? = when (fontKey) { "serif" -> androidx.compose.ui.text.font.FontFamily.Serif; "mono" -> androidx.compose.ui.text.font.FontFamily.Monospace; "system" -> null; else -> font }
+  val fam: androidx.compose.ui.text.font.FontFamily? = when (fontKey) { "serif" -> androidx.compose.ui.text.font.FontFamily.Serif; "mono" -> androidx.compose.ui.text.font.FontFamily.Monospace; "system" -> null; "custom" -> (try { val cf = java.io.File(ctx.filesDir, "custom_font.ttf"); if (cf.exists()) androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(cf)) else font } catch (e: Exception) { font }); else -> font }
   val ty = if (fam != null) Typography().withFont(fam) else Typography()
   CompositionLocalProvider(LocalPal provides p, LocalRound provides round) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = ty, content = content) }
 }

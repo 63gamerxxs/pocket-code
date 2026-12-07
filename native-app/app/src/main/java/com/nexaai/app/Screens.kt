@@ -575,6 +575,11 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         Spacer(Modifier.height(10.dp))
         Text("Font", color = p.muted, fontSize = 13.sp)
         Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("geist" to "Geist", "system" to "System", "serif" to "Serif", "mono" to "Mono").forEach { (k, l) -> Chip(l, st.font == k) { st.pickFont(k) } } }
+        val ctxF = androidx.compose.ui.platform.LocalContext.current
+        val pickFont = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
+          u?.let { try { ctxF.contentResolver.openInputStream(it)?.use { i -> java.io.File(ctxF.filesDir, "custom_font.ttf").outputStream().use { o -> i.copyTo(o) } }; st.pickFont("custom"); st.notice = "Custom font applied" } catch (e: Exception) { st.notice = "That font couldn't be loaded" } }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip(if (st.font == "custom") "Custom font on" else "Custom font", st.font == "custom") { pickFont.launch("*/*") } }
         Spacer(Modifier.height(10.dp))
         val permNotif = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
         Row(verticalAlignment = Alignment.CenterVertically) {

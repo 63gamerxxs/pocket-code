@@ -104,7 +104,7 @@ fun RichText(text: AnnotatedString, color: Color, fontSize: TextUnit, lineHeight
   val spans = remember(text) { text.getStringAnnotations("code", 0, text.length) }
   Text(text, color = color, fontSize = fontSize, lineHeight = lineHeight, fontWeight = fontWeight, onTextLayout = { layout = it }, modifier = modifier.drawBehind {
     val l = layout ?: return@drawBehind
-    val padX = 4.dp.toPx(); val r = 6.dp.toPx()
+    val padX = 3.dp.toPx(); val r = 6.dp.toPx(); val ch = fontSize.toPx() * 1.4f
     spans.forEach { a ->
       if (a.end > l.layoutInput.text.length) return@forEach
       val first = l.getLineForOffset(a.start); val lastLine = l.getLineForOffset((a.end - 1).coerceAtLeast(a.start))
@@ -113,7 +113,8 @@ fun RichText(text: AnnotatedString, color: Color, fontSize: TextUnit, lineHeight
         val lineEnd = l.getLineEnd(line, true)
         val right = if (a.end <= lineEnd) l.getHorizontalPosition(a.end, true) else l.getLineRight(line)
         val top = l.getLineTop(line); val bottom = l.getLineBottom(line)
-        drawRoundRect(chip, Offset(left - padX, top + 2.dp.toPx()), Size(right - left + padX * 2, bottom - top - 4.dp.toPx()), CornerRadius(r, r))
+        val cy = (top + bottom) / 2f
+        drawRoundRect(chip, Offset(left - padX, cy - ch / 2f), Size(right - left + padX * 2, ch), CornerRadius(r, r))
       }
     }
   })
