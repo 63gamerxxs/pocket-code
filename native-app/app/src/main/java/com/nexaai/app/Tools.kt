@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -281,8 +282,10 @@ fun BrowserPane() {
         val w = cur.web
         if (fl.childCount != 1 || fl.getChildAt(0) !== w) { fl.removeAllViews(); (w.parent as? android.view.ViewGroup)?.removeView(w); fl.addView(w, android.view.ViewGroup.LayoutParams(-1, -1)) }
       })
-      AnimatedVisibility(showLog, enter = slideInHorizontally(spring(0.85f, 320f)) { it } + fadeIn(), exit = slideOutHorizontally(tween(220)) { it } + fadeOut()) {
-        Column(Modifier.fillMaxSize().background(p.bg).padding(14.dp)) {
+      val lf by animateFloatAsState(if (showLog) 1f else 0f, spring(0.85f, 320f), label = "log")
+      if (lf > 0.01f) run {
+        Column(Modifier.fillMaxSize().graphicsLayer { translationX = (1f - lf) * size.width; alpha = lf.coerceIn(0f, 1f) }.background(p.bg).padding(14.dp)) {
+
           Text("What Nexa looked up", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
           Text("Only real searches and pages from this session.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 10.dp))
           if (Browse.log.isEmpty()) Text("Nothing yet. When Nexa searches or opens a page in code mode, it appears here.", color = p.muted, fontSize = 14.sp)
