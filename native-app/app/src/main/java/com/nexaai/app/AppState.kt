@@ -188,7 +188,7 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   private fun upsert(c: Chat) { if (incognito) return; val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = c else chats.add(0, c) }
-  private fun persist() { if (!incognito) persist() }
+  private fun persist() { if (!incognito) store.saveChats(chats.toList()) }
 
   fun accept() { store.accepted = true; accepted = true; needName = !store.nameAsked }
   fun pickAccent(i: Int) { store.accent = i; accent = i }
