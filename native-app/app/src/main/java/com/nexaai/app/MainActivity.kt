@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     val crash = java.io.File(filesDir, "crash.txt")
-    if (crash.exists()) { Log.add("Last time the app closed unexpectedly:\n" + crash.readText().take(1500)); crash.delete() }
+    if (crash.exists()) { val tx = crash.readText().take(2500); Log.add("Last time the app closed unexpectedly:\n" + tx); CrashInfo.text = tx; crash.delete() }
     val old = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { t, e -> try { crash.writeText(android.util.Log.getStackTraceString(e)) } catch (_: Exception) {}; old?.uncaughtException(t, e) }
     Engine.boot(applicationContext)

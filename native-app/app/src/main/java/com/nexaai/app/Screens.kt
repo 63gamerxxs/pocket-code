@@ -3,6 +3,7 @@ package com.nexaai.app
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -71,6 +72,12 @@ fun Root(st: AppState) {
           Field("Access token", tok, secret = true) { tok = it }
         } },
         confirmButton = { TextButton({ st.saveToken(c, tok) }) { Text("Connect") } }, dismissButton = { TextButton({ st.tokenFor = null }) { Text("Cancel") } })
+    }
+    CrashInfo.text?.let { t ->
+      AlertDialog(onDismissRequest = { CrashInfo.text = null }, title = { Text("Nexa closed unexpectedly") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = 320.dp)) { Text(t, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } },
+        confirmButton = { val cb = androidx.compose.ui.platform.LocalClipboardManager.current; TextButton({ cb.setText(androidx.compose.ui.text.AnnotatedString(t)); CrashInfo.text = null }) { Text("Copy") } },
+        dismissButton = { TextButton({ CrashInfo.text = null }) { Text("Close") } })
     }
     st.confirmReq?.let { c -> ConfirmMorph(c, { st.confirmReq = null }, { st.confirmReq = null; c.onYes() }) }
     st.ask?.let { a ->
@@ -440,11 +447,15 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit) {
     if (st.pending.isNotEmpty() || st.slash != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       st.slash?.let { s -> Text("/" + s.id + "  ×", color = p.onAccent, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.slash = null }.padding(horizontal = 14.dp, vertical = 8.dp)) }
       st.pending.toList().forEach { f ->
-        Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
+        val bmp = remember(f) { f.dataUrl?.let { u -> try { val by = android.util.Base64.decode(u.substringAfter(","), android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size)?.asImageBitmap() } catch (e: Exception) { null } } }
+        if (bmp != null) Box(Modifier.size(76.dp).clip(rs(16))) {
+          Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+          Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp).clip(rs(24)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).pressable { st.pending.remove(f) }, contentAlignment = Alignment.Center) { Lucide("x", androidx.compose.ui.graphics.Color.White, 14.dp) }
+        } else Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
       }
     }
-    val inputBg = androidx.compose.ui.graphics.lerp(p.card, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.07f)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).depth(14, rs(28)).clip(rs(28)).background(inputBg).animateContentSize(spring(0.85f, 380f)).padding(10.dp), verticalAlignment = Alignment.Bottom) {
+    val inputBg = androidx.compose.ui.graphics.lerp(p.card, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).depth(14, rs(28)).clip(rs(28)).background(inputBg).animateContentSize(tween(420, easing = NxEase), alignment = Alignment.BottomCenter).padding(10.dp), verticalAlignment = Alignment.Bottom) {
       var menu by remember { mutableStateOf(false) }
       Box {
         Box(Modifier.size(44.dp).clip(rs(40)).background(p.surface).pressable { menu = true }, contentAlignment = Alignment.Center) { Lucide("ellipsis", p.text, 22.dp) }
@@ -488,10 +499,22 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
   if (m.role == "user") {
     val shape = rs(18)
     var exp by remember { mutableStateOf(false) }
-    val long = m.text.length > 400 || m.text.count { it == '\n' } > 7
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-      Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(m.text, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    val imgRe = remember { Regex("\\[\\[img:(.+?)]]") }
+    val imgs = remember(m.text) { imgRe.findAll(m.text).map { it.groupValues[1] }.toList() }
+    val body = remember(m.text) { m.text.replace(imgRe, "").trim() }
+    val ctxI = androidx.compose.ui.platform.LocalContext.current
+    val openI = LocalOpenDoc.current
+    val long = body.length > 400 || body.count { it == '\n' } > 7
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+      if (imgs.isNotEmpty()) Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        imgs.forEach { n ->
+          val f = remember(n) { java.io.File(ctxI.filesDir, "chatimg/$n") }
+          val bm = remember(n) { try { android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() } catch (e: Exception) { null } }
+          if (bm != null) Image(bm, null, Modifier.size(120.dp).clip(rs(18)).pressable { openI(Docs.fromFile(ctxI, f)) }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        }
+      }
+      if (body.isNotEmpty()) Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(body, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = 8.dp))
       }
     }
@@ -731,12 +754,9 @@ fun DrawerRow(icon: String, label: String, onClick: () -> Unit) {
 fun Appear(animate: Boolean, user: Boolean = false, content: @Composable () -> Unit) {
   val a = remember { Animatable(if (animate) 0f else 1f) }
   val d = androidx.compose.ui.platform.LocalDensity.current.density
-  LaunchedEffect(Unit) { if (animate) a.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 260f)) }
+  LaunchedEffect(Unit) { if (animate) a.animateTo(1f, tween(620, easing = NxEase)) }
   Box(Modifier.graphicsLayer {
-    val v = a.value; alpha = v.coerceIn(0f, 1f); translationY = (1f - v) * (if (user) 18f else 22f) * d
-    val sc = 0.9f + 0.1f * v; scaleX = sc; scaleY = 0.86f + 0.14f * v
-    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (user) 1f else 0f, 1f)
-    softBlur((1f - v.coerceIn(0f, 1f)) * 10f * d)
+    val v = a.value; alpha = v.coerceIn(0f, 1f); translationY = (1f - v) * 36f * d
   }) { content() }
 }
 

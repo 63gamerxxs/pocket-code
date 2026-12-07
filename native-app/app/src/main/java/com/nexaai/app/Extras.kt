@@ -3,6 +3,8 @@ package com.nexaai.app
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -76,9 +78,7 @@ val NxEase = androidx.compose.animation.core.CubicBezierEasing(0.32f, 0.72f, 0f,
 
 @androidx.compose.runtime.Composable
 fun pressScale(src: androidx.compose.foundation.interaction.MutableInteractionSource): Float {
-  val pressed by src.collectIsPressedAsState()
-  val s by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.93f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 520f), label = "press")
-  return s
+  return 1f
 }
 
 /** Blur radius for the layer, on Android 12 and up. Older phones skip the blur and keep the fade and scale. */
@@ -98,19 +98,27 @@ fun Modifier.enter(delayMs: Int = 0, dxDp: Float = 0f, dyDp: Float = 0f): Modifi
   }
 }
 
-/** A click with a short, smooth press-in. No bounce. */
+/** A click that lights up a rounded highlight while held and fades it out on release. No resizing. */
 fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
   val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-  val s = pressScale(src)
+  val pressed by src.collectIsPressedAsState()
+  val hl by androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f, androidx.compose.animation.core.tween(if (pressed) 100 else 280, easing = NxEase), label = "hl")
+  val p = LocalPal.current
   var co by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
-  this.graphicsLayer { scaleX = s - (1f - s) * 0.25f; scaleY = 1f - (1f - s) * 0.6f }.androidx_onPlaced { co = it }
-    .clickable(interactionSource = src, indication = null) { co?.takeIf { it.isAttached }?.let { LastTap.rect = it.boundsInRoot() }; onClick() }
+  this.androidx_onPlaced { co = it }
+    .drawBehind {
+      if (hl > 0.01f) { val r = minOf(size.minDimension / 2f, 18.dp.toPx()); drawRoundRect(p.text.copy(alpha = 0.11f * hl), cornerRadius = CornerRadius(r, r)) }
+    }
+    .clickable(interactionSource = src, indication = null) {
+      co?.takeIf { it.isAttached }?.let { c -> val o = c.positionOnScreen(); LastTap.rect = androidx.compose.ui.geometry.Rect(o.x, o.y, o.x + c.size.width, o.y + c.size.height) }
+      onClick()
+    }
 }
 
 /** Text field colours with no outline: a soft filled box that follows the theme. */
 @Composable
 fun flatColors(p: Pal) = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-  focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
+  focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.07f), unfocusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.05f),
   focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent)
 
 object AppFlags { @Volatile var fg = true }
@@ -135,3 +143,5 @@ fun Modifier.depth(elevation: Int, shape: androidx.compose.ui.graphics.Shape): M
 
 /** Where the last button the person pressed sat on screen, so the next window can grow out of it. */
 object LastTap { @Volatile var rect: androidx.compose.ui.geometry.Rect? = null }
+
+object CrashInfo { var text by androidx.compose.runtime.mutableStateOf<String?>(null) }

@@ -74,7 +74,7 @@ fun SlidingTabs(tabs: List<Pair<String, String>>, selected: Int, onSelect: (Int)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       tabs.forEachIndexed { i, (l, ic) ->
         val on = selected == i
-        Row(Modifier.height(44.dp).clip(rs(40)).pressable { onSelect(i) }.padding(horizontal = 16.dp).onGloballyPositioned { xs[i] = it.positionInParent().x; ws[i] = it.size.width.toFloat() }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(44.dp).onGloballyPositioned { xs[i] = it.positionInParent().x; ws[i] = it.size.width.toFloat() }.clip(rs(40)).pressable { onSelect(i) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
           Lucide(ic, if (on) p.text else p.muted, 18.dp); Spacer(Modifier.width(8.dp)); Text(l, color = if (on) p.text else p.muted, fontSize = 16.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
         }
       }

@@ -426,7 +426,15 @@ class AppState(val store: Store, private val app: Context) {
     if (!incognito) store.sent = store.sent + 1
     val imgs = files.filter { it.dataUrl != null }
     var shown = t
-    files.forEach { f -> shown += if (f.text != null) "\n\nFile: ${f.name}\n```\n${f.text}\n```" else "\n\n[Image: ${f.name}]" }
+    files.forEach { f ->
+      if (f.text != null) shown += "\n\nFile: ${f.name}\n```\n${f.text}\n```"
+      else try {
+        val dir = java.io.File(app.filesDir, "chatimg").also { it.mkdirs() }
+        val fn = java.util.UUID.randomUUID().toString().take(10) + ".jpg"
+        java.io.File(dir, fn).writeBytes(android.util.Base64.decode(f.dataUrl!!.substringAfter(","), android.util.Base64.DEFAULT))
+        shown += "\n[[img:$fn]]"
+      } catch (e: Exception) { shown += "\n\n[Image: ${f.name}]" }
+    }
     shown = shown.trim()
     val first = current.msgs.isEmpty()
     val asked = current.copy(title = if (first) t.ifEmpty { files.first().name }.take(40) else current.title, msgs = current.msgs + Msg("user", shown))
@@ -451,10 +459,10 @@ class AppState(val store: Store, private val app: Context) {
         asked.msgs.forEachIndexed { i, m ->
           val o = JSONObject().put("role", m.role)
           if (i == asked.msgs.lastIndex && imgs.isNotEmpty()) {
-            val parts = JSONArray().put(JSONObject().put("type", "text").put("text", m.text))
+            val parts = JSONArray().put(JSONObject().put("type", "text").put("text", m.text.replace(Regex("\\[\\[img:.+?]]"), "").trim()))
             imgs.forEach { parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", it.dataUrl))) }
             o.put("content", parts)
-          } else o.put("content", m.text)
+          } else o.put("content", m.text.replace(Regex("\\[\\[img:.+?]]"), "").trim())
           msgs.put(o)
         }
         var round = 0
