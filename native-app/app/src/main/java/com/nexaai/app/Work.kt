@@ -39,7 +39,7 @@ object Work {
   }
 
   // ---- tools the AI can use in code mode
-  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run")
+  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch")
 
   fun tools(): JSONArray {
     fun fn(name: String, desc: String, props: JSONObject, req: List<String>) = JSONObject().put("type", "function").put("function",
@@ -49,6 +49,8 @@ object Work {
       .put(fn("files_list", "List files and folders in the project workspace.", JSONObject().put("path", s("Folder path, relative to the workspace. Use . for the top.")), listOf("path")))
       .put(fn("files_read", "Read a text file in the project workspace.", JSONObject().put("path", s("File path")), listOf("path")))
       .put(fn("files_write", "Create or overwrite a file in the project workspace. Folders are created as needed.", JSONObject().put("path", s("File path")).put("content", s("The full new content")), listOf("path", "content")))
+      .put(fn("web_search", "Search the web. The search is shown in the browser and logged for the person.", JSONObject().put("query", s("Search query")).put("reason", s("Why this search helps the task, in one short sentence")), listOf("query", "reason")))
+      .put(fn("web_fetch", "Open a web page and read its text. It is shown in a browser tab and logged for the person.", JSONObject().put("url", s("Full http or https address")).put("reason", s("Why this page is needed, in one short sentence")), listOf("url", "reason")))
       .put(fn("shell_run", "Run a shell command on the phone inside the workspace. Only the phone's built-in tools exist (ls, cat, grep, sed, cp, mv, mkdir, etc.). No package manager.", JSONObject().put("command", s("The command line")), listOf("command")))
   }
 
@@ -57,6 +59,8 @@ object Work {
     "files_write" -> "Write ${a.optString("path")}"
     "shell_run" -> "Run: ${a.optString("command").take(120)}"
     "files_read" -> "Read ${a.optString("path")}"
+    "web_search" -> "Search: ${a.optString("query")}"
+    "web_fetch" -> "Open ${a.optString("url").take(80)}"
     else -> "List ${a.optString("path", ".")}"
   }
 
@@ -64,6 +68,8 @@ object Work {
 
   fun call(name: String, a: JSONObject): String = try {
     when (name) {
+      "web_search" -> Browse.search(a.optString("query"), a.optString("reason"))
+      "web_fetch" -> Browse.fetch(a.optString("url"), a.optString("reason"))
       "files_list" -> { val d = resolve(a.optString("path", "."), root) ?: return "That path is outside the workspace."; list(d).joinToString("\n") { (if (it.isDirectory) "[dir] " else "") + it.name }.ifEmpty { "(empty)" } }
       "files_read" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; if (!f.isFile) "No such file." else read(f) }
       "files_write" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; f.parentFile?.mkdirs(); f.writeText(a.optString("content")); "Wrote ${rel(f)} (${f.length()} bytes)" }

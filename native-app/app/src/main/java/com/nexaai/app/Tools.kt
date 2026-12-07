@@ -228,37 +228,76 @@ private fun Editor(ctx: android.content.Context, f: File) {
 @Composable
 fun BrowserPane() {
   val p = LocalPal.current
-  var web by remember { mutableStateOf<WebView?>(null) }
-  var address by remember { mutableStateOf("https://duckduckgo.com") }
-  var loading by remember { mutableStateOf(false) }
-  fun go(t: String) {
-    val s = t.trim(); if (s.isEmpty()) return
-    val url = if (s.startsWith("http://") || s.startsWith("https://")) s else if (s.contains('.') && !s.contains(' ')) "https://$s" else "https://duckduckgo.com/?q=" + java.net.URLEncoder.encode(s, "UTF-8")
-    web?.loadUrl(url)
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val tabs = remember { mutableStateListOf<BTab>() }
+  var active by remember { mutableStateOf(0) }
+  var nextId by remember { mutableStateOf(1) }
+  var address by remember { mutableStateOf("") }
+  var showLog by remember { mutableStateOf(false) }
+  fun urlFor(t: String): String { val s = t.trim(); return if (s.startsWith("http://") || s.startsWith("https://")) s else if (s.contains('.') && !s.contains(' ')) "https://$s" else "https://duckduckgo.com/?q=" + java.net.URLEncoder.encode(s, "UTF-8") }
+  fun newTab(url: String): BTab {
+    val tab = BTab(nextId++, WebView(ctx).also { w ->
+      w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
+    })
+    tab.web.webViewClient = object : WebViewClient() {
+      override fun onPageStarted(v: WebView, u: String?, f: android.graphics.Bitmap?) { tab.loading = true; u?.let { tab.url = it } }
+      override fun onPageFinished(v: WebView, u: String?) { tab.loading = false; u?.let { tab.url = it }; tab.title = v.title?.takeIf { it.isNotBlank() } ?: (u ?: "Tab") }
+      override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean = r.url.scheme != "http" && r.url.scheme != "https"
+    }
+    tab.web.loadUrl(url); tabs.add(tab); active = tabs.lastIndex
+    return tab
   }
+  if (tabs.isEmpty()) newTab("https://duckduckgo.com")
+  // pages the AI opened are shown in their own tab
+  LaunchedEffect(Browse.requests.size) { while (Browse.requests.isNotEmpty()) newTab(Browse.requests.removeAt(0)) }
+  DisposableEffect(Unit) { onDispose { tabs.forEach { it.web.destroy() } } }
+  val cur = tabs.getOrNull(active) ?: tabs.last()
+  LaunchedEffect(active, cur.url) { address = cur.url }
   Column(Modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+      tabs.forEachIndexed { i, t ->
+        val on = i == active
+        val bg by androidx.compose.animation.animateColorAsState(if (on) p.card else p.surface, tween(260, easing = NxEase), label = "tab")
+        Row(Modifier.padding(end = 6.dp).width(if (on) 168.dp else 120.dp).animateContentSize(spring(0.8f, 400f)).clip(rs(14)).background(bg).pressable { active = i }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text(t.title, color = if (on) p.text else p.muted, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+          Box(Modifier.size(28.dp).clip(rs(28)).pressable { if (tabs.size > 1) { t.web.destroy(); tabs.removeAt(i); active = active.coerceAtMost(tabs.lastIndex).let { if (i < active) active - 1 else it }.coerceIn(0, tabs.lastIndex) } }, contentAlignment = Alignment.Center) { Lucide("x", p.muted, 14.dp) }
+        }
+      }
+      Box(Modifier.size(34.dp).clip(rs(34)).background(p.surface).pressable { newTab("https://duckduckgo.com") }, contentAlignment = Alignment.Center) { Lucide("plus", p.text, 18.dp) }
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      IconButton({ web?.goBack() }, Modifier.size(38.dp)) { Lucide("arrow-left", p.text, 20.dp) }
-      IconButton({ web?.goForward() }, Modifier.size(38.dp)) { Lucide("arrow-right", p.text, 20.dp) }
-      IconButton({ web?.reload() }, Modifier.size(38.dp)) { Lucide("refresh-cw", p.text, 18.dp) }
+      IconButton({ cur.web.goBack() }, Modifier.size(38.dp)) { Lucide("arrow-left", p.text, 20.dp) }
+      IconButton({ cur.web.goForward() }, Modifier.size(38.dp)) { Lucide("arrow-right", p.text, 20.dp) }
+      IconButton({ cur.web.reload() }, Modifier.size(38.dp)) { Lucide("refresh-cw", p.text, 18.dp) }
       Box(Modifier.weight(1f).padding(horizontal = 4.dp).clip(rs(40)).background(p.surface).padding(horizontal = 14.dp, vertical = 11.dp)) {
         BasicTextField(address, { address = it }, textStyle = TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(p.accent), singleLine = true,
-          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri, autoCorrect = false, capitalization = KeyboardCapitalization.None), keyboardActions = KeyboardActions(onGo = { go(address) }))
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri, autoCorrect = false, capitalization = KeyboardCapitalization.None), keyboardActions = KeyboardActions(onGo = { if (address.isNotBlank()) cur.web.loadUrl(urlFor(address)) }))
+      }
+      IconButton({ showLog = !showLog }, Modifier.size(38.dp)) { Lucide("list", if (showLog) p.accent else p.text, 20.dp) }
+    }
+    if (cur.loading) Box(Modifier.fillMaxWidth().height(2.dp).background(p.accent)) else Spacer(Modifier.height(2.dp))
+    Box(Modifier.fillMaxSize()) {
+      AndroidView(modifier = Modifier.fillMaxSize(), factory = { c -> android.widget.FrameLayout(c) }, update = { fl ->
+        val w = cur.web
+        if (fl.childCount != 1 || fl.getChildAt(0) !== w) { fl.removeAllViews(); (w.parent as? android.view.ViewGroup)?.removeView(w); fl.addView(w, android.view.ViewGroup.LayoutParams(-1, -1)) }
+      })
+      AnimatedVisibility(showLog, enter = slideInHorizontally(spring(0.85f, 320f)) { it } + fadeIn(), exit = slideOutHorizontally(tween(220)) { it } + fadeOut()) {
+        Column(Modifier.fillMaxSize().background(p.bg).padding(14.dp)) {
+          Text("What Nexa looked up", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+          Text("Only real searches and pages from this session.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 10.dp))
+          if (Browse.log.isEmpty()) Text("Nothing yet. When Nexa searches or opens a page in code mode, it appears here.", color = p.muted, fontSize = 14.sp)
+          androidx.compose.foundation.lazy.LazyColumn {
+            items(Browse.log.toList().reversed()) { e ->
+              Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(rs(16)).background(p.card).pressable { if (e.kind == "Visit") cur.web.loadUrl(e.target); showLog = false }.padding(12.dp)) {
+                Text(e.kind + "  ·  " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(e.time)), color = p.muted, fontSize = 12.sp)
+                Text(e.target, color = p.text, fontSize = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (e.reason.isNotBlank()) Text("Why: " + e.reason, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+              }
+            }
+          }
+        }
       }
     }
-    if (loading) Box(Modifier.fillMaxWidth().height(2.dp).background(p.accent)) else Spacer(Modifier.height(2.dp))
-    AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
-      WebView(c).apply {
-        settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.allowFileAccess = false; settings.allowContentAccess = false
-        settings.setSupportMultipleWindows(false)
-        webViewClient = object : WebViewClient() {
-          override fun onPageStarted(v: WebView, u: String?, f: android.graphics.Bitmap?) { loading = true; u?.let { address = it } }
-          override fun onPageFinished(v: WebView, u: String?) { loading = false; u?.let { address = it } }
-          override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean = r.url.scheme != "http" && r.url.scheme != "https"
-        }
-        loadUrl("https://duckduckgo.com"); web = this
-      }
-    }, onRelease = { it.destroy() })
   }
 }
 
