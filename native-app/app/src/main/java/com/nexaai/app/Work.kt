@@ -23,6 +23,9 @@ object Work {
 
   fun list(dir: File): List<File> = (dir.listFiles() ?: emptyArray()).sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
 
+  /** Path to last-modified time for every file in the workspace, so new or changed files can be spotted. */
+  fun snapshot(): Map<String, Long> = root.walkTopDown().filter { it.isFile }.take(3000).associate { it.path to it.lastModified() }
+
   fun recent(limit: Int = 100): List<File> = root.walkTopDown().filter { it.isFile }.sortedByDescending { it.lastModified() }.take(limit).toList()
 
   fun read(f: File, max: Int = 200_000): String = f.inputStream().use { i -> val b = ByteArray(max + 1); val n = i.read(b).coerceAtLeast(0); String(b, 0, minOf(n, max)) + if (n > max) "\n…(file continues)" else "" }

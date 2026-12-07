@@ -228,12 +228,26 @@ fun Home(st: AppState) {
           }
         }
         if (st.projects.isEmpty()) Text("Group chats that share instructions.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, bottom = 10.dp))
-        st.projects.take(4).forEach { pr ->
-          Row(Modifier.fillMaxWidth().animateContentSize().clip(rs(14)).pressable { st.newChat(pr.id); screen = 0; scope.launch { drawer.close() } }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Lucide("folder", p.muted, 18.dp); Spacer(Modifier.width(12.dp))
-            Text(pr.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
-            IconButton({ editing = pr; pName = pr.name; pIns = pr.instructions }) { Lucide("pencil", p.muted, 18.dp) }
-            IconButton({ st.confirm("Delete project?", "\"${pr.name}\" is removed. Its chats stay.", "Delete") { st.deleteProject(pr) } }) { Lucide("trash", p.muted, 18.dp) }
+        st.projects.forEach { pr ->
+          var open by remember(pr.id) { mutableStateOf(false) }
+          val inside = st.chats.filter { it.project == pr.id }
+          Column(Modifier.fillMaxWidth().animateContentSize(tween(360, easing = NxEase))) {
+            Row(Modifier.fillMaxWidth().clip(rs(14)).pressable { open = !open }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+              Lucide("folder", p.muted, 18.dp); Spacer(Modifier.width(12.dp))
+              Text(pr.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+              IconButton({ editing = pr; pName = pr.name; pIns = pr.instructions }) { Lucide("pencil", p.muted, 18.dp) }
+              IconButton({ st.confirm("Delete project?", "\"${pr.name}\" is removed. Its chats stay.", "Delete") { st.deleteProject(pr) } }) { Lucide("trash", p.muted, 18.dp) }
+            }
+            if (open) {
+              Row(Modifier.fillMaxWidth().padding(start = 24.dp).clip(rs(12)).pressable { st.newChat(pr.id); screen = 0; scope.launch { drawer.close() } }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Lucide("plus", p.text, 16.dp); Spacer(Modifier.width(10.dp)); Text("New chat in " + pr.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+              }
+              inside.forEach { c ->
+                Row(Modifier.fillMaxWidth().padding(start = 24.dp).clip(rs(12)).background(if (c.id == st.current.id) p.card else androidx.compose.ui.graphics.Color.Transparent).pressable { st.open(c); screen = 0; scope.launch { drawer.close() } }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                  Lucide("message-square", p.muted, 16.dp); Spacer(Modifier.width(10.dp)); Text(c.title, color = p.text, fontSize = 14.sp, maxLines = 1)
+                }
+              }
+            }
           }
         }
         Spacer(Modifier.height(10.dp))
@@ -286,11 +300,11 @@ fun Home(st: AppState) {
   }) {
     Box(Modifier.fillMaxSize()) {
       AnimatedContent(screen, transitionSpec = { val fwd = targetState > initialState; (slideInHorizontally(tween(460, easing = NxEase)) { if (fwd) it else -it / 3 } + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(460, easing = NxEase)) { if (fwd) -it / 3 else it } + fadeOut(tween(240))) }, label = "screen") { sc ->
-        when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }, { win = 7 }) { screen = 0 }; else -> ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }) }
+        when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }, { win = 7 }) { screen = 0 }; else -> ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }, tools) }
       }
       androidx.compose.animation.AnimatedVisibility(tools && screen == 0, Modifier.fillMaxSize(),
-        enter = fadeIn(tween(220, easing = NxEase)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.7f, stiffness = 320f), initialScale = 0.8f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)) + androidx.compose.animation.slideInVertically(tween(300, easing = NxEase)) { -16 },
-        exit = fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.96f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f))) { Box(Modifier.fillMaxSize()) {
+        enter = fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(440, easing = NxEase), initialScale = 0.12f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
+        exit = fadeOut(tween(320, delayMillis = 60, easing = NxEase)) + androidx.compose.animation.scaleOut(tween(400, easing = NxEase), targetScale = 0.12f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f))) { Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().pressable { tools = false })
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(p.card).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
@@ -298,7 +312,7 @@ fun Home(st: AppState) {
           var proj by remember { mutableStateOf(false) }
           val items = listOf(Triple("folder", "Project", 100), Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file", "Open a file", 13))
           val sub = listOf(Triple("code", "Code & files", 0), Triple("terminal", "Shell", 8), Triple("globe", "Browser", 9), Triple("film", "Work", 11))
-          Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(20)).background(p.surface).animateContentSize(spring(0.85f, 380f))) {
+          if (st.projects.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(20)).background(p.surface).animateContentSize(tween(380, easing = NxEase))) {
             Row(Modifier.fillMaxWidth().pressable { proj = !proj }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
               Lucide("folder", p.text, 24.dp); Spacer(Modifier.width(12.dp)); Text("Project", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
               Lucide("chevron-down", p.muted, 20.dp, Modifier.rotate(androidx.compose.animation.core.animateFloatAsState(if (proj) 180f else 0f, tween(300, easing = NxEase), label = "pc").value))
@@ -360,7 +374,7 @@ fun Home(st: AppState) {
   editing?.let { e ->
     AlertDialog(onDismissRequest = { editing = null }, title = { Text(if (e.id.isEmpty()) "New project" else "Edit project") },
       text = { Column { Field("Name", pName) { pName = it }
-        OutlinedTextField(pIns, { pIns = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp), label = { Text("Instructions for every chat") }, shape = rs(14), colors = flatColors(p)) } },
+        TextField(pIns, { pIns = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp), label = { Text("Instructions for every chat") }, shape = rs(14), colors = flatTextColors(p)) } },
       confirmButton = { TextButton({ st.saveProject(e.id.ifEmpty { null }, pName, pIns); if (pName.isNotBlank()) editing = null }) { Text("Save") } }, dismissButton = { TextButton({ editing = null }) { Text("Cancel") } })
   }
   renaming?.let { c ->
@@ -370,7 +384,7 @@ fun Home(st: AppState) {
 }
 
 @Composable
-fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit) {
+fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, toolsOpen: Boolean = false) {
   val p = LocalPal.current
   val c = st.current
   val list = rememberLazyListState()
@@ -397,7 +411,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit) {
         if (st.incognito) Text("Incognito", color = p.muted, fontSize = 13.sp, maxLines = 1)
       }
       Box {
-        IconButton(openTools) { Lucide("layout-grid", p.text, 24.dp) }
+        IconButton(openTools) { Lucide("layout-grid", p.text, 24.dp, Modifier.graphicsLayer { alpha = androidx.compose.animation.core.animateFloatAsState(if (toolsOpen) 0f else 1f, tween(300, easing = NxEase), label = "gi").value }) }
         if (Engine.state != "ready") Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(9.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(0xFFE5534B)))
       }
     }
@@ -653,8 +667,8 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
 @Composable
 fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
   val p = LocalPal.current
-  OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp), label = { Text(label) }, singleLine = true, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, shape = rs(14),
-    colors = flatColors(p))
+  TextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp), label = { Text(label) }, singleLine = true, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, shape = rs(14),
+    colors = flatTextColors(p))
 }
 
 @Composable
@@ -698,8 +712,8 @@ fun SkillsScreen(st: AppState, back: () -> Unit) {
     Text("Write your own", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(12.dp))
     Field("Name", name) { name = it }
-    OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 120.dp), label = { Text("Instructions") }, shape = rs(14),
-      colors = flatColors(p))
+    TextField(body, { body = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 120.dp), label = { Text("Instructions") }, shape = rs(14),
+      colors = flatTextColors(p))
     Pill("Save skill") { st.addSkill(name, body); name = ""; body = "" }
     Spacer(Modifier.height(24.dp))
   }
@@ -930,8 +944,8 @@ fun MemoryTab(st: AppState) {
   var mem by remember { mutableStateOf(st.memory) }
   Text("About you", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("Nexa reads this at the start of every chat.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-  OutlinedTextField(about, { about = it; st.saveAbout(it) }, Modifier.fillMaxWidth().heightIn(min = 90.dp), label = { Text("For example: I'm a nurse who likes short answers") }, shape = rs(14),
-    colors = flatColors(p))
+  TextField(about, { about = it; st.saveAbout(it) }, Modifier.fillMaxWidth().heightIn(min = 90.dp), label = { Text("For example: I'm a nurse who likes short answers") }, shape = rs(14),
+    colors = flatTextColors(p))
   Spacer(Modifier.height(22.dp))
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Text("Memory", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Text("Notes Nexa keeps in mind. One per line.", color = p.muted, fontSize = 13.sp) }

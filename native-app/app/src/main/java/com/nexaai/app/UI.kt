@@ -100,14 +100,17 @@ fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * f.value)).pointerInput(Unit) { detectTapGestures { finish(onCancel) } })
     val x = lerp(o.left, tx, f.value); val y = lerp(o.top, ty, f.value); val w = lerp(o.width, tw, f.value); val h = lerp(o.height, th, f.value)
     val danger = c.yes.equals("Delete", true) || c.yes.equals("Remove", true)
-    val bg = androidx.compose.ui.graphics.lerp(if (danger) DangerRed.copy(alpha = 0.9f) else p.accent, p.card, ((f.value - 0.25f) / 0.6f).coerceIn(0f, 1f))
+    val bg = androidx.compose.ui.graphics.lerp(if (danger) androidx.compose.ui.graphics.lerp(p.card, DangerRed, 0.22f) else p.accent, p.card, ((f.value - 0.25f) / 0.6f).coerceIn(0f, 1f))
     Box(Modifier.offset { IntOffset(x.toInt(), y.toInt()) }.size(with(LocalDensity.current) { w.toDp() }, with(LocalDensity.current) { h.toDp() }).graphicsLayer { shadowElevation = 40f * f.value; shape = androidx.compose.foundation.shape.RoundedCornerShape((18f + 10f * f.value) * d); clip = true }.background(bg)) {
-      Box(Modifier.align(Alignment.Center).graphicsLayer { alpha = (1f - f.value * 3f).coerceIn(0f, 1f) }) { Lucide(if (danger) "trash" else "check", Color.White, 22.dp) }
-      Column(Modifier.align(Alignment.TopStart).requiredSize(with(LocalDensity.current) { tw.toDp() }, with(LocalDensity.current) { th.toDp() }).graphicsLayer { alpha = ((f.value - 0.55f) / 0.45f).coerceIn(0f, 1f) }.padding(22.dp)) {
+      Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).graphicsLayer { alpha = (1f - f.value * 3f).coerceIn(0f, 1f) }, verticalAlignment = Alignment.CenterVertically) {
+        Lucide(if (danger) "trash" else "check", if (danger) DangerRed else Color.White, 20.dp)
+        if (o.width > 110 * d) { Spacer(Modifier.width(12.dp)); Text(c.yes, color = if (danger) DangerRed else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+      }
+      Column(Modifier.align(Alignment.TopStart).requiredSize(with(LocalDensity.current) { tw.toDp() }, with(LocalDensity.current) { th.toDp() }).graphicsLayer { alpha = ((f.value - 0.5f) / 0.3f).coerceIn(0f, 1f) }.padding(22.dp)) {
         Text(c.title, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         Text(c.text, color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().graphicsLayer { alpha = ((f.value - 0.8f) / 0.2f).coerceIn(0f, 1f) }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(p.surface).pressable { finish(onCancel) }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
           Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(if (danger) DangerRed else p.accent).pressable { finish(onYes) }, contentAlignment = Alignment.Center) { Text(c.yes, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
         }

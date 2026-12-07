@@ -107,7 +107,7 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
   var co by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
   this.androidx_onPlaced { co = it }
     .drawBehind {
-      if (hl > 0.01f) { val r = minOf(size.minDimension / 2f, 18.dp.toPx()); drawRoundRect(p.text.copy(alpha = 0.11f * hl), cornerRadius = CornerRadius(r, r)) }
+      if (hl > 0.01f) { val ins = 3.dp.toPx(); val r = minOf((size.minDimension - ins * 2) / 2f, 16.dp.toPx()); drawRoundRect(p.text.copy(alpha = 0.11f * hl), topLeft = Offset(ins, ins), size = Size(size.width - ins * 2, size.height - ins * 2), cornerRadius = CornerRadius(r, r)) }
     }
     .clickable(interactionSource = src, indication = null) {
       co?.takeIf { it.isAttached }?.let { c -> val o = c.positionOnScreen(); LastTap.rect = androidx.compose.ui.geometry.Rect(o.x, o.y, o.x + c.size.width, o.y + c.size.height) }
@@ -119,6 +119,13 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
 @Composable
 fun flatColors(p: Pal) = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
   focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.07f), unfocusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.05f),
+  focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent)
+
+/** Filled text field colours: no outline, no label cut-out, so the small label sits on one even background. */
+@Composable
+fun flatTextColors(p: Pal) = androidx.compose.material3.TextFieldDefaults.colors(
+  focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent, errorIndicatorColor = Color.Transparent,
+  focusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.07f), unfocusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.05f),
   focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent)
 
 object AppFlags { @Volatile var fg = true }
