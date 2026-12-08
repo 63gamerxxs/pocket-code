@@ -36,6 +36,33 @@ class AppState(val store: Store, private val app: Context) {
   val steps = mutableStateListOf<String>()
   val trace = mutableStateListOf<Step>()
   var starter by mutableStateOf<String?>(null)
+  var dl by mutableStateOf<java.io.File?>(null)
+  var vtDialog by mutableStateOf(false)
+  var vtKey by mutableStateOf(store.vtKey)
+  var vtOn by mutableStateOf(store.vtOn)
+  fun saveVt(key: String, on: Boolean) { store.vtKey = key; store.vtOn = on; vtKey = key.trim(); vtOn = on; Safety.key = key.trim(); Safety.on = on }
+  fun download(url: String, ua: String?, cd: String?, mime: String?) {
+    val name = android.webkit.URLUtil.guessFileName(url, cd, mime)
+    notice = "Downloading $name..."
+    scope.launch {
+      try {
+        val f = withContext(Dispatchers.IO) {
+          val dir = java.io.File(app.cacheDir, "dl").also { it.mkdirs() }
+          val out = java.io.File(dir, name)
+          val rq = okhttp3.Request.Builder().url(url).header("User-Agent", ua ?: "Mozilla/5.0")
+          android.webkit.CookieManager.getInstance().getCookie(url)?.let { rq.header("Cookie", it) }
+          okhttp3.OkHttpClient().newCall(rq.build()).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}"); out.outputStream().use { o -> r.body!!.byteStream().copyTo(o) } }
+          out
+        }
+        notice = "Downloaded $name"; dl = f
+      } catch (e: Exception) { notice = "Couldn't download $name" }
+    }
+  }
+  fun addDownload(projectId: String, label: String) {
+    val f = dl ?: return
+    try { val d = java.io.File(Work.dirFor(projectId), "downloads").also { it.mkdirs() }; f.copyTo(FileOps.unique(d, f.name)); notice = "Added to $label workspace" } catch (e: Exception) { notice = "Couldn't add the file" }
+    dl = null
+  }
   var renderReq by mutableStateOf<RenderReq?>(null)
   var ghToken by mutableStateOf(store.ghToken)
   var ghUser by mutableStateOf(store.ghUser)
@@ -148,7 +175,7 @@ class AppState(val store: Store, private val app: Context) {
   fun toggleWin(w: Win) { if (wins.any { it.id == w.id }) { if (w.id !in closing) closing.add(w.id) } else openWin(w) }
   fun projectOf(c: Chat) = projects.firstOrNull { it.id == c.project }
   fun view(d: Doc) = openWin(Win("doc:" + d.title + ":" + d.hashCode(), "doc", d.title, "file", d))
-  init { Work.init(app) }
+  init { Work.init(app); Safety.key = store.vtKey; Safety.on = store.vtOn }
   fun toggleIncognito() {
     if (busy) return
     if (!incognito) { stash = current; current = Chat(); incognito = true; notice = "Incognito is on. This chat isn't saved." }
@@ -480,7 +507,7 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
   private fun systemPrompt(forced: Skill?): String {
-    val sb = StringBuilder("You are Nexa, a helpful assistant built by Rezc. Your replies are produced by language models reached through FreeLLMAPI, which runs inside the app. If asked who made you, say Nexa was built by Rezc. If asked which model is answering, say it is served through FreeLLMAPI and that you do not know which one is behind a given reply. Do not claim to be made by Anthropic, OpenAI, Google or any other company.")
+    val sb = StringBuilder(when (effort) { "low" -> "Reasoning effort: low. Answer directly and briefly; skip deliberation.\n"; "medium" -> "Reasoning effort: medium. Think through the main points before answering.\n"; "high" -> "Reasoning effort: high. Think step by step, check your work, and consider alternatives before answering.\n"; else -> "" } + "You are Nexa, a helpful assistant built by Rezc. Your replies are produced by language models reached through FreeLLMAPI, which runs inside the app. If asked who made you, say Nexa was built by Rezc. If asked which model is answering, say it is served through FreeLLMAPI and that you do not know which one is behind a given reply. Do not claim to be made by Anthropic, OpenAI, Google or any other company.")
     if (store.name.isNotBlank()) sb.append("\nThe user's name is ").append(store.name).append('.')
     if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
     if (memOn && !incognito && memory.isNotBlank()) sb.append("\n\nThings to remember about the user:\n").append(memory.take(3000))

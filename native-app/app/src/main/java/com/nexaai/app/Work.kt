@@ -14,9 +14,8 @@ object Work {
   fun init(ctx: Context) { base = ctx.applicationContext; root = File(ctx.filesDir, "work").also { it.mkdirs() } }
 
   /** Each project has its own folder; chats outside projects share the general one. Nothing crosses between them. */
-  fun useProject(id: String) {
-    root = (if (id.isEmpty()) File(base.filesDir, "work") else File(base.filesDir, "work-projects/" + id.replace(Regex("[^A-Za-z0-9_-]"), "_"))).also { it.mkdirs() }
-  }
+  fun dirFor(id: String): File = (if (id.isEmpty()) File(base.filesDir, "work") else File(base.filesDir, "work-projects/" + id.replace(Regex("[^A-Za-z0-9_-]"), "_"))).also { it.mkdirs() }
+  fun useProject(id: String) { root = dirFor(id) }
 
   /** Resolves a path inside the workspace, or null if it would leave it. */
   fun resolve(rel: String, base: File = root): File? {
@@ -48,12 +47,12 @@ object Work {
   }
 
   // ---- tools the AI can use in code mode
-  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim")
+  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
 
   /** Tools that produce a file; the person gets a card for each. */
-  val writers = setOf("files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim")
+  val writers = setOf("files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
   fun outPath(a: JSONObject): String = a.optString("path").ifEmpty { a.optString("output") }
-  val codeOnly = setOf("shell_run", "web_search", "web_fetch")
+  val codeOnly = setOf("shell_run")
 
   fun tools(code: Boolean = true): JSONArray {
     fun fn(name: String, desc: String, props: JSONObject, req: List<String>) = JSONObject().put("type", "function").put("function",
@@ -71,6 +70,7 @@ object Work {
       .put(fn("web_search", "Search the web. The search is shown in the browser and logged for the person.", JSONObject().put("query", s("Search query")).put("reason", s("Why this search helps the task, in one short sentence")), listOf("query", "reason")))
       .put(fn("web_fetch", "Open a web page and read its text. It is shown in a browser tab and logged for the person.", JSONObject().put("url", s("Full http or https address")).put("reason", s("Why this page is needed, in one short sentence")), listOf("url", "reason")))
       .put(fn("shell_run", "Run a shell command on the phone inside the workspace. Only the phone's built-in tools exist (ls, cat, grep, sed, cp, mv, mkdir, etc.). No package manager.", JSONObject().put("command", s("The command line")), listOf("command")))
+    all.put(fn("convert_file", "Convert a workspace file to another format. On the phone: txt, md, csv, json or html to pdf or docx; docx or pptx to txt; png, jpg, webp or bmp to each other or to pdf; video or audio to m4a (audio only); zip to a folder (output is the folder name). mp3 and office formats not listed need the render tool on GitHub.", JSONObject().put("input", s("Source file path")).put("output", s("Output path; the extension picks the format")), listOf("input", "output")))
     all.put(fn("render", "Run a script for work a phone cannot do: encoding video, heavy image rendering, or command-line tools such as graphify. The person is asked whether to run it on GitHub (Linux with Python, Node, pip, apt) or on the phone, and must confirm. On GitHub the script runs with bash in a folder where the input files are under in/ with their workspace paths, and it must write results to out/ (these come back to the workspace). On the phone it runs as a plain shell command in the workspace with only built-in tools.", JSONObject().put("script", s("Shell script to run")).put("inputs", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "Workspace files the script needs")), listOf("script")))
     if (code) return all
     val keep = JSONArray(); for (k in 0 until all.length()) { val n = all.getJSONObject(k).getJSONObject("function").getString("name"); if (n !in codeOnly) keep.put(all.get(k)) }
@@ -83,7 +83,7 @@ object Work {
     "shell_run" -> "Run: ${a.optString("command").take(120)}"
     "files_read" -> "Read ${a.optString("path")}"
     "make_presentation", "make_document" -> "Create ${a.optString("path")}"
-    "make_zip", "image_edit", "video_trim" -> "Create ${a.optString("output")}"
+    "make_zip", "image_edit", "video_trim", "convert_file" -> "Create ${a.optString("output")}"
     "web_search" -> "Search: ${a.optString("query")}"
     "web_fetch" -> "Open ${a.optString("url").take(80)}"
     else -> "List ${a.optString("path", ".")}"
@@ -98,6 +98,7 @@ object Work {
       "make_presentation" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Make.presentation(f, a.optString("title"), a.optJSONArray("slides") ?: JSONArray()) }
       "make_document" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Make.document(f, a.optString("title"), a.optJSONArray("blocks") ?: JSONArray()) }
       "make_zip" -> { val f = resolve(a.optString("output"), root) ?: return "That path is outside the workspace."; val ps = a.optJSONArray("paths") ?: JSONArray(); Make.zipFiles(f, (0 until ps.length()).mapNotNull { resolve(ps.optString(it), root) }.filter { it.exists() }) }
+      "convert_file" -> { val i = resolve(a.optString("input"), root); val o = resolve(a.optString("output"), root); if (i == null || o == null || !i.isFile) return "Input or output path is not valid inside the workspace."; o.parentFile?.mkdirs(); Convert.run(i, o) }
       "image_edit" -> { val i = resolve(a.optString("input"), root); val o = resolve(a.optString("output"), root); if (i == null || o == null || !i.isFile) "Input or output path is not in the workspace." else Make.image(i, o, a.optJSONArray("ops") ?: JSONArray()) }
       "video_trim" -> { val i = resolve(a.optString("input"), root); val o = resolve(a.optString("output"), root); if (i == null || o == null || !i.isFile) "Input or output path is not in the workspace." else Make.trim(i, o, a.optDouble("start", 0.0), a.optDouble("end", 0.0)) }
       "files_list" -> { val d = resolve(a.optString("path", "."), root) ?: return "That path is outside the workspace."; list(d).joinToString("\n") { (if (it.isDirectory) "[dir] " else "") + it.name }.ifEmpty { "(empty)" } }

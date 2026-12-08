@@ -5,6 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.*
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,12 +47,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import java.util.Calendar
 
 @Composable
 fun Root(st: AppState) {
   val p = LocalPal.current
-  Box(Modifier.fillMaxSize().background(p.bg).onGloballyPositioned { val o = it.positionOnScreen(); RootOrigin.x = o.x; RootOrigin.y = o.y }) {
+  Box(Modifier.fillMaxSize().background(p.bg).onGloballyPositioned { val o = it.positionOnScreen(); RootOrigin.x = o.x; RootOrigin.y = o.y }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { d -> LastTap.rect = androidx.compose.ui.geometry.Rect(d.position.x - 30f, d.position.y - 30f, d.position.x + 30f, d.position.y + 30f) } } } }) {
     st.bg?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop); Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.4f))) }
     val dim by androidx.compose.animation.core.animateFloatAsState(if (st.incognito) 0.3f else 0f, tween(700, easing = NxEase), label = "dim")
     if (!st.accepted) Gate(st) else if (st.needGithub) GithubGate(st) else if (st.needName) NamePrompt(st) else CompositionLocalProvider(LocalOpenDoc provides { d -> st.view(d) }) { Home(st) }
@@ -83,6 +86,8 @@ fun Root(st: AppState) {
     }
     st.confirmReq?.let { c -> ConfirmMorph(c, { st.confirmReq = null }, { st.confirmReq = null; c.onYes() }) }
     st.renderReq?.let { RenderChoice(st, it) }
+    if (st.vtDialog) androidx.compose.ui.window.Dialog({ st.vtDialog = false }) { Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) { LinkSafetyPanel(st) } }
+    DownloadPrompt(st, Modifier.align(Alignment.BottomCenter))
     if (st.ghDialog) androidx.compose.ui.window.Dialog({ st.ghCancel() }) { Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) { GithubPanel(st, false) } }
     st.ask?.let { a ->
       androidx.compose.ui.window.Dialog({ st.answer(2) }) {
@@ -242,8 +247,16 @@ fun Home(st: AppState) {
             Row(Modifier.fillMaxWidth().clip(rs(14)).pressable { open = !open }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
               Lucide("folder", p.muted, 18.dp); Spacer(Modifier.width(12.dp))
               Text(pr.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
-              IconButton({ editing = pr; pName = pr.name; pIns = pr.instructions }) { Lucide("pencil", p.muted, 18.dp) }
-              IconButton({ st.confirm("Delete project?", "\"${pr.name}\" is removed. Its chats stay.", "Delete") { st.deleteProject(pr) } }) { Lucide("trash", p.muted, 18.dp) }
+              var pmenu by remember { mutableStateOf(false) }
+              Box {
+                Box(Modifier.size(44.dp).clip(rs(40)).pressable { pmenu = true }, contentAlignment = Alignment.Center) { Lucide("ellipsis", p.muted, 20.dp) }
+                DropdownMenu(pmenu, { pmenu = false }, shape = rs(18), containerColor = androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)) {
+                  MenuRow("plus", "New chat", false) { pmenu = false; st.newChat(pr.id); screen = 0; scope.launch { drawer.close() } }
+                  MenuRow("pencil", "Rename or edit", false) { pmenu = false; editing = pr; pName = pr.name; pIns = pr.instructions }
+                  MenuRow("folder", "Open workspace", false) { pmenu = false; Work.useProject(pr.id); st.openWin(Win("code", "code", "Workspace", "folder")); scope.launch { drawer.close() } }
+                  MenuRow("trash", "Delete", true) { pmenu = false; st.confirm("Delete project?", "\"${pr.name}\" is removed. Its chats stay.", "Delete") { st.deleteProject(pr) } }
+                }
+              }
             }
             if (open) {
               Row(Modifier.fillMaxWidth().padding(start = 24.dp).clip(rs(12)).pressable { st.newChat(pr.id); screen = 0; scope.launch { drawer.close() } }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -283,6 +296,7 @@ fun Home(st: AppState) {
           Box(Modifier.size(40.dp).clip(rs(48)).background(p.accent), contentAlignment = Alignment.Center) { Text((st.store.name.firstOrNull()?.uppercase() ?: "?"), color = p.onAccent, fontSize = 18.sp, fontWeight = FontWeight.Medium) }
           Spacer(Modifier.width(12.dp))
           Column(Modifier.weight(1f)) { Text(st.store.name.ifBlank { "Your profile" }, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text("Add what you like", color = p.muted, fontSize = 13.sp) }
+          IconButton({ st.openWin(Win("gws", "gws", "All workspaces", "folder")); scope.launch { drawer.close() } }) { Lucide("folder", p.text, 22.dp) }
           IconButton({ settingsTab = 0; screen = 1; scope.launch { drawer.close() } }) { Lucide("sliders-horizontal", p.text, 22.dp) }
         }
       }
@@ -292,16 +306,39 @@ fun Home(st: AppState) {
       AnimatedContent(screen, transitionSpec = { val fwd = targetState > initialState; (slideInHorizontally(tween(460, easing = NxEase)) { if (fwd) it else -it / 3 } + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(460, easing = NxEase)) { if (fwd) -it / 3 else it } + fadeOut(tween(240))) }, label = "screen") { sc ->
         when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }, { win = 7 }) { screen = 0 }; else -> ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }, tools) }
       }
-      if (screen == 0 && st.projectOf(st.current) != null && !tools) {
+      run {
+        val dockOn = screen == 0 && st.projectOf(st.current) != null && !tools
         val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+        val dn = androidx.compose.ui.platform.LocalDensity.current
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        var dock by remember { mutableStateOf(Offset.Zero) }
-        Column(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).offset { androidx.compose.ui.unit.IntOffset(dock.x.toInt(), dock.y.toInt()) }
-          .pointerInput(Unit) { detectDragGestures { c, dd -> c.consume(); val dn = density; dock = Offset((dock.x + dd.x).coerceIn(-(cfg.screenWidthDp - 64) * dn, 0f), (dock.y + dd.y).coerceIn(-(cfg.screenHeightDp / 2f - 120) * dn, (cfg.screenHeightDp / 2f - 120) * dn)) } }
-          .depth(12, rs(24)).clip(rs(24)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.16f)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          listOf(Triple("code", "code", "Code & files"), Triple("terminal", "shell", "Shell"), Triple("globe", "browser", "Browser")).forEach { (ic, id, ttl) ->
-            val on = st.wins.any { it.id == id }
-            Box(Modifier.size(44.dp).clip(rs(18)).background(if (on) androidx.compose.ui.graphics.lerp(p.bg, tone, 0.3f) else androidx.compose.ui.graphics.Color.Transparent).pressable { st.toggleWin(Win(id, id, ttl, ic)) }, contentAlignment = Alignment.Center) { Lucide(ic, p.text, 22.dp) }
+        val pop = remember { androidx.compose.animation.core.Animatable(0f) }
+        val dx = remember { androidx.compose.animation.core.Animatable(0f) }
+        val dy = remember { androidx.compose.animation.core.Animatable(0f) }
+        val itemPop = remember { List(3) { androidx.compose.animation.core.Animatable(0f) } }
+        val imePx = WindowInsets.ime.getBottom(dn).toFloat()
+        val lift by animateFloatAsState(imePx / 2f, tween(340, easing = NxEase), label = "dockLift")
+        LaunchedEffect(dockOn) {
+          coroutineScope {
+            if (dockOn) {
+              launch { pop.animateTo(1f, spring(0.62f, 230f)) }
+              itemPop.forEachIndexed { i, a -> launch { delay(110L + 75L * i); a.animateTo(1f, spring(0.55f, 360f)) } }
+            } else {
+              itemPop.forEach { a -> launch { a.animateTo(0f, tween(150, easing = NxEase)) } }
+              launch { pop.animateTo(0f, tween(300, easing = NxEase)) }
+            }
+          }
+        }
+        if (pop.value > 0.003f) {
+          val maxX = (cfg.screenWidthDp - 64) * dn.density; val maxY = (cfg.screenHeightDp / 2f - 120) * dn.density
+          Column(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)
+            .offset { androidx.compose.ui.unit.IntOffset(dx.value.toInt(), (dy.value - lift).toInt()) }
+            .graphicsLayer { val v = pop.value; translationX = (1f - v.coerceAtMost(1f)) * (size.width + 30.dp.toPx()); scaleX = 0.55f + 0.45f * v; scaleY = 0.55f + 0.45f * v; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f); alpha = (v * 3f).coerceIn(0f, 1f) }
+            .pointerInput(Unit) { detectDragGestures(onDragEnd = { scope.launch { val tx = if (dx.value < -maxX / 2f) -maxX else 0f; launch { dx.animateTo(tx, spring(0.8f, 320f)) } } }) { c, d -> c.consume(); scope.launch { dx.snapTo((dx.value + d.x).coerceIn(-maxX, 0f)); dy.snapTo((dy.value + d.y).coerceIn(-maxY, maxY)) } } }
+            .depth(12, rs(24)).clip(rs(24)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.16f)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(Triple("folder", "code", "Workspace"), Triple("terminal", "shell", "Shell"), Triple("globe", "browser", "Browser")).forEachIndexed { i, (ic, id, ttl) ->
+              val on = st.wins.any { it.id == id }
+              Box(Modifier.size(44.dp).graphicsLayer { val v = itemPop[i].value; scaleX = v; scaleY = v; alpha = v.coerceIn(0f, 1f) }.clip(rs(18)).background(if (on) androidx.compose.ui.graphics.lerp(p.bg, tone, 0.3f) else androidx.compose.ui.graphics.Color.Transparent).pressable { st.toggleWin(Win(id, id, ttl, ic)) }, contentAlignment = Alignment.Center) { Lucide(ic, p.text, 22.dp) }
+            }
           }
         }
       }
@@ -312,17 +349,19 @@ fun Home(st: AppState) {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.1f)).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
           Spacer(Modifier.height(8.dp))
-          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file-text", "Documents", 20), Triple("layers", "Presentations", 21), Triple("image", "Images", 22), Triple("film", "Video", 23), Triple("search", "Research", 24), Triple("github", "GitHub", 30))
-          items.chunked(2).forEach { row ->
+          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file-text", "Documents", 20), Triple("layers", "Presentations", 21), Triple("image", "Images", 22), Triple("film", "Video", 23), Triple("search", "Research", 24), Triple("github", "GitHub", 30), Triple("shield", "Link safety", 31), Triple("folder", "Workspaces", 32))
+          Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) { items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
               row.forEach { (ic, label, id) ->
                 Column(Modifier.weight(1f).height(92.dp).clip(rs(20)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.2f)).pressable {
                   tools = false
                   when (id) {
-                    0 -> st.openWin(Win("code", "code", "Code", "code"))
+                    0 -> st.openWin(Win("code", "code", "Workspace", "folder"))
                     8 -> st.openWin(Win("shell", "shell", "Shell", "terminal"))
                     9 -> st.openWin(Win("browser", "browser", "Browser", "globe"))
                     30 -> st.ghDialog = true
+                    31 -> st.vtDialog = true
+                    32 -> st.openWin(Win("gws", "gws", "All workspaces", "folder"))
                     20 -> st.starter = "Write a well-structured document about "
                     21 -> st.starter = "Make a presentation with real images and a clear design about "
                     22 -> st.starter = "Create an image of "
@@ -335,7 +374,7 @@ fun Home(st: AppState) {
               }
               if (row.size == 1) Spacer(Modifier.weight(1f))
             }
-          }
+          } }
         }
       } }
       if (win != 0 && screen == 0 || win != 0 && screen == 1) {
@@ -461,7 +500,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
     val inputBg = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.09f)
     val btnBg = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.2f)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).depth(14, rs(28)).clip(rs(28)).background(inputBg).animateContentSize(tween(420, easing = NxEase), alignment = Alignment.BottomCenter).padding(10.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).clip(rs(28)).background(inputBg).animateContentSize(tween(420, easing = NxEase), alignment = Alignment.BottomCenter).padding(10.dp), verticalAlignment = Alignment.Bottom) {
       var menu by remember { mutableStateOf(false) }
       Box {
         Box(Modifier.size(44.dp).clip(rs(40)).background(btnBg).pressable { menu = true }, contentAlignment = Alignment.Center) { Lucide("ellipsis", p.text, 22.dp) }
@@ -1138,7 +1177,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
   var menu by remember { mutableStateOf(false) }
   var moveMenu by remember { mutableStateOf(false) }
   val bg by androidx.compose.animation.animateColorAsState(when { selected -> androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.4f); c.id == st.current.id -> androidx.compose.ui.graphics.lerp(p.card, tone, 0.1f); else -> androidx.compose.ui.graphics.Color.Transparent }, tween(240, easing = NxEase), label = "rowbg")
-  Row(Modifier.fillMaxWidth().padding(start = (indent + 4).dp, end = 4.dp).clip(rs(14)).background(bg).pressableLong(onLong) { if (selecting) onToggle() else onOpen() }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().padding(start = (indent + 4).dp, end = 4.dp).clip(rs(14)).background(bg).heightIn(min = 54.dp).pressableLong(onLong) { if (selecting) onToggle() else onOpen() }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     if (selecting) Box(Modifier.size(22.dp).clip(rs(7)).background(if (selected) p.accent else androidx.compose.ui.graphics.lerp(p.card, tone, 0.2f)), contentAlignment = Alignment.Center) { if (selected) Lucide("check", p.onAccent, 14.dp) }
     else Lucide("message-square", p.muted, 18.dp)
     Spacer(Modifier.width(12.dp))
@@ -1303,5 +1342,47 @@ fun CliPlugins(st: AppState) {
     Spacer(Modifier.height(10.dp))
     Pill("Add package") { st.addCliPlugin(mgr, pkg, null, null); pkg = "" }
     TextButton({ st.addCliPlugin("pip", "graphifyy", "safishamsi/graphify", "skills/graphify") }, Modifier.fillMaxWidth()) { Text("Add graphify (knowledge graphs for code and docs)", color = p.text, fontSize = 14.sp) }
+  }
+}
+
+
+@Composable
+fun LinkSafetyPanel(st: AppState) {
+  val p = LocalPal.current
+  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  var key by remember { mutableStateOf(st.vtKey) }
+  var on by remember { mutableStateOf(st.vtOn) }
+  Column {
+    Box(Modifier.size(52.dp).clip(rs(18)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)), contentAlignment = Alignment.Center) { Lucide("shield", p.text, 28.dp) }
+    Spacer(Modifier.height(14.dp))
+    Text("Link safety", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    Text("Before Nexa opens any web page it checks the link with VirusTotal. If a link is flagged, Nexa picks a different site. This needs a free VirusTotal API key from virustotal.com (your profile, API key).", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Switch(on, { on = it }) }
+    Spacer(Modifier.height(8.dp))
+    Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(horizontal = 18.dp, vertical = 14.dp)) {
+      if (key.isEmpty()) Text("VirusTotal API key", color = p.muted, fontSize = 15.sp)
+      androidx.compose.foundation.text.BasicTextField(key, { key = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+    }
+    Spacer(Modifier.height(14.dp))
+    Pill("Save") { st.saveVt(key, on); st.vtDialog = false }
+    TextButton({ st.vtDialog = false }, Modifier.fillMaxWidth()) { Text("Cancel", color = p.text) }
+  }
+}
+
+@Composable
+fun DownloadPrompt(st: AppState, modifier: Modifier) {
+  val p = LocalPal.current
+  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  AnimatedVisibility(st.dl != null, modifier.navigationBarsPadding().padding(12.dp), enter = fadeIn(tween(240)) + slideInVertically(tween(380, easing = NxEase)) { it }, exit = fadeOut(tween(200)) + slideOutVertically(tween(300, easing = NxEase)) { it }) {
+    val f = st.dl
+    Column(Modifier.fillMaxWidth().shadow(18.dp, rs(24)).clip(rs(24)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(16.dp)) {
+      Text("Downloaded " + (f?.name ?: "") + ". Add to workspace?", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+      Spacer(Modifier.height(10.dp))
+      Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("General", color = p.onAccent, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.addDownload("", "General") }.padding(horizontal = 16.dp, vertical = 10.dp))
+        st.projects.forEach { pr -> Text(pr.name, color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.2f)).pressable { st.addDownload(pr.id, pr.name) }.padding(horizontal = 16.dp, vertical = 10.dp)) }
+        Text("Not now", color = p.muted, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).pressable { st.dl = null }.padding(horizontal = 12.dp, vertical = 10.dp))
+      }
+    }
   }
 }

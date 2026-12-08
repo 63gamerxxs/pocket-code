@@ -36,7 +36,20 @@ object Market {
       } }.awaitAll().filterNotNull()
     }.also { skillCache = it }
     val ql = q.trim().lowercase()
-    return all.filter { ql.isEmpty() || (it.name + " " + it.desc).lowercase().contains(ql) }
+    return all.filter { ql.isEmpty() || (it.name + " " + it.desc).lowercase().contains(ql) } + web(q, 1, all)
+  }
+
+  /** Repositories found by searching the internet, for skills (kind 1) and plugins (kind 2). */
+  suspend fun web(q: String, kind: Int, known: List<DItem>): List<DItem> {
+    if (q.isBlank()) return emptyList()
+    val query = q.trim() + (if (kind == 1) " claude agent skill SKILL.md" else " claude code plugin") + " site:github.com"
+    return withContext(Dispatchers.IO) {
+      Browse.webResults(query).mapNotNull { (title, link, snip) ->
+        val m = Regex("https?://github\\.com/([\\w.-]+)/([\\w.-]+)").find(link) ?: return@mapNotNull null
+        val repo = m.groupValues[1] + "/" + m.groupValues[2].removeSuffix(".git")
+        if (known.any { it.a == repo }) null else DItem(kind, m.groupValues[2], snip.take(300).ifEmpty { title }, repo, "", "web")
+      }.distinctBy { it.a }
+    }
   }
 
   suspend fun plugins(q: String): List<DItem> {
@@ -59,7 +72,7 @@ object Market {
       out.sortedBy { it.name.lowercase() }
     }.also { pluginCache = it }
     val ql = q.trim().lowercase()
-    return all.filter { ql.isEmpty() || (it.name + " " + it.desc + " " + it.tag).lowercase().contains(ql) }
+    return all.filter { ql.isEmpty() || (it.name + " " + it.desc + " " + it.tag).lowercase().contains(ql) } + web(q, 2, all)
   }
 }
 

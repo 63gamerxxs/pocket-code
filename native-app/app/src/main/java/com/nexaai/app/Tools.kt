@@ -45,7 +45,8 @@ fun WinContent(st: AppState, w: Win) {
   when (w.kind) {
     "browser" -> BrowserPane()
     "shell" -> ShellScreen(st)
-    "code" -> CodeWindow(st)
+    "code" -> key(Work.root.path) { WorkspaceWindow(st, false) }
+    "gws" -> WorkspaceWindow(st, true)
     "work" -> WorkPane(st)
     "doc" -> DocViewer(w.doc!!)
   }
@@ -200,7 +201,7 @@ fun CodeWindow(st: AppState) {
 }
 
 @Composable
-private fun Editor(ctx: android.content.Context, f: File) {
+fun Editor(ctx: android.content.Context, f: File) {
   val p = LocalPal.current
   val ext = f.extension.lowercase()
   val big = f.length() > 200_000
@@ -239,7 +240,7 @@ fun BrowserPane() {
   fun urlFor(t: String): String { val s = t.trim(); return if (s.startsWith("http://") || s.startsWith("https://")) s else if (s.contains('.') && !s.contains(' ')) "https://$s" else "https://www.google.com/search?q=" + java.net.URLEncoder.encode(s, "UTF-8") }
   fun newTab(url: String): BTab {
     val tab = BTab(nextId++, WebView(ctx).also { w ->
-      w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
+      w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.setDownloadListener { u, ua, cd, mime, _ -> Holder.s?.download(u, ua, cd, mime) }; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
     })
     tab.web.webViewClient = object : WebViewClient() {
       override fun onPageStarted(v: WebView, u: String?, f: android.graphics.Bitmap?) { tab.loading = true; u?.let { tab.url = it } }
