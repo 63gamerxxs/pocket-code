@@ -54,7 +54,7 @@ fun Root(st: AppState) {
   Box(Modifier.fillMaxSize().background(p.bg).onGloballyPositioned { val o = it.positionOnScreen(); RootOrigin.x = o.x; RootOrigin.y = o.y }) {
     st.bg?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop); Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.4f))) }
     val dim by androidx.compose.animation.core.animateFloatAsState(if (st.incognito) 0.3f else 0f, tween(700, easing = NxEase), label = "dim")
-    if (!st.accepted) Gate(st) else if (st.needName) NamePrompt(st) else CompositionLocalProvider(LocalOpenDoc provides { d -> st.view(d) }) { Home(st) }
+    if (!st.accepted) Gate(st) else if (st.needGithub) GithubGate(st) else if (st.needName) NamePrompt(st) else CompositionLocalProvider(LocalOpenDoc provides { d -> st.view(d) }) { Home(st) }
     androidx.compose.animation.AnimatedVisibility(st.callOn, enter = androidx.compose.animation.fadeIn(tween(300)) + androidx.compose.animation.scaleIn(spring(0.8f, 300f), initialScale = 0.6f), exit = androidx.compose.animation.fadeOut(tween(200)) + androidx.compose.animation.scaleOut(tween(220), targetScale = 0.8f)) { VoiceCall(st) }
     st.notice?.let { n ->
       LaunchedEffect(n) { kotlinx.coroutines.delay(3000); if (st.notice == n) st.notice = null }
@@ -82,6 +82,8 @@ fun Root(st: AppState) {
         dismissButton = { TextButton({ CrashInfo.text = null }) { Text("Close") } })
     }
     st.confirmReq?.let { c -> ConfirmMorph(c, { st.confirmReq = null }, { st.confirmReq = null; c.onYes() }) }
+    st.renderReq?.let { RenderChoice(st, it) }
+    if (st.ghDialog) androidx.compose.ui.window.Dialog({ st.ghCancel() }) { Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) { GithubPanel(st, false) } }
     st.ask?.let { a ->
       androidx.compose.ui.window.Dialog({ st.answer(2) }) {
         Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) {
@@ -310,7 +312,7 @@ fun Home(st: AppState) {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.1f)).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
           Spacer(Modifier.height(8.dp))
-          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file-text", "Documents", 20), Triple("layers", "Presentations", 21), Triple("image", "Images", 22), Triple("film", "Video", 23), Triple("search", "Research", 24))
+          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file-text", "Documents", 20), Triple("layers", "Presentations", 21), Triple("image", "Images", 22), Triple("film", "Video", 23), Triple("search", "Research", 24), Triple("github", "GitHub", 30))
           items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
               row.forEach { (ic, label, id) ->
@@ -320,6 +322,7 @@ fun Home(st: AppState) {
                     0 -> st.openWin(Win("code", "code", "Code", "code"))
                     8 -> st.openWin(Win("shell", "shell", "Shell", "terminal"))
                     9 -> st.openWin(Win("browser", "browser", "Browser", "globe"))
+                    30 -> st.ghDialog = true
                     20 -> st.starter = "Write a well-structured document about "
                     21 -> st.starter = "Make a presentation with real images and a clear design about "
                     22 -> st.starter = "Create an image of "
@@ -703,6 +706,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit) {
         TextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
     }
+    CliPlugins(st)
     Spacer(Modifier.height(8.dp))
     Text("Add from GitHub", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(12.dp))
@@ -1209,5 +1213,95 @@ fun TraceBlock(steps: List<Step>, live: Boolean) {
       }
     }
     Spacer(Modifier.height(4.dp))
+  }
+}
+
+
+@Composable
+fun GithubGate(st: AppState) {
+  val p = LocalPal.current
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
+    Spacer(Modifier.height(40.dp))
+    GithubPanel(st, true)
+  }
+}
+
+@Composable
+fun GithubPanel(st: AppState, startup: Boolean) {
+  val p = LocalPal.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  var tok by remember { mutableStateOf("") }
+  var err by remember { mutableStateOf<String?>(null) }
+  var busy by remember { mutableStateOf(false) }
+  Column(Modifier.fillMaxWidth()) {
+    Box(Modifier.size(52.dp).clip(rs(18)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)), contentAlignment = Alignment.Center) { Lucide("github", p.text, 28.dp) }
+    Spacer(Modifier.height(16.dp))
+    if (st.ghToken.isNotBlank()) {
+      Text("GitHub connected", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+      Text("Signed in as " + st.ghUser + ". Render jobs run in a private repository named nexa-render in your account.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
+      Pill("Disconnect") { st.ghSignOut() }
+      TextButton({ st.ghDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }
+    } else {
+      Text("Connect GitHub", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+      Text("Some things a phone can't do well, like video encoding, heavy images and command-line tools. Nexa can run them on GitHub's computers using your account. It creates a private repository named nexa-render and uses your free Actions minutes. You are asked every time before anything is sent. The token stays on this phone.", color = p.muted, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(vertical = 10.dp))
+      Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).pressable { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/settings/tokens/new?description=Nexa&scopes=repo,workflow")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) { Text("1. Create a token on GitHub", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+      Spacer(Modifier.height(10.dp))
+      Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        if (tok.isEmpty()) Text("2. Paste the token here", color = p.muted, fontSize = 15.sp)
+        androidx.compose.foundation.text.BasicTextField(tok, { tok = it; err = null }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+      }
+      err?.let { Text(it, color = DangerRed, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+      Spacer(Modifier.height(14.dp))
+      Pill(if (busy) "Checking..." else "3. Connect") { if (!busy && tok.isNotBlank()) { busy = true; st.ghConnect(tok) { err = it; busy = false } } }
+      TextButton({ if (startup) st.ghSkip() else st.ghCancel() }, Modifier.fillMaxWidth()) { Text(if (startup) "Skip for now" else "Cancel", color = p.text) }
+    }
+  }
+}
+
+@Composable
+fun RenderChoice(st: AppState, req: RenderReq) {
+  val p = LocalPal.current
+  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  var sel by remember { mutableStateOf(1) }
+  androidx.compose.ui.window.Dialog({ req.answer.complete(2) }) {
+    Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) {
+      Text("Where should this run?", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+      Text(req.script.take(220), color = p.muted, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 4, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
+      listOf(
+        Triple(0, "On this phone", "Warning: the phone only has basic built-in tools, no Python or packages, and a 60 second limit. Heavy work can fail or drain the battery."),
+        Triple(1, "On GitHub", "Warning: " + (if (req.inputs.isEmpty()) "the script" else req.inputs.size.toString() + " file(s) and the script") + " are uploaded to a private repository named nexa-render in your GitHub account, and the job uses your Actions minutes. It takes about 1 to 3 minutes." + (if (st.ghToken.isBlank()) " You will be asked to sign in first." else ""))
+      ).forEach { (id, title, warn) ->
+        val bg by androidx.compose.animation.animateColorAsState(if (sel == id) androidx.compose.ui.graphics.lerp(p.surface, p.accent, 0.22f) else androidx.compose.ui.graphics.lerp(p.surface, tone, 0.08f), tween(240, easing = NxEase), label = "rc")
+        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(18)).background(bg).pressable { sel = id }.padding(14.dp)) {
+          Text(title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+          Text(warn, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+      }
+      Spacer(Modifier.height(6.dp))
+      Pill(if (sel == 0) "Run on this phone" else "Run on GitHub") { req.answer.complete(sel) }
+      TextButton({ req.answer.complete(2) }, Modifier.fillMaxWidth()) { Text("Cancel", color = p.text) }
+    }
+  }
+}
+
+@Composable
+fun CliPlugins(st: AppState) {
+  val p = LocalPal.current
+  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  var mgr by remember { mutableStateOf("pip") }
+  var pkg by remember { mutableStateOf("") }
+  Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(rs(16)).background(p.surface).padding(14.dp)) {
+    Text("CLI plugins", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    Text("Command-line tools can't run on a phone. Nexa runs them on GitHub when you approve each run, and follows the plugin's own instructions to use them.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("pip", mgr == "pip") { mgr = "pip" }; Chip("npm", mgr == "npm") { mgr = "npm" } }
+    Spacer(Modifier.height(10.dp))
+    Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.surface, tone, 0.1f)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+      if (pkg.isEmpty()) Text("Package name, for example graphifyy", color = p.muted, fontSize = 14.sp)
+      androidx.compose.foundation.text.BasicTextField(pkg, { pkg = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text), modifier = Modifier.fillMaxWidth())
+    }
+    Spacer(Modifier.height(10.dp))
+    Pill("Add package") { st.addCliPlugin(mgr, pkg, null, null); pkg = "" }
+    TextButton({ st.addCliPlugin("pip", "graphifyy", "safishamsi/graphify", "skills/graphify") }, Modifier.fillMaxWidth()) { Text("Add graphify (knowledge graphs for code and docs)", color = p.text, fontSize = 14.sp) }
   }
 }

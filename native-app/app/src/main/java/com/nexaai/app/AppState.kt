@@ -21,6 +21,8 @@ class Win(val id: String, val kind: String, val title: String, val icon: String,
 
 class AskReq(val conn: String, val tool: String, val args: String, val answer: CompletableDeferred<Int>)
 
+class RenderReq(val script: String, val inputs: List<String>, val answer: CompletableDeferred<Int>)
+
 class Confirm(val title: String, val text: String, val yes: String, val onYes: () -> Unit)
 
 class Att(val name: String, val text: String?, val dataUrl: String?)
@@ -34,6 +36,78 @@ class AppState(val store: Store, private val app: Context) {
   val steps = mutableStateListOf<String>()
   val trace = mutableStateListOf<Step>()
   var starter by mutableStateOf<String?>(null)
+  var renderReq by mutableStateOf<RenderReq?>(null)
+  var ghToken by mutableStateOf(store.ghToken)
+  var ghUser by mutableStateOf(store.ghUser)
+  var needGithub by mutableStateOf(store.accepted && !store.ghAsked)
+  var ghDialog by mutableStateOf(false)
+  private var ghWait: CompletableDeferred<Boolean>? = null
+  fun ghSkip() { store.ghAsked = true; needGithub = false; ghCancel() }
+  fun ghCancel() { ghDialog = false; ghWait?.complete(false); ghWait = null }
+  fun ghConnect(token: String, onErr: (String) -> Unit) {
+    scope.launch {
+      val u = withContext(Dispatchers.IO) { try { Remote.user(token.trim()) } catch (e: Exception) { null } }
+      if (u == null) { onErr("GitHub didn't accept that token. Make sure it has the repo and workflow scopes."); return@launch }
+      store.ghToken = token.trim(); store.ghUser = u; store.ghAsked = true; ghToken = token.trim(); ghUser = u; needGithub = false; ghDialog = false
+      notice = "Connected to GitHub as $u"; ghWait?.complete(true); ghWait = null
+    }
+  }
+  fun ghSignOut() { store.ghToken = ""; store.ghUser = ""; ghToken = ""; ghUser = ""; ghDialog = false; notice = "Disconnected from GitHub" }
+
+  fun addCliPlugin(mgr: String, pkg: String, repo: String?, root: String?) {
+    val name = pkg.trim()
+    if (!Regex("[A-Za-z0-9._@/\\-\\[\\],]{1,80}").matches(name)) { notice = "That isn't a valid package name"; return }
+    scope.launch {
+      val ok = withContext(Dispatchers.IO) { Remote.exists(if (mgr == "npm") "https://registry.npmjs.org/$name" else "https://pypi.org/pypi/${name.substringBefore('[')}/json") }
+      if (!ok) { notice = "Couldn't find $name on ${if (mgr == "npm") "npm" else "PyPI"}"; return@launch }
+      val inst = if (mgr == "npm") "npm install -g $name" else "pip install $name"
+      upSkill(Skill("cli-" + slug(name), "$name (CLI)", "Command-line tool, runs on GitHub when approved",
+        "This plugin is a command-line tool ($mgr package '$name'). It cannot run on the phone. To use it, call the render tool with a script that installs and runs it, for example: $inst && <the command>. List the files it needs in inputs and read its results from out/. The person is asked before every run and chooses where it runs."))
+      notice = "Added $name"
+      if (repo != null && root != null) installRepo(repo.substringBefore('/'), repo.substringAfter('/'), root, name)
+    }
+  }
+
+  private suspend fun doRender(raw: String, sb: StringBuilder): String {
+    val a = try { JSONObject(raw.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
+    val script = a.optString("script"); if (script.isBlank()) return "No script was given."
+    val ins = a.optJSONArray("inputs")?.let { j -> (0 until j.length()).map { j.getString(it) } } ?: emptyList()
+    val d = CompletableDeferred<Int>(); renderReq = RenderReq(script, ins, d)
+    val choice = try { d.await() } finally { renderReq = null }
+    if (choice == 2) return "The user chose not to render this."
+    val where = if (choice == 0) "on the phone" else "on GitHub"
+    var ti = -1
+    var res: String
+    try {
+      if (choice == 1 && ghToken.isBlank()) {
+        val w = CompletableDeferred<Boolean>(); ghWait = w; ghDialog = true
+        if (!w.await()) return "The user did not sign in to GitHub, so nothing was rendered."
+      }
+      activity = "Rendering $where"; ti = trace.size; trace.add(Step("shell", "Render $where", "", "run")); syncTrace()
+      if (choice == 0) {
+        val before = withContext(Dispatchers.IO) { Work.snapshot() }; val out = StringBuilder()
+        val code = withContext(Dispatchers.IO) { Work.run(script, Work.root, 60) { if (out.length < 8000) out.append(it).append('\n') } }
+        val after = withContext(Dispatchers.IO) { Work.snapshot() }
+        val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5)
+        made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; if (made.isNotEmpty()) setLast(sb.toString())
+        res = "Exit code $code\n$out"
+      } else {
+        val files = HashMap<String, ByteArray>()
+        for (p in ins) {
+          val f = Work.resolve(p) ?: return "That input is outside the workspace: $p"
+          if (!f.isFile) return "No such file: $p"
+          if (f.length() > 20_000_000) return "$p is too large to send (limit 20 MB)."
+          files[Work.rel(f)] = f.readBytes()
+        }
+        val id = java.lang.Long.toString(System.currentTimeMillis(), 36)
+        val r = withContext(Dispatchers.IO) { Remote.run(ghToken, id, files, script) { activity = it } }
+        r.files.take(5).forEach { sb.append("\n\n[[file:" + Work.rel(it) + "]]\n") }; if (r.files.isNotEmpty()) setLast(sb.toString())
+        res = "Finished on GitHub: ${r.conclusion}. ${r.files.size} output file(s) are in ${Work.rel(r.dir)}.\n" + r.log.takeLast(3000)
+      }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { res = "Render failed: ${e.message}" }
+    if (ti >= 0) { trace[ti] = Step("shell", "Render $where", ("$ " + script + "\n\n" + res).take(3500), if (res.startsWith("Render failed")) "err" else "ok"); syncTrace() }
+    return res
+  }
   val pending = mutableStateListOf<Att>()
   var bg by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
   var current by mutableStateOf(Chat())
@@ -197,7 +271,7 @@ class AppState(val store: Store, private val app: Context) {
   private fun upsert(c: Chat) { if (incognito) return; val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = c else chats.add(0, c) }
   private fun persist() { if (!incognito) store.saveChats(chats.toList()) }
 
-  fun accept() { store.accepted = true; accepted = true; needName = !store.nameAsked }
+  fun accept() { store.accepted = true; accepted = true; needGithub = !store.ghAsked; needName = !store.nameAsked }
   fun pickAccent(i: Int) { store.accent = i; accent = i }
   fun pickRound(v: Float) { store.round = v; round = v }
   fun pickTheme(i: Int) { store.theme = i; theme = i; pickCustomBg(0); pickCustomAccent(0); pickAccent(0) }
@@ -505,7 +579,8 @@ class AppState(val store: Store, private val app: Context) {
           for (call in calls) {
             val hit = map[call.name]
             var result: String
-            if (call.name in Work.toolNames) {
+            if (call.name == "render") { result = doRender(call.args, sb) }
+            else if (call.name in Work.toolNames) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               var ok = !Work.needsApproval(call.name) || call.name in localAllowed
               if (!ok) { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
