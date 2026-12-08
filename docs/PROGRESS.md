@@ -17,3 +17,9 @@
 5. Browser tabs + AI browsing activity log.
 6. Plugin install confirmation listing real commands.
 7. Shared-element/morph polish, reduced-motion support.
+
+## 2026-12-08 (branch nexa-ui-v4)
+- Batch A: shared chat rows with menus, multi-select delete, window toggle/clamp, draggable dock, link handling.
+- Batch B: step trace in chat (saved per message), foreground service while working, project workspaces, palette from background, long-press menu on user messages, download toast.
+- Batch C: GitHub sign-in (token, Skip), `render` tool with local/GitHub choice and warnings, GitHub Actions runner (private repo `nexa-render`), CLI plugins (pip/npm names verified on PyPI/npm; graphify preset from safishamsi/graphify `skills/graphify`).
+- Not verified on a device. Open: image rendering tool, slides with embedded images, iOS-style icon rebuild.
