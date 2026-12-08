@@ -1352,19 +1352,21 @@ fun LinkSafetyPanel(st: AppState) {
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
   var key by remember { mutableStateOf(st.vtKey) }
   var on by remember { mutableStateOf(st.vtOn) }
+  var ask by remember { mutableStateOf(st.askOn) }
   Column {
     Box(Modifier.size(52.dp).clip(rs(18)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)), contentAlignment = Alignment.Center) { Lucide("shield", p.text, 28.dp) }
     Spacer(Modifier.height(14.dp))
-    Text("Link safety", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    Text("Safety checks", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     Text("Before Nexa opens any web page it checks the link with VirusTotal. If a link is flagged, Nexa picks a different site. This needs a free VirusTotal API key from virustotal.com (your profile, API key).", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
     Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Switch(on, { on = it }) }
+    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text("Ask before running commands and tools", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Switch(ask, { ask = it }) }
     Spacer(Modifier.height(8.dp))
     Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(horizontal = 18.dp, vertical = 14.dp)) {
       if (key.isEmpty()) Text("VirusTotal API key", color = p.muted, fontSize = 15.sp)
       androidx.compose.foundation.text.BasicTextField(key, { key = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
     }
     Spacer(Modifier.height(14.dp))
-    Pill("Save") { st.saveVt(key, on); st.vtDialog = false }
+    Pill("Save") { st.saveVt(key, on); st.saveAsk(ask); st.vtDialog = false }
     TextButton({ st.vtDialog = false }, Modifier.fillMaxWidth()) { Text("Cancel", color = p.text) }
   }
 }

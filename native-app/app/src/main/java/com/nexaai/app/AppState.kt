@@ -40,6 +40,8 @@ class AppState(val store: Store, private val app: Context) {
   var vtDialog by mutableStateOf(false)
   var vtKey by mutableStateOf(store.vtKey)
   var vtOn by mutableStateOf(store.vtOn)
+  var askOn by mutableStateOf(store.askOn)
+  fun saveAsk(on: Boolean) { store.askOn = on; askOn = on }
   fun saveVt(key: String, on: Boolean) { store.vtKey = key; store.vtOn = on; vtKey = key.trim(); vtOn = on; Safety.key = key.trim(); Safety.on = on }
   fun download(url: String, ua: String?, cd: String?, mime: String?) {
     val name = android.webkit.URLUtil.guessFileName(url, cd, mime)
@@ -609,7 +611,7 @@ class AppState(val store: Store, private val app: Context) {
             if (call.name == "render") { result = doRender(call.args, sb) }
             else if (call.name in Work.toolNames) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
-              var ok = !Work.needsApproval(call.name) || call.name in localAllowed
+              var ok = !askOn || !Work.needsApproval(call.name) || call.name in localAllowed
               if (!ok) { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
               if (!ok) result = "The user did not allow this action."
               else { activity = Work.describe(call.name, args); val ti = trace.size; trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { Work.snapshot() } else null; result = withContext(Dispatchers.IO) { Work.call(call.name, args) }; if (before != null) { val after = withContext(Dispatchers.IO) { Work.snapshot() }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(sb.toString()) } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(s2) }; trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
@@ -618,7 +620,7 @@ class AppState(val store: Store, private val app: Context) {
               val (c0, tl) = hit
               val c = conn(c0.id) ?: c0
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
-              var ok = c.permFor(tl.name) == "always"
+              var ok = c.permFor(tl.name) == "always" || !askOn
               if (!ok) when (askUser(c, tl.name, args)) { 0 -> ok = true; 1 -> { ok = true; setToolPerm(c, tl.name, "always") } }
               if (!ok) result = "The user did not allow this action."
               else {
