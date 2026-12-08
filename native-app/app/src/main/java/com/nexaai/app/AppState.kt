@@ -403,6 +403,7 @@ class AppState(val store: Store, private val app: Context) {
     if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
     if (memOn && !incognito && memory.isNotBlank()) sb.append("\n\nThings to remember about the user:\n").append(memory.take(3000))
     projects.firstOrNull { it.id == current.project }?.let { if (it.instructions.isNotBlank()) sb.append("\n\nProject \"").append(it.name).append("\" instructions:\n").append(it.instructions.take(6000)) }
+    sb.append("\n\nNever paste code or whole file contents into the reply. When asked to build something (a page, script, document, presentation, edited photo or trimmed video), create it with files_write, make_presentation, make_document, make_zip, image_edit or video_trim, then say in a sentence or two what you made. The person opens it from the file card.")
     if (codeMode) sb.append("\n\nCode mode is on. You can work in the person's project folder with files_list, files_read, files_write and shell_run. Read files before changing them, make small edits, and say what you changed. Videos and other results you make go in the folder so the person can see them in the Work page.")
     if (forced != null) sb.append("\n\nThe user invoked the skill \"").append(forced.name).append("\" for this message. Follow it:\n").append(forced.body.take(6000))
     val on = skills.filter { it.on && it.id != forced?.id }
@@ -451,7 +452,7 @@ class AppState(val store: Store, private val app: Context) {
       }
     }
 
-    if (codeMode) { val lt = Work.tools(); for (i in 0 until lt.length()) tools.put(lt.get(i)) }
+    run { val lt = Work.tools(codeMode); for (i in 0 until lt.length()) tools.put(lt.get(i)) }
     job = scope.launch {
       val sb = StringBuilder()
       try {
@@ -470,7 +471,7 @@ class AppState(val store: Store, private val app: Context) {
           activity = if (round == 1) "Thinking" else "Weighing the result"
           val rt = StringBuilder()
           val calls = withContext(Dispatchers.IO) {
-            Router.stream(store.providers, model, effort, msgs, if (map.isEmpty() && !codeMode) null else tools) { d ->
+            Router.stream(store.providers, model, effort, msgs, tools) { d ->
               rt.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) }
             }
           }
@@ -486,7 +487,7 @@ class AppState(val store: Store, private val app: Context) {
               var ok = !Work.needsApproval(call.name) || call.name in localAllowed
               if (!ok) { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
               if (!ok) result = "The user did not allow this action."
-              else { activity = Work.describe(call.name, args); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { Work.snapshot() } else null; result = withContext(Dispatchers.IO) { Work.call(call.name, args) }; if (before != null) { val after = withContext(Dispatchers.IO) { Work.snapshot() }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(sb.toString()) } }; if (call.name == "files_write" && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(args.optString("path")) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(s2) }; steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
+              else { activity = Work.describe(call.name, args); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { Work.snapshot() } else null; result = withContext(Dispatchers.IO) { Work.call(call.name, args) }; if (before != null) { val after = withContext(Dispatchers.IO) { Work.snapshot() }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(sb.toString()) } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(s2) }; steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
             } else if (hit == null) result = "That tool isn't available."
             else {
               val (c0, tl) = hit

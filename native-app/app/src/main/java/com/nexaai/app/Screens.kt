@@ -252,7 +252,7 @@ fun Home(st: AppState) {
         }
         Spacer(Modifier.height(10.dp))
         Text("RECENT", color = p.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
-        val shown = st.chats.filter { q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) } }
+        val shown = st.chats.filter { (q.isNotBlank() || it.project.isEmpty()) && (q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) }) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           itemsIndexed(shown, key = { _, it -> it.id }) { idx, c ->
             var menu by remember { mutableStateOf(false) }
@@ -302,29 +302,24 @@ fun Home(st: AppState) {
       AnimatedContent(screen, transitionSpec = { val fwd = targetState > initialState; (slideInHorizontally(tween(460, easing = NxEase)) { if (fwd) it else -it / 3 } + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(460, easing = NxEase)) { if (fwd) -it / 3 else it } + fadeOut(tween(240))) }, label = "screen") { sc ->
         when (sc) { 1 -> SettingsScreen(st, settingsTab, { win = 4 }, { win = 6 }, { win = 7 }) { screen = 0 }; else -> ChatScreen(st, { scope.launch { drawer.open() } }, { tools = !tools }, tools) }
       }
+      if (screen == 0 && st.current.project.isNotEmpty() && !tools) {
+        val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+        Column(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).enter(0, dxDp = 24f).depth(12, rs(24)).clip(rs(24)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          listOf(Triple("code", "code", "Code & files"), Triple("terminal", "shell", "Shell"), Triple("globe", "browser", "Browser"), Triple("film", "work", "Work")).forEach { (ic, id, ttl) ->
+            val on = st.wins.any { it.id == id }
+            Box(Modifier.size(44.dp).clip(rs(18)).background(if (on) androidx.compose.ui.graphics.lerp(p.bg, tone, 0.26f) else androidx.compose.ui.graphics.Color.Transparent).pressable { st.openWin(Win(id, id, ttl, ic)) }, contentAlignment = Alignment.Center) { Lucide(ic, p.text, 22.dp) }
+          }
+        }
+      }
       androidx.compose.animation.AnimatedVisibility(tools && screen == 0, Modifier.fillMaxSize(),
         enter = fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(440, easing = NxEase), initialScale = 0.12f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
         exit = fadeOut(tween(320, delayMillis = 60, easing = NxEase)) + androidx.compose.animation.scaleOut(tween(400, easing = NxEase), targetScale = 0.12f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f))) { Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().pressable { tools = false })
-        Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(p.card).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Box(Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { tools = false })
+        Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.1f)).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
           Spacer(Modifier.height(8.dp))
-          var proj by remember { mutableStateOf(false) }
-          val items = listOf(Triple("folder", "Project", 100), Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file", "Open a file", 13))
-          val sub = listOf(Triple("code", "Code & files", 0), Triple("terminal", "Shell", 8), Triple("globe", "Browser", 9), Triple("film", "Work", 11))
-          if (st.projects.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(20)).background(p.surface).animateContentSize(tween(380, easing = NxEase))) {
-            Row(Modifier.fillMaxWidth().pressable { proj = !proj }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-              Lucide("folder", p.text, 24.dp); Spacer(Modifier.width(12.dp)); Text("Project", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-              Lucide("chevron-down", p.muted, 20.dp, Modifier.rotate(androidx.compose.animation.core.animateFloatAsState(if (proj) 180f else 0f, tween(300, easing = NxEase), label = "pc").value))
-            }
-            if (proj) sub.forEach { (ic, label, id) ->
-              Row(Modifier.fillMaxWidth().pressable {
-                tools = false
-                when (id) { 0 -> st.openWin(Win("code", "code", "Code", "code")); 8 -> st.openWin(Win("shell", "shell", "Shell", "terminal")); 9 -> st.openWin(Win("browser", "browser", "Browser", "globe")); 11 -> st.openWin(Win("work", "work", "Work", "film")) }
-              }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Lucide(ic, p.muted, 20.dp); Spacer(Modifier.width(12.dp)); Text(label, color = p.text, fontSize = 15.sp) }
-            }
-          }
-          items.filter { it.third != 100 }.chunked(2).forEach { row ->
+          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file", "Open a file", 13))
+          items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
               row.forEach { (ic, label, id) ->
                 Column(Modifier.weight(1f).height(92.dp).clip(rs(20)).background(p.surface).pressable {
@@ -337,7 +332,7 @@ fun Home(st: AppState) {
                     1 -> st.toggleIncognito()
                     else -> { win = id; if (id == 3) winTab = 0 }
                   }
-                }.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) { Lucide(ic, p.text, 24.dp); Text(label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+                }.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) { Lucide(ic, p.text, 24.dp); Text(label, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
               }
               if (row.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -469,12 +464,14 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         } else Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
       }
     }
-    val inputBg = androidx.compose.ui.graphics.lerp(p.card, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)
+    val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+    val inputBg = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.09f)
+    val btnBg = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.2f)
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).depth(14, rs(28)).clip(rs(28)).background(inputBg).animateContentSize(tween(420, easing = NxEase), alignment = Alignment.BottomCenter).padding(10.dp), verticalAlignment = Alignment.Bottom) {
       var menu by remember { mutableStateOf(false) }
       Box {
-        Box(Modifier.size(44.dp).clip(rs(40)).background(p.surface).pressable { menu = true }, contentAlignment = Alignment.Center) { Lucide("ellipsis", p.text, 22.dp) }
-        DropdownMenu(menu, { menu = false }, shape = rs(20), containerColor = p.card) {
+        Box(Modifier.size(44.dp).clip(rs(40)).background(btnBg).pressable { menu = true }, contentAlignment = Alignment.Center) { Lucide("ellipsis", p.text, 22.dp) }
+        DropdownMenu(menu, { menu = false }, shape = rs(20), containerColor = btnBg) {
           DropdownMenuItem({ Text("Voice call", color = p.text) }, { menu = false; st.callOn = true }, leadingIcon = { Lucide("phone", p.text, 20.dp) })
           DropdownMenuItem({ Text("Add image", color = p.text) }, { menu = false; pickImg.launch("image/*") }, leadingIcon = { Lucide("image", p.text, 20.dp) })
           DropdownMenuItem({ Text("Add file", color = p.text) }, { menu = false; pick.launch("*/*") }, leadingIcon = { Lucide("paperclip", p.text, 20.dp) })
@@ -543,8 +540,11 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
     MdText(parts.filter { it.isNotEmpty() }.joinToString("\n\n"))
     files.forEach { FileCard(it) }
     if (!live) Row(Modifier.padding(top = 2.dp)) {
-      TextButton({ clip.setText(androidx.compose.ui.text.AnnotatedString(m.text)) }, contentPadding = PaddingValues(end = 14.dp)) { Text("Copy", color = p.muted, fontSize = 13.sp) }
-      if (canRetry) TextButton(onRetry, contentPadding = PaddingValues(0.dp)) { Text("Retry", color = p.muted, fontSize = 13.sp) }
+      val ctxA = androidx.compose.ui.platform.LocalContext.current
+      val plain = m.text.replace(fileRe, "").trim()
+      Box(Modifier.size(40.dp).clip(rs(40)).pressable { clip.setText(androidx.compose.ui.text.AnnotatedString(plain)) }, contentAlignment = Alignment.Center) { Lucide("copy", p.muted, 19.dp) }
+      Box(Modifier.size(40.dp).clip(rs(40)).pressable { ctxA.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, plain) }, "Share")) }, contentAlignment = Alignment.Center) { Lucide("share", p.muted, 19.dp) }
+      if (canRetry) Box(Modifier.size(40.dp).clip(rs(40)).pressable(onRetry), contentAlignment = Alignment.Center) { Lucide("refresh-cw", p.muted, 19.dp) }
     }
   }
 }
@@ -981,7 +981,7 @@ fun MemoryTab(st: AppState) {
 @Composable
 fun SearchBox(hint: String, value: String, onChange: (String) -> Unit) {
   val p = LocalPal.current
-  Row(Modifier.fillMaxWidth().clip(rs(40)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.1f)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
     Lucide("search", p.muted, 18.dp); Spacer(Modifier.width(10.dp))
     Box(Modifier.weight(1f)) {
       if (value.isEmpty()) Text(hint, color = p.muted, fontSize = 15.sp)

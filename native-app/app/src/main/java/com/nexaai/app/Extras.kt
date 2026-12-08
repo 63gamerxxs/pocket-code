@@ -107,7 +107,7 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
   var co by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
   this.androidx_onPlaced { co = it }
     .drawBehind {
-      if (hl > 0.01f) { val ins = 3.dp.toPx(); val r = minOf((size.minDimension - ins * 2) / 2f, 16.dp.toPx()); drawRoundRect(p.text.copy(alpha = 0.11f * hl), topLeft = Offset(ins, ins), size = Size(size.width - ins * 2, size.height - ins * 2), cornerRadius = CornerRadius(r, r)) }
+      if (hl > 0.01f) { val ins = 3.dp.toPx(); val r = minOf((size.minDimension - ins * 2) / 2f, 16.dp.toPx()); drawRoundRect(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.22f).copy(alpha = hl), topLeft = Offset(ins, ins), size = Size(size.width - ins * 2, size.height - ins * 2), cornerRadius = CornerRadius(r, r)) }
     }
     .clickable(interactionSource = src, indication = null) {
       co?.takeIf { it.isAttached }?.let { c -> val o = c.positionOnScreen(); LastTap.rect = androidx.compose.ui.geometry.Rect(o.x, o.y, o.x + c.size.width, o.y + c.size.height) }

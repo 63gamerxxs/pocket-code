@@ -164,19 +164,19 @@ private fun TableBlock(t: Table, p: Pal) {
 @Composable
 fun CodeBlock(lang: String, code: String) {
   val p = LocalPal.current
-  val clip = LocalClipboardManager.current
   val open = LocalOpenDoc.current
-  var copied by remember { mutableStateOf(false) }
-  val shape = rs(14)
   val l = lang.lowercase()
-  val body = remember(code, lang, p.dark) { if (l in ShellLangs) highlightShell(code, p) else highlightCode(code, l, p.dark) }
-  Column(Modifier.fillMaxWidth().clip(shape).background(if (p.dark) Color(0xFF1A1A1A) else Color(0xFFF3F2F0))) {
-    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(lang.ifEmpty { "code" }, color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-      if (l in setOf("html", "htm", "svg")) TextButton({ open(Doc("Preview", "html", code, null)) }) { Text("Preview", color = p.muted, fontSize = 12.sp) }
-      TextButton({ clip.setText(AnnotatedString(code)); copied = true }) { Text(if (copied) "Copied" else "Copy", color = p.muted, fontSize = 12.sp) }
+  val isHtml = l in setOf("html", "htm", "svg")
+  val ext = when (l) { "" -> "txt"; "javascript" -> "js"; "typescript" -> "ts"; "python" -> "py"; "kotlin" -> "kt"; "bash", "shell", "sh" -> "sh"; else -> l }
+  val lines = code.trimEnd().lines().size
+  Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(rs(16)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.09f))
+    .pressable { open(Doc(if (isHtml) "Preview" else "code.$ext", if (isHtml) "html" else "text", code, null, null, ext)) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(40.dp).clip(rs(12)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.18f)), contentAlignment = Alignment.Center) { Lucide("file-code", p.text, 22.dp) }
+    Spacer(Modifier.width(12.dp))
+    Column(Modifier.weight(1f)) {
+      Text(lang.ifEmpty { "code" }, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+      Text("$lines lines  ·  tap to open", color = p.muted, fontSize = 12.sp)
     }
-    Text(body, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
-      modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 14.dp))
+    Lucide("chevron-right", p.muted, 18.dp)
   }
 }

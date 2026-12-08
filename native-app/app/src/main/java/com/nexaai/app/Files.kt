@@ -96,7 +96,11 @@ fun WebPane(url: String, modifier: Modifier = Modifier, html: String? = null, ho
           }
         }
       }
-      if (html != null) loadDataWithBaseURL(null, html, "text/html", "utf-8", null) else loadUrl(url)
+      if (html != null) {
+        val page = if (html.contains("viewport", true)) html else "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" + html
+        var loaded = false
+        addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ -> if (!loaded && b - t > 0) { loaded = true; loadDataWithBaseURL(null, page, "text/html", "utf-8", null) } }
+      } else loadUrl(url)
     }
   }, onRelease = { it.destroy() })
 }
@@ -129,9 +133,18 @@ fun DocViewer(doc: Doc) {
         val ext = if (doc.kind == "html") "html" else doc.ext
         val code = doc.text ?: ""
         val shown = remember(code, ext, p.dark) { if (code.length > 200_000) AnnotatedString(code) else highlightCode(code, ext, p.dark) }
-        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-          Text(shown, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(16.dp))
+        val clipM = androidx.compose.ui.platform.LocalClipboardManager.current
+        var copied by remember(doc) { mutableStateOf(false) }
+        Box(Modifier.fillMaxSize()) {
+          Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+              Text(shown, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 64.dp, top = 16.dp, bottom = 16.dp))
+            }
+          }
+          Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.16f)).pressable { clipM.setText(AnnotatedString(code)); copied = true }, contentAlignment = Alignment.Center) {
+            Lucide(if (copied) "check" else "copy", p.text, 20.dp)
+          }
         }
       }
     }

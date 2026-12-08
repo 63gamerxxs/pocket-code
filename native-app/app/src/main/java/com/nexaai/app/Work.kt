@@ -42,19 +42,32 @@ object Work {
   }
 
   // ---- tools the AI can use in code mode
-  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch")
+  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim")
 
-  fun tools(): JSONArray {
+  /** Tools that produce a file; the person gets a card for each. */
+  val writers = setOf("files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim")
+  fun outPath(a: JSONObject): String = a.optString("path").ifEmpty { a.optString("output") }
+  val codeOnly = setOf("shell_run", "web_search", "web_fetch")
+
+  fun tools(code: Boolean = true): JSONArray {
     fun fn(name: String, desc: String, props: JSONObject, req: List<String>) = JSONObject().put("type", "function").put("function",
       JSONObject().put("name", name).put("description", desc).put("parameters", JSONObject().put("type", "object").put("properties", props).put("required", JSONArray(req))))
     fun s(d: String) = JSONObject().put("type", "string").put("description", d)
-    return JSONArray()
+    val all = JSONArray()
+      .put(fn("make_presentation", "Create a PowerPoint (.pptx) presentation. The first slide is the title slide.", JSONObject().put("path", s("Output path ending in .pptx")).put("title", s("Deck title")).put("slides", JSONObject().put("type", "array").put("description", "Slides in order").put("items", JSONObject().put("type", "object").put("properties", JSONObject().put("title", s("Slide title")).put("bullets", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")))))), listOf("path", "title", "slides")))
+      .put(fn("make_document", "Create a Word (.docx) document.", JSONObject().put("path", s("Output path ending in .docx")).put("title", s("Document title")).put("blocks", JSONObject().put("type", "array").put("items", JSONObject().put("type", "object").put("properties", JSONObject().put("type", s("heading, paragraph or bullet")).put("text", s("Text"))))), listOf("path", "title", "blocks")))
+      .put(fn("make_zip", "Put workspace files or folders into a .zip file.", JSONObject().put("output", s("Output path ending in .zip")).put("paths", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string"))), listOf("output", "paths")))
+      .put(fn("image_edit", "Edit a photo in the workspace. ops run in order: resize(width,height), crop(x,y,width,height), rotate(degrees), flip(axis horizontal|vertical), grayscale, brightness(value -100..100), contrast(value -100..100), saturation(value, 1 is normal), text(text,x,y,size,color).", JSONObject().put("input", s("Source image path")).put("output", s("Output path .jpg or .png")).put("ops", JSONObject().put("type", "array").put("items", JSONObject().put("type", "object"))), listOf("input", "output", "ops")))
+      .put(fn("video_trim", "Cut a video to a time range without re-encoding.", JSONObject().put("input", s("Source video path")).put("output", s("Output .mp4 path")).put("start", JSONObject().put("type", "number").put("description", "Start in seconds")).put("end", JSONObject().put("type", "number").put("description", "End in seconds, 0 for the end")), listOf("input", "output", "start")))
       .put(fn("files_list", "List files and folders in the project workspace.", JSONObject().put("path", s("Folder path, relative to the workspace. Use . for the top.")), listOf("path")))
       .put(fn("files_read", "Read a text file in the project workspace.", JSONObject().put("path", s("File path")), listOf("path")))
       .put(fn("files_write", "Create or overwrite a file in the project workspace. Folders are created as needed.", JSONObject().put("path", s("File path")).put("content", s("The full new content")), listOf("path", "content")))
       .put(fn("web_search", "Search the web. The search is shown in the browser and logged for the person.", JSONObject().put("query", s("Search query")).put("reason", s("Why this search helps the task, in one short sentence")), listOf("query", "reason")))
       .put(fn("web_fetch", "Open a web page and read its text. It is shown in a browser tab and logged for the person.", JSONObject().put("url", s("Full http or https address")).put("reason", s("Why this page is needed, in one short sentence")), listOf("url", "reason")))
       .put(fn("shell_run", "Run a shell command on the phone inside the workspace. Only the phone's built-in tools exist (ls, cat, grep, sed, cp, mv, mkdir, etc.). No package manager.", JSONObject().put("command", s("The command line")), listOf("command")))
+    if (code) return all
+    val keep = JSONArray(); for (k in 0 until all.length()) { val n = all.getJSONObject(k).getJSONObject("function").getString("name"); if (n !in codeOnly) keep.put(all.get(k)) }
+    return keep
   }
 
   /** What the person will be asked to approve, in plain words. */
@@ -62,17 +75,24 @@ object Work {
     "files_write" -> "Write ${a.optString("path")}"
     "shell_run" -> "Run: ${a.optString("command").take(120)}"
     "files_read" -> "Read ${a.optString("path")}"
+    "make_presentation", "make_document" -> "Create ${a.optString("path")}"
+    "make_zip", "image_edit", "video_trim" -> "Create ${a.optString("output")}"
     "web_search" -> "Search: ${a.optString("query")}"
     "web_fetch" -> "Open ${a.optString("url").take(80)}"
     else -> "List ${a.optString("path", ".")}"
   }
 
-  fun needsApproval(name: String) = name == "files_write" || name == "shell_run"
+  fun needsApproval(name: String) = name == "shell_run"
 
   fun call(name: String, a: JSONObject): String = try {
     when (name) {
       "web_search" -> Browse.search(a.optString("query"), a.optString("reason"))
       "web_fetch" -> Browse.fetch(a.optString("url"), a.optString("reason"))
+      "make_presentation" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Make.presentation(f, a.optString("title"), a.optJSONArray("slides") ?: JSONArray()) }
+      "make_document" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Make.document(f, a.optString("title"), a.optJSONArray("blocks") ?: JSONArray()) }
+      "make_zip" -> { val f = resolve(a.optString("output"), root) ?: return "That path is outside the workspace."; val ps = a.optJSONArray("paths") ?: JSONArray(); Make.zipFiles(f, (0 until ps.length()).mapNotNull { resolve(ps.optString(it), root) }.filter { it.exists() }) }
+      "image_edit" -> { val i = resolve(a.optString("input"), root); val o = resolve(a.optString("output"), root); if (i == null || o == null || !i.isFile) "Input or output path is not in the workspace." else Make.image(i, o, a.optJSONArray("ops") ?: JSONArray()) }
+      "video_trim" -> { val i = resolve(a.optString("input"), root); val o = resolve(a.optString("output"), root); if (i == null || o == null || !i.isFile) "Input or output path is not in the workspace." else Make.trim(i, o, a.optDouble("start", 0.0), a.optDouble("end", 0.0)) }
       "files_list" -> { val d = resolve(a.optString("path", "."), root) ?: return "That path is outside the workspace."; list(d).joinToString("\n") { (if (it.isDirectory) "[dir] " else "") + it.name }.ifEmpty { "(empty)" } }
       "files_read" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; if (!f.isFile) "No such file." else read(f) }
       "files_write" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; f.parentFile?.mkdirs(); f.writeText(a.optString("content")); "Wrote ${rel(f)} (${f.length()} bytes)" }

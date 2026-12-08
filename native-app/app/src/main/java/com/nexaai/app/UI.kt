@@ -90,7 +90,7 @@ fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
   val origin = remember { LastTap.rect }
   val f = remember { Animatable(0f) }
   val scope = rememberCoroutineScope()
-  LaunchedEffect(Unit) { f.animateTo(1f, tween(480, easing = NxEase)) }
+  LaunchedEffect(Unit) { f.animateTo(1f, spring(0.8f, 240f)) }
   fun finish(after: () -> Unit) { scope.launch { f.animateTo(0f, tween(360, easing = CubicBezierEasing(0f, 0f, 0.2f, 1f))); after() } }
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val sw = constraints.maxWidth.toFloat(); val sh = constraints.maxHeight.toFloat()
