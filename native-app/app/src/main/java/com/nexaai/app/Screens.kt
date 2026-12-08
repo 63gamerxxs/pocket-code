@@ -202,6 +202,8 @@ fun Home(st: AppState) {
   val p = LocalPal.current
   val drawer = rememberDrawerState(DrawerValue.Closed)
   val scope = rememberCoroutineScope()
+  var selecting by remember { mutableStateOf(false) }
+  val picked = remember { mutableStateListOf<String>() }
   SideEffect { Browse.openBrowser = { st.openWin(Win("browser", "browser", "Browser", "globe")) } }
   var screen by remember { mutableStateOf(0) }
   var settingsTab by remember { mutableStateOf(0) }
@@ -254,8 +256,6 @@ fun Home(st: AppState) {
         }
         Spacer(Modifier.height(10.dp))
         Text("RECENT", color = p.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
-        var selecting by remember { mutableStateOf(false) }
-        val picked = remember { mutableStateListOf<String>() }
         val shown = st.chats.filter { (q.isNotBlank() || st.projectOf(it) == null) && (q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) }) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           itemsIndexed(shown, key = { _, it -> it.id }) { idx, c ->
