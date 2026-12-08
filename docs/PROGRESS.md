@@ -34,3 +34,12 @@
 - Skills and plugins search also searches the web (GitHub repos).
 - Effort now adds a reasoning directive to the system prompt as well as sending reasoning_effort.
 - Not verified on a device.
+
+## 2026-12-09 (branch nexa-ui-v4, run 48163209979)
+- Security: private/loopback addresses blocked for all AI web access, secrets redacted from tool output, tool output wrapped as untrusted data, security rules in the system prompt, dangerous shell commands refused. Link safety and approval prompts stay on by default.
+- You can switch chats while Nexa works (one reply at a time).
+- Links in messages are clickable and open the in-app browser. Nexa's own lookups no longer open the browser window.
+- New tools: browser (background browser: open/read/links/click/type), download_file (URL or GitHub repo into any project, optional extract), phone (alarm, timer, open app, dial, sms draft, maps, calendar event, flashlight, volume, media, settings).
+- Floating assistant (Tools, Assistant): overlay button with text and voice, optional screen reading through an accessibility service, spoken replies after voice questions.
+- Compose BOM raised to 2024.12.01 to address the focus crash (ActiveParent with no focused child); not verified on a device.
+- Not done: the floating browser window popping up after research.
