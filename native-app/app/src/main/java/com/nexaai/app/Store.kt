@@ -43,6 +43,7 @@ class Store(ctx: Context) {
   var vtKey: String get() = p.getString("vtKey", "")!!; set(v) = p.edit().putString("vtKey", v.trim()).apply()
   var vtOn: Boolean get() = p.getBoolean("vtOn", true); set(v) = p.edit().putBoolean("vtOn", v).apply()
   var askOn: Boolean get() = p.getBoolean("askOn", true); set(v) = p.edit().putBoolean("askOn", v).apply()
+  var assistOn: Boolean get() = p.getBoolean("assistOn", false); set(v) = p.edit().putBoolean("assistOn", v).apply()
   var nameAsked: Boolean get() = p.getBoolean("nameAsked", false); set(v) = p.edit().putBoolean("nameAsked", v).apply()
   var name: String get() = p.getString("name", "")!!; set(v) = p.edit().putString("name", v.trim()).apply()
   var accepted: Boolean get() = p.getString("policy", "") == POLICY_VERSION; set(v) = p.edit().putString("policy", if (v) POLICY_VERSION else "").apply()

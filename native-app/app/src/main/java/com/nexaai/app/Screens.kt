@@ -86,6 +86,7 @@ fun Root(st: AppState) {
     }
     st.confirmReq?.let { c -> ConfirmMorph(c, { st.confirmReq = null }, { st.confirmReq = null; c.onYes() }) }
     st.renderReq?.let { RenderChoice(st, it) }
+    if (st.assistDialog) androidx.compose.ui.window.Dialog({ st.assistDialog = false }) { Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) { AssistantPanel(st) } }
     if (st.vtDialog) androidx.compose.ui.window.Dialog({ st.vtDialog = false }) { Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) { LinkSafetyPanel(st) } }
     DownloadPrompt(st, Modifier.align(Alignment.BottomCenter))
     if (st.ghDialog) androidx.compose.ui.window.Dialog({ st.ghCancel() }) { Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) { GithubPanel(st, false) } }
@@ -349,7 +350,7 @@ fun Home(st: AppState) {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.1f)).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
           Spacer(Modifier.height(8.dp))
-          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file-text", "Documents", 20), Triple("layers", "Presentations", 21), Triple("image", "Images", 22), Triple("film", "Video", 23), Triple("search", "Research", 24), Triple("github", "GitHub", 30), Triple("shield", "Link safety", 31), Triple("folder", "Workspaces", 32))
+          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file-text", "Documents", 20), Triple("layers", "Presentations", 21), Triple("image", "Images", 22), Triple("film", "Video", 23), Triple("search", "Research", 24), Triple("github", "GitHub", 30), Triple("shield", "Link safety", 31), Triple("folder", "Workspaces", 32), Triple("mic", "Assistant", 33))
           Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) { items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
               row.forEach { (ic, label, id) ->
@@ -361,6 +362,7 @@ fun Home(st: AppState) {
                     9 -> st.openWin(Win("browser", "browser", "Browser", "globe"))
                     30 -> st.ghDialog = true
                     31 -> st.vtDialog = true
+                    33 -> st.assistDialog = true
                     32 -> st.openWin(Win("gws", "gws", "All workspaces", "folder"))
                     20 -> st.starter = "Write a well-structured document about "
                     21 -> st.starter = "Make a presentation with real images and a clear design about "
@@ -1386,5 +1388,40 @@ fun DownloadPrompt(st: AppState, modifier: Modifier) {
         Text("Not now", color = p.muted, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).pressable { st.dl = null }.padding(horizontal = 12.dp, vertical = 10.dp))
       }
     }
+  }
+}
+
+
+@Composable
+fun AssistantPanel(st: AppState) {
+  val p = LocalPal.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  var tick by remember { mutableStateOf(0) }
+  val mic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { tick++ }
+  val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+  DisposableEffect(lifecycle) { val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++ }; lifecycle.addObserver(o); onDispose { lifecycle.removeObserver(o) } }
+  val overlayOk = remember(tick) { android.provider.Settings.canDrawOverlays(ctx) }
+  val micOk = remember(tick) { ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+  val a11yOk = remember(tick) { NexaAccess.enabled }
+  fun row(t: String, ok: Boolean, action: String, go: () -> Unit) = @Composable {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) { Text(t, color = p.text, fontSize = 15.sp); Text(if (ok) "On" else "Off", color = p.muted, fontSize = 12.sp) }
+      if (!ok) Text(action, color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { go() }.padding(horizontal = 16.dp, vertical = 9.dp))
+    }
+  }
+  Column {
+    Box(Modifier.size(52.dp).clip(rs(18)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)), contentAlignment = Alignment.Center) { Lucide("mic", p.text, 28.dp) }
+    Spacer(Modifier.height(14.dp))
+    Text("Assistant", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    Text("A floating button that works over other apps. Tap it to type or speak. Nexa can set alarms and timers, open apps, draft calls and messages, give directions, change volume, and research things for you. With screen reading on, it also sees the text on the screen you were looking at.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
+    row("Show over other apps", overlayOk, "Allow") { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }()
+    row("Microphone", micOk, "Allow") { mic.launch(android.Manifest.permission.RECORD_AUDIO) }()
+    row("Screen reading (reads only when you open the button)", a11yOk, "Turn on") { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }()
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text("Floating button", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+      Switch(st.assistOn && overlayOk, { on -> if (on && !overlayOk) ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) else { st.saveAssist(on); if (on) OverlayService.start(ctx) else OverlayService.stop(ctx) } })
+    }
+    TextButton({ st.assistDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }
   }
 }

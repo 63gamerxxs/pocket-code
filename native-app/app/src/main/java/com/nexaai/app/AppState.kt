@@ -36,6 +36,9 @@ class AppState(val store: Store, private val app: Context) {
   val steps = mutableStateListOf<String>()
   val trace = mutableStateListOf<Step>()
   var starter by mutableStateOf<String?>(null)
+  var assistDialog by mutableStateOf(false)
+  var assistOn by mutableStateOf(store.assistOn)
+  fun saveAssist(on: Boolean) { store.assistOn = on; assistOn = on }
   var dl by mutableStateOf<java.io.File?>(null)
   var vtDialog by mutableStateOf(false)
   var vtKey by mutableStateOf(store.vtKey)
@@ -537,7 +540,7 @@ class AppState(val store: Store, private val app: Context) {
     val g = gen(); val l = g.msgs.lastOrNull() ?: return
     putGen(g.copy(msgs = g.msgs.dropLast(1) + l.copy(trace = trace.toList())))
   }
-  private fun kindOf(n: String) = when { n == "shell_run" -> "shell"; n.startsWith("web_") || n == "browser" || n == "download_file" -> "web"; else -> "file" }
+  private fun kindOf(n: String) = when { n == "shell_run" -> "shell"; n.startsWith("web_") || n == "browser" || n == "download_file" -> "web"; n == "phone" -> "tool"; else -> "file" }
   private fun detailFor(n: String, a: JSONObject, res: String): String = when (n) {
     "shell_run" -> "$ " + a.optString("command") + "\n\n" + res
     "files_write" -> a.optString("path") + "\n\n" + a.optString("content").take(1500) + "\n\n" + res
