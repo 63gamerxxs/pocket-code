@@ -109,13 +109,8 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier = pressableLong(null, onCl
 fun Modifier.pressableLong(onLong: (() -> Unit)?, onClick: () -> Unit): Modifier = composed {
   val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   val pressed by src.collectIsPressedAsState()
-  val hl by androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f, androidx.compose.animation.core.tween(if (pressed) 100 else 280, easing = NxEase), label = "hl")
-  val p = LocalPal.current
   var co by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
   this.onPlaced { co = it }
-    .drawBehind {
-      if (hl > 0.01f) { val ins = 3.dp.toPx(); val r = minOf((size.minDimension - ins * 2) / 2f, 16.dp.toPx()); drawRoundRect((if (p.dark) Color.White else Color.Black).copy(alpha = 0.12f * hl), topLeft = Offset(ins, ins), size = Size(size.width - ins * 2, size.height - ins * 2), cornerRadius = CornerRadius(r, r)) }
-    }
     .combinedClickable(interactionSource = src, indication = null, onLongClick = onLong, onClick = {
       co?.takeIf { it.isAttached }?.let { c -> val o = c.positionOnScreen(); LastTap.rect = androidx.compose.ui.geometry.Rect(o.x - RootOrigin.x, o.y - RootOrigin.y, o.x - RootOrigin.x + c.size.width, o.y - RootOrigin.y + c.size.height) }
       onClick()

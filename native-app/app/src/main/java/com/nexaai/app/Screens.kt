@@ -265,12 +265,12 @@ fun Home(st: AppState) {
             }
           }
         }
-        if (selecting) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.expandVertically(tween(320, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(200, easing = NxEase)) + androidx.compose.animation.shrinkVertically(tween(280, easing = NxEase))) { Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)).pressable { selecting = false; picked.clear() }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
           Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(DangerRed.copy(alpha = if (picked.isEmpty()) 0.3f else 1f)).pressable {
             if (picked.isNotEmpty()) { val ids = picked.toList(); st.confirm("Delete " + ids.size + " chats?", "They will be removed from this phone.", "Delete") { st.deleteMany(ids); selecting = false; picked.clear() } }
           }, contentAlignment = Alignment.Center) { Text("Delete" + if (picked.isEmpty()) "" else " (" + picked.size + ")", color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-        }
+        } }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().height(52.dp).clip(rs(40)).background(p.accent).pressable { st.newChat(); screen = 0; scope.launch { drawer.close() } }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
           Lucide("plus", p.onAccent, 20.dp); Spacer(Modifier.width(8.dp)); Text("New chat", color = p.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -310,7 +310,7 @@ fun Home(st: AppState) {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.1f)).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
           Spacer(Modifier.height(8.dp))
-          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file", "Open a file", 13))
+          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("file-text", "Documents", 20), Triple("layers", "Presentations", 21), Triple("image", "Images", 22), Triple("film", "Video", 23), Triple("search", "Research", 24))
           items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
               row.forEach { (ic, label, id) ->
@@ -320,7 +320,11 @@ fun Home(st: AppState) {
                     0 -> st.openWin(Win("code", "code", "Code", "code"))
                     8 -> st.openWin(Win("shell", "shell", "Shell", "terminal"))
                     9 -> st.openWin(Win("browser", "browser", "Browser", "globe"))
-                    13 -> openFile.launch(arrayOf("*/*"))
+                    20 -> st.starter = "Write a well-structured document about "
+                    21 -> st.starter = "Make a presentation with real images and a clear design about "
+                    22 -> st.starter = "Create an image of "
+                    23 -> st.starter = "Trim or edit the video I attach: "
+                    24 -> st.starter = "Research this carefully with sources and write up what you find: "
                     1 -> st.toggleIncognito()
                     else -> { win = id; if (id == 3) winTab = 0 }
                   }
@@ -377,6 +381,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
   val list = rememberLazyListState()
   val gridAlpha by androidx.compose.animation.core.animateFloatAsState(if (toolsOpen) 0f else 1f, tween(300, easing = NxEase), label = "gi")
   var text by remember(c.id) { mutableStateOf(st.draftFor(c.id)) }
+  LaunchedEffect(st.starter) { st.starter?.let { text = it; st.starter = null } }
   LaunchedEffect(text) { st.setDraft(c.id, text) }
   val hello = remember(c.id) { Greetings.pick(st.store.name) }
   val total = c.msgs.sumOf { it.text.length }
@@ -421,12 +426,6 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
           items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2, c.msgs[i].role == "user") { Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
         }
         Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.bg, androidx.compose.ui.graphics.Color.Transparent))))
-      }
-    }
-    if (st.busy && (st.steps.isNotEmpty() || st.activity != null)) {
-      Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
-        st.steps.takeLast(4).forEach { Text("Used $it", color = p.muted, fontSize = 13.sp, maxLines = 1) }
-        st.activity?.let { Row(verticalAlignment = Alignment.CenterVertically) { PulseLogo(16.dp); Spacer(Modifier.width(8.dp)); Text(it, color = p.text, fontSize = 13.sp, maxLines = 1) } }
       }
     }
     st.error?.let { LaunchedEffect(it) { kotlinx.coroutines.delay(4000); if (st.error == it) st.error = null }; Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
@@ -517,15 +516,23 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
           if (bm != null) Image(bm, null, Modifier.size(120.dp).clip(rs(18)).pressable { openI(Docs.fromFile(ctxI, f)) }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
       }
-      if (body.isNotEmpty()) Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
+      var umenu by remember { mutableStateOf(false) }
+      if (body.isNotEmpty()) Box { Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.surface).pressableLong({ umenu = true }) { }.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(body, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = 8.dp))
+      }
+        DropdownMenu(umenu, { umenu = false }, shape = rs(18), containerColor = androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)) {
+          MenuRow("refresh-cw", "Resend", false) { umenu = false; Holder.s?.let { if (!it.busy) it.send(body) } }
+          MenuRow("copy", "Copy", false) { umenu = false; clip.setText(androidx.compose.ui.text.AnnotatedString(body)) }
+          MenuRow("share", "Share", false) { umenu = false; ctxI.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, body) }, "Share")) }
+        }
       }
     }
     return
   }
-  if (m.text.isEmpty() && live) { TypingDots(); return }
+  if (m.text.isEmpty() && m.trace.isEmpty() && live) { Row(verticalAlignment = Alignment.CenterVertically) { TypingDots(); Spacer(Modifier.width(8.dp)); Text(rememberVerb(Holder.s?.activity), color = p.muted, fontSize = 14.sp) }; return }
   Column {
+    if (m.trace.isNotEmpty()) TraceBlock(m.trace, live)
     val fileRe = remember { Regex("\\[\\[file:(.+?)]]") }
     val parts = remember(m.text) { m.text.split(fileRe).map { it.trim() } }
     val files = remember(m.text) { fileRe.findAll(m.text).map { it.groupValues[1] }.distinct().toList() }
@@ -1078,8 +1085,8 @@ fun FileCard(path: String) {
   if (f == null || !f.exists()) return
   val size = f.length().let { if (it < 1024) "$it B" else "${it / 1024} KB" }
   var saved by remember { mutableStateOf(false) }
-  Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).depth(6, rs(20)).clip(rs(20)).background(p.card).pressable { open(Docs.fromFile(ctx, f)) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(46.dp).clip(rs(14)).background(p.surface), contentAlignment = Alignment.Center) { Lucide(fileIcon(f.name), p.text, 24.dp) }
+  Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).depth(6, rs(20)).clip(rs(20)).background(androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.18f)).pressable { open(Docs.fromFile(ctx, f)) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(46.dp).clip(rs(14)).background(androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.34f)), contentAlignment = Alignment.Center) { Lucide(fileIcon(f.name), p.text, 24.dp) }
     Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
       Text(f.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -1101,7 +1108,8 @@ object Downloads {
       ctx.startActivity(android.content.Intent.createChooser(i, "Share " + f.name).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) { }
   }
-  fun save(ctx: android.content.Context, f: java.io.File): Boolean = try {
+  fun save(ctx: android.content.Context, f: java.io.File): Boolean { Holder.s?.notice = "Downloading " + f.name + "..."; val ok = saveNow(ctx, f); Holder.s?.notice = if (ok) "Saved " + f.name + " to Downloads" else "Couldn't save " + f.name; return ok }
+  private fun saveNow(ctx: android.content.Context, f: java.io.File): Boolean = try {
     if (android.os.Build.VERSION.SDK_INT >= 29) {
       val cv = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Downloads.DISPLAY_NAME, f.name)
@@ -1125,8 +1133,8 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
   var menu by remember { mutableStateOf(false) }
   var moveMenu by remember { mutableStateOf(false) }
-  val bg = when { selected -> p.accent.copy(alpha = 0.28f); c.id == st.current.id -> androidx.compose.ui.graphics.lerp(p.card, tone, 0.1f); else -> androidx.compose.ui.graphics.Color.Transparent }
-  Row(Modifier.fillMaxWidth().padding(start = indent.dp).clip(rs(14)).background(bg).pressableLong(onLong) { if (selecting) onToggle() else onOpen() }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+  val bg by androidx.compose.animation.animateColorAsState(when { selected -> androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.4f); c.id == st.current.id -> androidx.compose.ui.graphics.lerp(p.card, tone, 0.1f); else -> androidx.compose.ui.graphics.Color.Transparent }, tween(240, easing = NxEase), label = "rowbg")
+  Row(Modifier.fillMaxWidth().padding(start = (indent + 4).dp, end = 4.dp).clip(rs(14)).background(bg).pressableLong(onLong) { if (selecting) onToggle() else onOpen() }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
     if (selecting) Box(Modifier.size(22.dp).clip(rs(7)).background(if (selected) p.accent else androidx.compose.ui.graphics.lerp(p.card, tone, 0.2f)), contentAlignment = Alignment.Center) { if (selected) Lucide("check", p.onAccent, 14.dp) }
     else Lucide("message-square", p.muted, 18.dp)
     Spacer(Modifier.width(12.dp))
@@ -1150,5 +1158,56 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
         st.projects.forEach { pr -> MenuRow("folder", pr.name, false) { moveMenu = false; st.moveChat(c, pr.id) } }
       }
     }
+  }
+}
+
+
+@Composable
+fun rememberVerb(a: String?): String {
+  var i by remember { mutableStateOf(0) }
+  LaunchedEffect(a) { i = 0; while (true) { kotlinx.coroutines.delay(2200); i++ } }
+  val l = when (a) {
+    "Thinking" -> listOf("Thinking", "Checking", "Weighing options", "Putting it together")
+    "Weighing the result" -> listOf("Weighing the result", "Checking the output", "Fixing details", "Putting it together")
+    null -> listOf("Thinking")
+    else -> listOf(a)
+  }
+  return l[i % l.size]
+}
+
+/** The work Nexa did in this reply: each step opens to show what it ran and what came back. */
+@Composable
+fun TraceBlock(steps: List<Step>, live: Boolean) {
+  val p = LocalPal.current
+  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  var open by remember { mutableStateOf(false) }
+  val expanded = open || live
+  val openIdx = remember { mutableStateListOf<Int>() }
+  val verb = rememberVerb(Holder.s?.activity)
+  Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(18)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.07f)).animateContentSize(tween(320, easing = NxEase))) {
+    Row(Modifier.fillMaxWidth().pressable { if (!live) open = !open }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+      if (live) PulseLogo(16.dp) else Lucide("activity", p.muted, 16.dp)
+      Spacer(Modifier.width(10.dp))
+      Text(if (live) verb else steps.count { it.kind != "think" }.let { n -> if (n == 0) "Thought it through" else "Worked through " + n + (if (n == 1) " action" else " actions") }, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+      if (!live) Lucide("chevron-down", p.muted, 18.dp, Modifier.graphicsLayer { rotationZ = if (open) 180f else 0f })
+    }
+    if (expanded) steps.forEachIndexed { i, st ->
+      val on = i in openIdx
+      Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().pressable { if (st.detail.isNotBlank()) { if (on) openIdx.remove(i) else openIdx.add(i) } }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+          val ic = when (st.kind) { "shell" -> "terminal"; "web" -> "globe"; "think" -> "activity"; "tool" -> "plug"; else -> fileIcon(st.title.substringAfterLast(' ')) }
+          Lucide(ic, if (st.state == "err") DangerRed else p.muted, 16.dp)
+          Spacer(Modifier.width(10.dp))
+          Text(st.title, color = p.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+          if (st.state == "run") androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), color = p.muted, strokeWidth = 2.dp)
+          else if (st.detail.isNotBlank()) Lucide("chevron-down", p.muted, 16.dp, Modifier.graphicsLayer { rotationZ = if (on) 180f else 0f })
+        }
+        if (on) androidx.compose.foundation.text.selection.SelectionContainer {
+          Text(st.detail, color = p.text, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).heightIn(max = 240.dp).clip(rs(12)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.04f)).verticalScroll(rememberScrollState()).padding(10.dp))
+        }
+      }
+    }
+    Spacer(Modifier.height(4.dp))
   }
 }

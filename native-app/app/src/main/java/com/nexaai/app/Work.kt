@@ -9,8 +9,14 @@ import java.util.concurrent.TimeUnit
 /** The folder Nexa works in. Everything the shell, the editor and the AI's file tools touch lives here, and nothing outside it. */
 object Work {
   lateinit var root: File
+  private lateinit var base: Context
 
-  fun init(ctx: Context) { root = File(ctx.filesDir, "work").also { it.mkdirs() } }
+  fun init(ctx: Context) { base = ctx.applicationContext; root = File(ctx.filesDir, "work").also { it.mkdirs() } }
+
+  /** Each project has its own folder; chats outside projects share the general one. Nothing crosses between them. */
+  fun useProject(id: String) {
+    root = (if (id.isEmpty()) File(base.filesDir, "work") else File(base.filesDir, "work-projects/" + id.replace(Regex("[^A-Za-z0-9_-]"), "_"))).also { it.mkdirs() }
+  }
 
   /** Resolves a path inside the workspace, or null if it would leave it. */
   fun resolve(rel: String, base: File = root): File? {

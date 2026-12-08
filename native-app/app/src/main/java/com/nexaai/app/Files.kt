@@ -85,10 +85,28 @@ fun WebPane(url: String, modifier: Modifier = Modifier, html: String? = null, ho
       if (html == null && token != null) { settings.useWideViewPort = true; settings.loadWithOverviewMode = true; settings.userAgentString = DESKTOP_UA }
       settings.allowFileAccess = false
       settings.allowContentAccess = false
+      settings.javaScriptCanOpenWindowsAutomatically = true
+      settings.setSupportMultipleWindows(true)
+      settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
       var injected = token == null
+      webChromeClient = object : android.webkit.WebChromeClient() {
+        override fun onJsAlert(v: WebView, u: String?, m: String?, r: android.webkit.JsResult): Boolean { android.app.AlertDialog.Builder(v.context).setMessage(m).setPositiveButton("OK") { _, _ -> r.confirm() }.setOnCancelListener { r.cancel() }.show(); return true }
+        override fun onJsConfirm(v: WebView, u: String?, m: String?, r: android.webkit.JsResult): Boolean { android.app.AlertDialog.Builder(v.context).setMessage(m).setPositiveButton("OK") { _, _ -> r.confirm() }.setNegativeButton("Cancel") { _, _ -> r.cancel() }.setOnCancelListener { r.cancel() }.show(); return true }
+        override fun onCreateWindow(v: WebView, d: Boolean, u: Boolean, msg: android.os.Message): Boolean {
+          val t = WebView(v.context)
+          t.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(w: WebView, r: android.webkit.WebResourceRequest): Boolean { Browse.requests.add(r.url.toString()); Browse.openBrowser?.invoke(); w.post { w.destroy() }; return true }
+          }
+          (msg.obj as WebView.WebViewTransport).webView = t; msg.sendToTarget(); return true
+        }
+      }
       webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean {
-          val h = r.url.host ?: return html == null
+          val sc = r.url.scheme ?: return false
+          if (sc == "mailto" || sc == "tel") { try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, r.url).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }; return true }
+          if (sc != "http" && sc != "https") return false
+          val h = r.url.host ?: return false
+          if (html != null && h != "preview.local") { Browse.requests.add(r.url.toString()); Browse.openBrowser?.invoke(); return true }
           if (hosts != null && h !in hosts) { Browse.requests.add(r.url.toString()); Browse.openBrowser?.invoke(); return true }
           return false
         }
@@ -103,7 +121,7 @@ fun WebPane(url: String, modifier: Modifier = Modifier, html: String? = null, ho
       if (html != null) {
         val page = if (html.contains("viewport", true)) html else "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" + html
         var loaded = false
-        addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ -> if (!loaded && b - t > 0) { loaded = true; loadDataWithBaseURL(null, page, "text/html", "utf-8", null) } }
+        addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ -> if (!loaded && b - t > 0) { loaded = true; loadDataWithBaseURL("https://preview.local/", page, "text/html", "utf-8", null) } }
       } else loadUrl(url)
     }
   }, onRelease = { it.destroy() })
