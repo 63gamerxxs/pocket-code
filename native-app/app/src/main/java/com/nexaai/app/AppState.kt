@@ -66,7 +66,11 @@ class AppState(val store: Store, private val app: Context) {
   var codeTarget by mutableStateOf<String?>(null)
   private val localAllowed = HashSet<String>()
   fun openWin(w: Win) { if (wins.none { it.id == w.id }) wins.add(w) }
-  fun closeWin(id: String) { wins.removeAll { it.id == id } }
+  fun closeWin(id: String) { wins.removeAll { it.id == id }; closing.remove(id) }
+  val closing = mutableStateListOf<String>()
+  /** A button that opens a window also closes it: with the closing animation when it is already open. */
+  fun toggleWin(w: Win) { if (wins.any { it.id == w.id }) { if (w.id !in closing) closing.add(w.id) } else openWin(w) }
+  fun projectOf(c: Chat) = projects.firstOrNull { it.id == c.project }
   fun view(d: Doc) = openWin(Win("doc:" + d.title + ":" + d.hashCode(), "doc", d.title, "file", d))
   init { Work.init(app) }
   fun toggleIncognito() {
@@ -217,6 +221,7 @@ class AppState(val store: Store, private val app: Context) {
     for (i in chats.indices) if (chats[i].project == pr.id) chats[i] = chats[i].copy(project = "")
     if (current.project == pr.id) current = current.copy(project = ""); persist()
   }
+  fun deleteMany(ids: List<String>) { val cur = current.id; chats.removeAll { it.id in ids }; if (cur in ids) newChat(""); persist() }
   fun moveChat(c: Chat, project: String) { val n = c.copy(project = project); val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = n; if (current.id == c.id) current = n; persist() }
   fun open(c: Chat) { if (!busy) { current = c; error = null; incognito = false; stash = null } }
   fun delete(c: Chat) {

@@ -101,7 +101,7 @@ fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
     val x = lerp(o.left, tx, f.value); val y = lerp(o.top, ty, f.value); val w = lerp(o.width, tw, f.value); val h = lerp(o.height, th, f.value)
     val danger = c.yes.equals("Delete", true) || c.yes.equals("Remove", true)
     val bg = androidx.compose.ui.graphics.lerp(if (danger) androidx.compose.ui.graphics.lerp(p.card, DangerRed, 0.22f) else p.accent, p.card, ((f.value - 0.25f) / 0.6f).coerceIn(0f, 1f))
-    Box(Modifier.offset { IntOffset(x.toInt(), y.toInt()) }.size(with(LocalDensity.current) { w.toDp() }, with(LocalDensity.current) { h.toDp() }).graphicsLayer { shadowElevation = 40f * f.value; shape = androidx.compose.foundation.shape.RoundedCornerShape((18f + 10f * f.value) * d); clip = true }.background(bg)) {
+    Box(Modifier.offset { IntOffset(x.toInt(), y.toInt()) }.size(with(LocalDensity.current) { w.toDp() }, with(LocalDensity.current) { h.toDp() }).graphicsLayer { alpha = (f.value * 4f).coerceIn(0f, 1f); shadowElevation = 40f * f.value; shape = androidx.compose.foundation.shape.RoundedCornerShape((18f + 10f * f.value) * d); clip = true }.background(bg)) {
       Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).graphicsLayer { alpha = (1f - f.value * 3f).coerceIn(0f, 1f) }, verticalAlignment = Alignment.CenterVertically) {
         Lucide(if (danger) "trash" else "check", if (danger) DangerRed else Color.White, 20.dp)
         if (o.width > 110 * d) { Spacer(Modifier.width(12.dp)); Text(c.yes, color = if (danger) DangerRed else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1) }

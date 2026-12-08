@@ -1,10 +1,12 @@
 package com.nexaai.app
 
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -98,21 +100,26 @@ fun Modifier.enter(delayMs: Int = 0, dxDp: Float = 0f, dyDp: Float = 0f): Modifi
   }
 }
 
-/** A click that lights up a rounded highlight while held and fades it out on release. No resizing. */
-fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
+object RootOrigin { var x = 0f; var y = 0f }
+
+fun Modifier.pressable(onClick: () -> Unit): Modifier = pressableLong(null, onClick)
+
+/** A click (and optional long press) that lights up a rounded highlight while held and fades it out on release. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun Modifier.pressableLong(onLong: (() -> Unit)?, onClick: () -> Unit): Modifier = composed {
   val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   val pressed by src.collectIsPressedAsState()
   val hl by androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f, androidx.compose.animation.core.tween(if (pressed) 100 else 280, easing = NxEase), label = "hl")
   val p = LocalPal.current
   var co by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
-  this.androidx_onPlaced { co = it }
+  this.onPlaced { co = it }
     .drawBehind {
-      if (hl > 0.01f) { val ins = 3.dp.toPx(); val r = minOf((size.minDimension - ins * 2) / 2f, 16.dp.toPx()); drawRoundRect(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.22f).copy(alpha = hl), topLeft = Offset(ins, ins), size = Size(size.width - ins * 2, size.height - ins * 2), cornerRadius = CornerRadius(r, r)) }
+      if (hl > 0.01f) { val ins = 3.dp.toPx(); val r = minOf((size.minDimension - ins * 2) / 2f, 16.dp.toPx()); drawRoundRect((if (p.dark) Color.White else Color.Black).copy(alpha = 0.12f * hl), topLeft = Offset(ins, ins), size = Size(size.width - ins * 2, size.height - ins * 2), cornerRadius = CornerRadius(r, r)) }
     }
-    .clickable(interactionSource = src, indication = null) {
-      co?.takeIf { it.isAttached }?.let { c -> val o = c.positionOnScreen(); LastTap.rect = androidx.compose.ui.geometry.Rect(o.x, o.y, o.x + c.size.width, o.y + c.size.height) }
+    .combinedClickable(interactionSource = src, indication = null, onLongClick = onLong, onClick = {
+      co?.takeIf { it.isAttached }?.let { c -> val o = c.positionOnScreen(); LastTap.rect = androidx.compose.ui.geometry.Rect(o.x - RootOrigin.x, o.y - RootOrigin.y, o.x - RootOrigin.x + c.size.width, o.y - RootOrigin.y + c.size.height) }
       onClick()
-    }
+    })
 }
 
 /** Text field colours with no outline: a soft filled box that follows the theme. */

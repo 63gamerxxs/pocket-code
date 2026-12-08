@@ -72,6 +72,8 @@ object Docs {
 
 /** A web page inside the app. With [html] it shows that markup, otherwise [url]. [hosts] limits where links may go. */
 @SuppressLint("SetJavaScriptEnabled")
+const val DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
 @Composable
 fun WebPane(url: String, modifier: Modifier = Modifier, html: String? = null, hosts: Set<String>? = null, token: String? = null) {
   val p = LocalPal.current
@@ -80,13 +82,15 @@ fun WebPane(url: String, modifier: Modifier = Modifier, html: String? = null, ho
       setBackgroundColor(if (html != null) android.graphics.Color.WHITE else android.graphics.Color.argb(255, (p.bg.red * 255).toInt(), (p.bg.green * 255).toInt(), (p.bg.blue * 255).toInt()))
       settings.javaScriptEnabled = true
       settings.domStorageEnabled = true
+      if (html == null && token != null) { settings.useWideViewPort = true; settings.loadWithOverviewMode = true; settings.userAgentString = DESKTOP_UA }
       settings.allowFileAccess = false
       settings.allowContentAccess = false
       var injected = token == null
       webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean {
           val h = r.url.host ?: return html == null
-          return hosts != null && h !in hosts
+          if (hosts != null && h !in hosts) { Browse.requests.add(r.url.toString()); Browse.openBrowser?.invoke(); return true }
+          return false
         }
         override fun onPageFinished(v: WebView, u: String?) {
           if (!injected && token != null) {

@@ -18,6 +18,8 @@ object Browse {
   val log = mutableStateListOf<BrowseEntry>()
   /** Pages the AI wants shown in a browser tab; the browser window picks these up. */
   val requests = mutableStateListOf<String>()
+  /** Set by the home screen so any web view can ask for the browser window to open. */
+  var openBrowser: (() -> Unit)? = null
   private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
 
   private fun get(url: String): String {
