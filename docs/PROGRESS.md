@@ -23,3 +23,14 @@
 - Batch B: step trace in chat (saved per message), foreground service while working, project workspaces, palette from background, long-press menu on user messages, download toast.
 - Batch C: GitHub sign-in (token, Skip), `render` tool with local/GitHub choice and warnings, GitHub Actions runner (private repo `nexa-render`), CLI plugins (pip/npm names verified on PyPI/npm; graphify preset from safishamsi/graphify `skills/graphify`).
 - Not verified on a device. Open: image rendering tool, slides with embedded images, iOS-style icon rebuild.
+
+## 2026-12-08 evening (branch nexa-ui-v4, run 48036363935)
+- Workspace window replaces Code & files: create/rename/copy/cut/paste/delete/zip/extract/info (EXIF, media metadata), import any file, open any file type (text editor, viewers, archive panel, open with another app). Global "All workspaces" window (navbar button) lists General plus one folder per project; projects never share files.
+- Dock: jelly pop in/out (uniform scale only), staggered item pop, drag settles to an edge, lifts smoothly above the keyboard.
+- Project rows have the same three-dot menu as chats; chat row selection is taller; composer halo removed; any button now gives the confirm animation a start position.
+- convert_file tool (txt/md/csv/json/html to pdf/docx, docx/pptx to txt, image formats, image to pdf, audio extract to m4a, zip extract). mp3 and Office formats need the GitHub runner.
+- Browser downloads prompt "Add to workspace?" with General/project choices.
+- AI web access: tools always on; every link checked with VirusTotal first (needs a free API key in Tools, Link safety); blocked links tell the AI to choose another site. Lookups open in the Browser window and are logged.
+- Skills and plugins search also searches the web (GitHub repos).
+- Effort now adds a reasoning directive to the system prompt as well as sending reasoning_effort.
+- Not verified on a device.
