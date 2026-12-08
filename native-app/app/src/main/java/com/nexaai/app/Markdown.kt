@@ -41,7 +41,7 @@ private val bulletRe = Regex("^(\\s*)[-*+]\\s+(.*)$")
 private val numRe = Regex("^(\\s*)(\\d+)[.)]\\s+(.*)$")
 private val ruleRe = Regex("^\\s*([-*_])(\\s*\\1){2,}\\s*$")
 private val sepRe = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
-private val inlineRe = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`|\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)|(?<![\\w*])\\*([^*\\n]+?)\\*(?![\\w*])")
+private val inlineRe = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`|\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)|(?<![\\w*])\\*([^*\\n]+?)\\*(?![\\w*])|(?<![\\w(\\]])(https?://[^\\s<>)\\]]*[^\\s<>)\\].,;:!?'\"])")
 private val brRe = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
 
 private fun cells(l: String): List<String> = l.trim().removePrefix("|").removeSuffix("|").split("|").map { it.trim().replace(brRe, "\n") }
@@ -87,7 +87,8 @@ private fun inline(s: String, p: Pal): AnnotatedString = buildAnnotatedString {
     when {
       m.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groupValues[1]) }
       m.groups[2] != null -> { val st = length; withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)) { append(m.groupValues[2]) }; addStringAnnotation("code", "1", st, length) }
-      m.groups[3] != null -> withLink(LinkAnnotation.Url(m.groupValues[4], TextLinkStyles(SpanStyle(color = p.accent, textDecoration = TextDecoration.Underline)))) { append(m.groupValues[3]) }
+      m.groups[3] != null -> withLink(LinkAnnotation.Clickable(m.groupValues[4], TextLinkStyles(SpanStyle(color = p.accent, textDecoration = TextDecoration.Underline))) { Browse.requests.add(m.groupValues[4]); Browse.openBrowser?.invoke() }) { append(m.groupValues[3]) }
+      m.groups[6] != null -> withLink(LinkAnnotation.Clickable(m.groupValues[6], TextLinkStyles(SpanStyle(color = p.accent, textDecoration = TextDecoration.Underline))) { Browse.requests.add(m.groupValues[6]); Browse.openBrowser?.invoke() }) { append(m.groupValues[6]) }
       else -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[5]) }
     }
     last = m.range.last + 1

@@ -465,7 +465,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     } else {
       Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-          items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2, c.msgs[i].role == "user") { Bubble(c.msgs[i], st.busy && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
+          items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2, c.msgs[i].role == "user") { Bubble(c.msgs[i], st.busyHere && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
         }
         Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.bg, androidx.compose.ui.graphics.Color.Transparent))))
       }
@@ -525,11 +525,11 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         } catch (e: Exception) { st.notice = "Voice input isn't available on this phone" }
       }, contentAlignment = Alignment.Center) { Lucide("mic", p.text, 22.dp) }
       Spacer(Modifier.width(6.dp))
-      val ready = st.busy || text.isNotBlank() || st.pending.isNotEmpty()
+      val ready = st.busyHere || text.isNotBlank() || st.pending.isNotEmpty()
       Box(Modifier.size(44.dp).clip(rs(48)).background(androidx.compose.animation.animateColorAsState(if (ready) p.accent else p.muted.copy(alpha = 0.35f), tween(260, easing = NxEase), label = "sendbg").value).pressable {
-        if (st.busy) st.stop() else if (ready) { st.send(text); text = "" }
+        if (st.busyHere) st.stop() else if (st.busy && ready) st.notice = "Nexa is still working in another chat" else if (ready) { st.send(text); text = "" }
       }, contentAlignment = Alignment.Center) {
-        AnimatedContent(st.busy, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(300, easing = NxEase), initialScale = 0.4f)) togetherWith (fadeOut(tween(110)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.4f)) }, label = "send") { b ->
+        AnimatedContent(st.busyHere, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(300, easing = NxEase), initialScale = 0.4f)) togetherWith (fadeOut(tween(110)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.4f)) }, label = "send") { b ->
           if (b) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent)) else Lucide("arrow-up", if (ready) p.onAccent else p.card, 22.dp)
         }
       }
