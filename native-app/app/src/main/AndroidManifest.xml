@@ -5,8 +5,6 @@
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
-  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
   <uses-permission android:name="android.permission.FLASHLIGHT"/>
   <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
@@ -17,7 +15,10 @@
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="nexaai"/></intent-filter>
     </activity>
       <service android:name=".KeepAlive" android:exported="false" android:foregroundServiceType="dataSync"/>
-    <service android:name=".OverlayService" android:exported="false" android:foregroundServiceType="microphone|dataSync"/>
+    <activity android:name=".AssistActivity" android:exported="true" android:theme="@style/Theme.Nexa.Assist" android:launchMode="singleTask" android:taskAffinity="" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" android:label="Nexa">
+      <intent-filter><action android:name="android.intent.action.ASSIST"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.VOICE_COMMAND"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+    </activity>
     <service android:name=".NexaAssistService" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">
       <meta-data android:name="android.voice_interaction" android:resource="@xml/assistant"/>
       <intent-filter><action android:name="android.service.voice.VoiceInteractionService"/></intent-filter>
@@ -25,10 +26,6 @@
     <service android:name=".NexaAssistSessionService" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION"/>
     <service android:name=".NexaRecognitionStub" android:exported="true">
       <intent-filter><action android:name="android.speech.RecognitionService"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
-    </service>
-    <service android:name=".NexaAccess" android:exported="false" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="Nexa screen reading">
-      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
-      <meta-data android:name="android.accessibilityservice" android:resource="@xml/a11y_config"/>
     </service>
     <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
       <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />

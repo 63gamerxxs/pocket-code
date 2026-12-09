@@ -501,7 +501,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
     }
     val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-    val inputBg = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.09f)
+    val inputBg = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.09f).copy(alpha = 0.6f)
     val btnBg = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.2f)
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).clip(rs(28)).background(inputBg).animateContentSize(tween(420, easing = NxEase), alignment = Alignment.BottomCenter).padding(10.dp), verticalAlignment = Alignment.Bottom) {
       var menu by remember { mutableStateOf(false) }
@@ -1363,8 +1363,8 @@ fun LinkSafetyPanel(st: AppState) {
     Spacer(Modifier.height(14.dp))
     Text("Safety checks", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     Text("Before Nexa opens any web page it checks the link with VirusTotal. If a link is flagged, Nexa picks a different site. This needs a free VirusTotal API key from virustotal.com (your profile, API key).", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Switch(on, { on = it }) }
-    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text("Ask before running commands and tools", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Switch(ask, { ask = it }) }
+    Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Switch(on, { on = it; st.saveVt(key, it) }) }
+    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text("Ask before running commands and tools", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Switch(ask, { ask = it; st.saveAsk(it) }) }
     Spacer(Modifier.height(8.dp))
     Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(horizontal = 18.dp, vertical = 14.dp)) {
       if (key.isEmpty()) Text("VirusTotal API key", color = p.muted, fontSize = 15.sp)
@@ -1396,46 +1396,4 @@ fun DownloadPrompt(st: AppState, modifier: Modifier) {
 
 
 @Composable
-fun AssistantPanel(st: AppState) {
-  val p = LocalPal.current
-  val ctx = androidx.compose.ui.platform.LocalContext.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-  var tick by remember { mutableStateOf(0) }
-  val mic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { tick++ }
-  val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
-  DisposableEffect(lifecycle) { val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++ }; lifecycle.addObserver(o); onDispose { lifecycle.removeObserver(o) } }
-  val overlayOk = remember(tick) { android.provider.Settings.canDrawOverlays(ctx) }
-  val micOk = remember(tick) { ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED }
-  val a11yOk = remember(tick) { NexaAccess.enabled }
-  fun row(t: String, ok: Boolean, action: String, go: () -> Unit) = @Composable {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) { Text(t, color = p.text, fontSize = 15.sp); Text(if (ok) "On" else "Off", color = p.muted, fontSize = 12.sp) }
-      if (!ok) Text(action, color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { go() }.padding(horizontal = 16.dp, vertical = 9.dp))
-    }
-  }
-  Column {
-    Box(Modifier.size(52.dp).clip(rs(18)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)), contentAlignment = Alignment.Center) { Lucide("mic", p.text, 28.dp) }
-    Spacer(Modifier.height(14.dp))
-    Text("Assistant", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-    Text("A floating button that works over other apps. Tap it to type or speak. Nexa can set alarms and timers, open apps, draft calls and messages, give directions, change volume, and research things for you. With screen reading on, it also sees the text on the screen you were looking at.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
-    row("Show over other apps", overlayOk, "Allow") { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }()
-    row("Microphone", micOk, "Allow") { mic.launch(android.Manifest.permission.RECORD_AUDIO) }()
-    row("Screen reading (reads only when you open the button)", a11yOk, "Turn on") { st.confirm("Screen reading and Back button", "Nexa will use Android's Accessibility service for two things only. First, to read the text on your screen when you open the floating Nexa panel with Screen on, so it can answer about what you see. That text is sent to your AI provider with your message. Password fields are skipped. Second, to notice when you hold the Back button so Nexa can open. Nexa does not read your screen in the background, store it, record anything you type, or use it for anything else. You can turn it off in Android settings at any time.", "Agree and continue") { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }()
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text("Floating button", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
-      Switch(st.assistOn && overlayOk, { on -> if (on && !overlayOk) ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) else { st.saveAssist(on); if (on) OverlayService.start(ctx) else OverlayService.stop(ctx) } })
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) { Text("Hey Nexa", color = p.text, fontSize = 16.sp); Text("Say it to wake Nexa. Uses the microphone and some battery while on. Needs the floating button and microphone.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
-      Switch(st.wakeOn && st.assistOn && micOk, { on -> if (on && !micOk) mic.launch(android.Manifest.permission.RECORD_AUDIO) else if (on && !st.assistOn) st.notice = "Turn on the floating button first" else if (on) st.confirm("Hey Nexa", "While this is on, Nexa listens with the microphone all the time for the words Hey Nexa. Android's speech recognition does the listening, which may be processed by your speech provider such as Google. Nexa does not record or store audio. A notification stays visible and the battery drains faster. You can turn it off here at any time.", "Turn on") { st.saveWake(true) } else st.saveWake(false) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) { Text("Hold the back button", color = p.text, fontSize = 16.sp); Text("Holding Back opens Nexa. Works with the three-button navigation bar and needs Screen reading on. Gesture navigation has no back button to hold.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) { Text("Default assistant", color = p.text, fontSize = 16.sp); Text("Pick Nexa as your digital assistant so your phone's own assistant gesture opens it.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
-      Text("Choose", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { try { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS)) } catch (e: Exception) { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } }.padding(horizontal = 16.dp, vertical = 9.dp))
-    }
-    TextButton({ st.assistDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }
-  }
-}
+fun AssistantPanel(st: AppState) { AssistantSettings(st) }

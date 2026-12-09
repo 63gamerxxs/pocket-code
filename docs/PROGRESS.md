@@ -64,3 +64,12 @@
 - Added: in-app report button under every reply (Play AI-generated content policy), Accessibility prominent disclosure and consent, Hey Nexa disclosure, legal/safety limits in the system prompt.
 - store/listing.md: Play Console declarations (accessibility, overlay, foreground services, assistant, data safety) and risks.
 - New tools: make_image (canvas layouts), make_chart, make_spreadsheet (xlsx with formulas, verified in openpyxl and LibreOffice), files_edit, files_search.
+
+## Assistant rebuilt (Siri / Google Assistant style)
+- Removed the floating button, the overlay window and the Accessibility service (and their permissions). Biggest Play removal and Play Protect risks gone.
+- Nexa is now a real digital assistant (VoiceInteractionService plus an ASSIST activity). Hold home / the assistant gesture shows a translucent bottom panel over the current app: animated orb, listening transcript, scrollable answer card with a maximum height, text field, Screen on/off chip, open-in-Nexa, close (X, swipe down, tap outside, Back).
+- Screen text comes from Android's assist data (needs Use text from screen). Hey Nexa runs inside the assistant service.
+- Voice: one recognizer, no auto relisten, reply spoken once; tap the orb to stop or talk again.
+- Settings, Assistant: default-assistant status, button to the Android picker, Try it now, switches that actually turn off.
+- Safety toggles now apply instantly. Message box background made translucent.
+- Privacy policy and Play notes updated to match.

@@ -127,14 +127,16 @@ fun BehaviorTab(st: AppState) {
 
 /** Reads Nexa's replies aloud. */
 object Speaker {
+  var speaking by androidx.compose.runtime.mutableStateOf(false)
+  private val main = android.os.Handler(android.os.Looper.getMainLooper())
   private var tts: android.speech.tts.TextToSpeech? = null
   private var ready = false
   private var queued: String? = null
   fun clean(t: String) = t.replace(Regex("\\[\\[img:.+?]]"), "").replace(Regex("```[\\s\\S]*?```"), " code omitted. ").replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1").replace(Regex("https?://\\S+"), "link").replace(Regex("[*_#`>|]"), "").replace(Regex("\\s+"), " ").trim()
   fun say(ctx: android.content.Context, text: String) {
     val t = clean(text).take(3500); if (t.isEmpty()) return
-    if (tts == null) { queued = t; tts = android.speech.tts.TextToSpeech(ctx.applicationContext) { s -> if (s == android.speech.tts.TextToSpeech.SUCCESS) { ready = true; tts?.language = java.util.Locale.getDefault(); queued?.let { tts?.speak(it, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "r"); queued = null } } } }
+    if (tts == null) { queued = t; tts = android.speech.tts.TextToSpeech(ctx.applicationContext) { s -> if (s == android.speech.tts.TextToSpeech.SUCCESS) { ready = true; tts?.language = java.util.Locale.getDefault(); tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() { override fun onStart(id: String?) { main.post { speaking = true } }; override fun onDone(id: String?) { main.post { speaking = false } }; @Deprecated("old") override fun onError(id: String?) { main.post { speaking = false } } }); queued?.let { tts?.speak(it, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "r"); queued = null } } } }
     else if (ready) tts?.speak(t, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "r") else queued = t
   }
-  fun stop() { queued = null; try { tts?.stop() } catch (e: Exception) { } }
+  fun stop() { queued = null; speaking = false; try { tts?.stop() } catch (e: Exception) { } }
 }

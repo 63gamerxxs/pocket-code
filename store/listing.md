@@ -37,14 +37,14 @@ Phone screenshots (at least 2), a 512×512 icon (the launcher icon works), and a
 3. Declare AI-generated content and fill the Data safety form with the answers above.
 
 
-## Play Console declarations (required for the permissions Nexa uses)
-- **Accessibility API declaration:** Nexa is an AI assistant, not an accessibility tool for disabilities. Google reviews this closely and often rejects non-accessibility use. Core purpose to state: optional screen text for the floating assistant, and Back-button long press to open it. The in-app prominent disclosure and consent screen is built (Tools, Assistant, Screen reading). Record a short demo video showing the disclosure, the setting being turned on, and the feature. If the declaration is refused, ship a build without NexaAccess (and the Back-hold feature) or without the service in the manifest.
-- **Display over other apps (SYSTEM_ALERT_WINDOW):** floating assistant button and panel. Explain it is user-enabled and off by default.
-- **Foreground services:** dataSync (keeps a task running while you use other apps) and microphone (Hey Nexa wake phrase, only when the user turns it on). Provide a demo video of each. Note that Android 15 limits dataSync services to about 6 hours.
-- **Voice interaction / assistant role:** the app can be picked as the default digital assistant by the user.
+## Play Console declarations
+- **No Accessibility service, no draw-over-apps permission.** Nexa opens as the phone's digital assistant (VoiceInteractionService). Screen text comes from Android's own assist data when the user holds home, so none of the high-risk permissions Play reviews most strictly are used.
+- **Foreground service:** dataSync only (keeps a task running while the user uses other apps). Provide a short demo video. Android 15 limits dataSync services to about 6 hours.
+- **Voice interaction / assistant role:** user-selected in Android settings. Describe the feature and show the picker in a demo video.
 - **Microphone permission:** voice input and Hey Nexa; audio is handled by Android speech recognition, not stored by Nexa.
-- **AI-generated content policy:** the app has an in-app way to report a reply (flag icon under each reply, opens an email to the developer). Describe it in the form.
-- **Data safety:** also declare Audio (processed by the device speech service, not collected), Web addresses sent to VirusTotal when the user turns on link safety, and App activity sent to the user's chosen AI provider. Nothing is collected by the developer.
-- **Content rating:** AI chat that can generate unmoderated user content; answer the questionnaire accordingly.
+- **AI-generated content policy:** each reply has a flag icon that opens an email report to the developer. Describe it in the form.
+- **Data safety:** declare Audio (processed by the device speech service, not collected), Web addresses sent to VirusTotal when link safety is on, and App activity sent to the user's chosen AI provider. Nothing is collected by the developer.
+- **Content rating:** AI chat that can generate user-directed content; answer the questionnaire accordingly.
 - **Target audience:** 13 and over. Do not opt into Families.
-- **Trademarks:** check that the name "Nexa" and the logo are not already registered in your category before you publish; "Nexa" is a common name used by other products.
+- **Trademarks:** check that the name "Nexa" and the logo are not already registered in your category before publishing.
+- **Play Protect warnings on test installs:** the CI APK is signed with a debug key and not from Play, so Android may warn about an unknown developer. Removing Accessibility and overlay access removes the main heuristics that flag assistant apps. A release signing key and Play internal testing remove the warning completely.

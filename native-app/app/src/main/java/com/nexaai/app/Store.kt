@@ -49,6 +49,7 @@ class Store(ctx: Context) {
   var personaAnswers: String get() = p.getString("pAns", Personas[0].answers)!!; set(v) = p.edit().putString("pAns", v).apply()
   var voiceReply: Boolean get() = p.getBoolean("voiceReply", false); set(v) = p.edit().putBoolean("voiceReply", v).apply()
   var researchWin: Boolean get() = p.getBoolean("researchWin", true); set(v) = p.edit().putBoolean("researchWin", v).apply()
+  var assistScreen: Boolean get() = p.getBoolean("assistScreen", true); set(v) = p.edit().putBoolean("assistScreen", v).apply()
   var wakeOn: Boolean get() = p.getBoolean("wakeOn", false); set(v) = p.edit().putBoolean("wakeOn", v).apply()
   var assistOn: Boolean get() = p.getBoolean("assistOn", false); set(v) = p.edit().putBoolean("assistOn", v).apply()
   var nameAsked: Boolean get() = p.getBoolean("nameAsked", false); set(v) = p.edit().putBoolean("nameAsked", v).apply()

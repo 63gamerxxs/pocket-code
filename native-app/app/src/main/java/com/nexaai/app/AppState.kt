@@ -37,8 +37,8 @@ class AppState(val store: Store, private val app: Context) {
   val trace = mutableStateListOf<Step>()
   var starter by mutableStateOf<String?>(null)
   var assistDialog by mutableStateOf(false)
-  var assistOn by mutableStateOf(store.assistOn)
-  fun saveAssist(on: Boolean) { store.assistOn = on; assistOn = on }
+  var assistScreen by mutableStateOf(store.assistScreen)
+  fun saveAssistScreen(v: Boolean) { store.assistScreen = v; assistScreen = v }
   var dl by mutableStateOf<java.io.File?>(null)
   var vtDialog by mutableStateOf(false)
   var vtKey by mutableStateOf(store.vtKey)
@@ -159,7 +159,7 @@ class AppState(val store: Store, private val app: Context) {
   var wakeOn by mutableStateOf(store.wakeOn)
   var researchWin by mutableStateOf(store.researchWin)
   var speakNext = false
-  fun saveWake(v: Boolean) { store.wakeOn = v; wakeOn = v; if (v) OverlayService.wake(app, true) else OverlayService.wake(app, false) }
+  fun saveWake(v: Boolean) { store.wakeOn = v; wakeOn = v; NexaAssistService.wakeChanged() }
   fun saveResearchWin(v: Boolean) { store.researchWin = v; researchWin = v }
   fun choose(v: String?) { choice?.answer?.complete(v) }
   fun savePersona(id: String, acts: String, ans: String) { store.personaPreset = id; store.personaActs = acts; store.personaAnswers = ans; personaPreset = id; personaActs = acts; personaAnswers = ans }
@@ -686,7 +686,7 @@ class AppState(val store: Store, private val app: Context) {
         speakNext = false
         if (researchWin && !incognito && error == null && Browse.log.size >= logStart) {
           val urls = Browse.log.drop(logStart).filter { it.kind == "Visit" }.map { it.target }.distinct().filter { Safety.privateBlock(it) == null }.take(4)
-          if (urls.isNotEmpty()) { if (AppFlags.fg) { Browse.requests.add(urls.first()); Browse.openBrowser?.invoke() } else OverlayService.research(app, urls) }
+          if (urls.isNotEmpty()) { if (AppFlags.fg) { Browse.requests.add(urls.first()); Browse.openBrowser?.invoke() } else { Browse.requests.add(urls.first()); Notify.done(app, "Nexa finished researching", "Read " + urls.size + " page(s). Open Nexa to see them.") } }
         }
         if (notifyOn && !AppFlags.fg) Notify.done(app, "Nexa finished", gen().msgs.lastOrNull()?.text.orEmpty().ifBlank { "Your reply is ready" })
       }
