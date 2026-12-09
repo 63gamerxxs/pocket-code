@@ -43,3 +43,9 @@
 - Floating assistant (Tools, Assistant): overlay button with text and voice, optional screen reading through an accessibility service, spoken replies after voice questions.
 - Compose BOM raised to 2024.12.01 to address the focus crash (ActiveParent with no focused child); not verified on a device.
 - Not done: the floating browser window popping up after research.
+
+## PowerPoint rebuild
+- Replaced the hand-rolled OOXML deck with `PptxWriter.java` on top of a valid template (`assets/template.pptx`).
+- Layouts: title, section, bullets (+image), image, quote, cards. Themes: midnight, light, ocean, sunset, forest, paper.
+- Images from workspace paths or URLs (cover-cropped, re-encoded to png/jpeg when needed).
+- Verified locally: opens in python-pptx, renders through LibreOffice to PDF for both dark and light themes.

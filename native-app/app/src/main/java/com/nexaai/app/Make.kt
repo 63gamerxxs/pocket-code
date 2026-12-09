@@ -21,49 +21,51 @@ object Make {
   }
 
   // ---------------------------------------------------------------- PowerPoint
-  fun presentation(out: File, title: String, slides: JSONArray): String {
-    val n = slides.length().coerceAtLeast(1)
-    val ns = "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\""
-    fun run(t: String, sz: Int, bold: Boolean, color: String) = "<a:r><a:rPr lang=\"en-US\" sz=\"$sz\" b=\"${if (bold) 1 else 0}\"><a:solidFill><a:srgbClr val=\"$color\"/></a:solidFill></a:rPr><a:t>${esc(t)}</a:t></a:r>"
-    fun box(id: Int, name: String, x: Long, y: Long, w: Long, h: Long, paras: String) =
-      "<p:sp><p:nvSpPr><p:cNvPr id=\"$id\" name=\"$name\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"$x\" y=\"$y\"/><a:ext cx=\"$w\" cy=\"$h\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\"><a:normAutofit/></a:bodyPr><a:lstStyle/>$paras</p:txBody></p:sp>"
-    fun slideXml(t: String, bullets: List<String>, first: Boolean): String {
-      val titleP = "<a:p>${run(t, if (first) 4400 else 3600, true, if (first) "FFFFFF" else "1A1A2E")}</a:p>"
-      val body = bullets.joinToString("") { "<a:p><a:pPr marL=\"342900\" indent=\"-342900\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/></a:pPr>${run(it, 2400, false, "333333")}</a:p>" }
-      val bg = if (first) "<p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"1A1A2E\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>" else ""
-      val sp = if (first) box(2, "Title", 685800, 2286000, 7772400, 1500000, titleP) + (if (bullets.isNotEmpty()) box(3, "Subtitle", 685800, 3900000, 7772400, 1200000, bullets.joinToString("") { "<a:p>${run(it, 2400, false, "B9B9D0")}</a:p>" }) else "")
-      else box(2, "Title", 457200, 342900, 8229600, 1000000, titleP) + box(3, "Body", 457200, 1500000, 8229600, 4800000, body)
-      return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sld $ns><p:cSld>$bg<p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>$sp</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"
+  fun presentation(out: File, title: String, slides: JSONArray, ctx: android.content.Context, theme: String = "midnight", resolve: (String) -> File? = { null }): String {
+    fun strs(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }
+    fun loadImage(ref: String): PptxWriter.Img? {
+      if (ref.isBlank()) return null
+      return try {
+        val bytes: ByteArray = if (ref.startsWith("http://") || ref.startsWith("https://")) {
+          if (Safety.privateBlock(ref) != null) return null
+          val c = java.net.URL(ref).openConnection() as java.net.HttpURLConnection
+          c.connectTimeout = 15000; c.readTimeout = 20000; c.setRequestProperty("User-Agent", "Nexa/1.0")
+          c.inputStream.use { it.readBytes().also { b -> if (b.size > 15_000_000) return null } }
+        } else (resolve(ref) ?: return null).takeIf { it.isFile }?.readBytes() ?: return null
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0) return null
+        val mime = o.outMimeType.orEmpty()
+        val im = PptxWriter.Img(); im.w = o.outWidth; im.h = o.outHeight
+        // PowerPoint is happiest with png/jpeg; re-encode anything else (webp, gif, bmp).
+        if (mime == "image/png") { im.data = bytes; im.ext = "png" }
+        else if (mime == "image/jpeg") { im.data = bytes; im.ext = "jpg" }
+        else { val bm = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null; val bo = java.io.ByteArrayOutputStream(); bm.compress(Bitmap.CompressFormat.PNG, 100, bo); im.data = bo.toByteArray(); im.ext = "png" }
+        im
+      } catch (e: Exception) { null }
     }
-    val parts = ArrayList<Pair<String, String>>()
-    val ct = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/><Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/><Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/><Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>")
-    for (i in 1..n) ct.append("<Override PartName=\"/ppt/slides/slide$i.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>")
-    ct.append("</Types>")
-    parts += "[Content_Types].xml" to ct.toString()
-    parts += "_rels/.rels" to "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"ppt/presentation.xml\"/></Relationships>"
-    val ids = (1..n).joinToString("") { "<p:sldId id=\"${255 + it}\" r:id=\"rId${it + 2}\"/>" }
-    parts += "ppt/presentation.xml" to "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:presentation $ns><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst><p:sldIdLst>$ids</p:sldIdLst><p:sldSz cx=\"9144000\" cy=\"6858000\" type=\"screen4x3\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/></p:presentation>"
-    val prel = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster\" Target=\"slideMasters/slideMaster1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"theme/theme1.xml\"/>")
-    for (i in 1..n) prel.append("<Relationship Id=\"rId${i + 2}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide$i.xml\"/>")
-    prel.append("</Relationships>")
-    parts += "ppt/_rels/presentation.xml.rels" to prel.toString()
-    parts += "ppt/slideMasters/slideMaster1.xml" to "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sldMaster $ns><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:sldLayoutIdLst><p:sldLayoutId id=\"2147483649\" r:id=\"rId1\"/></p:sldLayoutIdLst></p:sldMaster>"
-    parts += "ppt/slideMasters/_rels/slideMaster1.xml.rels" to "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"../theme/theme1.xml\"/></Relationships>"
-    parts += "ppt/slideLayouts/slideLayout1.xml" to "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sldLayout $ns type=\"blank\"><p:cSld name=\"Blank\"><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>"
-    parts += "ppt/slideLayouts/_rels/slideLayout1.xml.rels" to "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster\" Target=\"../slideMasters/slideMaster1.xml\"/></Relationships>"
-    val fill = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>"
-    val ln = "<a:ln w=\"9525\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln>"
-    parts += "ppt/theme/theme1.xml" to "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Nexa\"><a:themeElements><a:clrScheme name=\"Nexa\"><a:dk1><a:srgbClr val=\"000000\"/></a:dk1><a:lt1><a:srgbClr val=\"FFFFFF\"/></a:lt1><a:dk2><a:srgbClr val=\"1A1A2E\"/></a:dk2><a:lt2><a:srgbClr val=\"EEEEEE\"/></a:lt2><a:accent1><a:srgbClr val=\"7C4DFF\"/></a:accent1><a:accent2><a:srgbClr val=\"B388FF\"/></a:accent2><a:accent3><a:srgbClr val=\"3D2A8C\"/></a:accent3><a:accent4><a:srgbClr val=\"5E5CE6\"/></a:accent4><a:accent5><a:srgbClr val=\"30B0C7\"/></a:accent5><a:accent6><a:srgbClr val=\"34C759\"/></a:accent6><a:hlink><a:srgbClr val=\"0563C1\"/></a:hlink><a:folHlink><a:srgbClr val=\"954F72\"/></a:folHlink></a:clrScheme><a:fontScheme name=\"Nexa\"><a:majorFont><a:latin typeface=\"Calibri\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"Calibri\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Nexa\"><a:fillStyleLst>$fill$fill$fill</a:fillStyleLst><a:lnStyleLst>$ln$ln$ln</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>$fill$fill$fill</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>"
-    for (i in 1..n) {
-      val o = slides.optJSONObject(i - 1)
-      val t = o?.optString("title").orEmpty().ifEmpty { if (i == 1) title else "Slide $i" }
-      val bl = o?.optJSONArray("bullets")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
-      parts += "ppt/slides/slide$i.xml" to slideXml(t, bl, i == 1)
-      parts += "ppt/slides/_rels/slide$i.xml.rels" to "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/></Relationships>"
+    val list = ArrayList<PptxWriter.Slide>()
+    var missing = 0
+    for (i in 0 until slides.length().coerceAtLeast(0)) {
+      val o = slides.optJSONObject(i) ?: continue
+      val s = PptxWriter.Slide()
+      s.layout = o.optString("layout").lowercase().takeIf { it in setOf("title", "section", "bullets", "image", "quote", "cards") } ?: ""
+      s.title = o.optString("title").ifEmpty { if (list.isEmpty()) title else "" }
+      s.subtitle = o.optString("subtitle"); s.body = o.optString("text"); s.quote = o.optString("quote"); s.author = o.optString("author")
+      s.bullets.addAll(strs(o.optJSONArray("bullets")))
+      o.optJSONArray("cards")?.let { ca -> for (k in 0 until ca.length()) { val c = ca.optJSONObject(k) ?: continue; s.cards.add(arrayOf(c.optString("title"), c.optString("text"))) } }
+      val ref = o.optString("image")
+      if (ref.isNotBlank()) { s.image = loadImage(ref); if (s.image == null) missing++ }
+      if (s.title.isEmpty() && s.quote.isEmpty() && s.bullets.isEmpty() && s.cards.isEmpty() && s.image == null) continue
+      list.add(s)
     }
-    zip(out, parts)
-    return "Wrote ${out.name} ($n slides)"
+    if (list.isEmpty()) { val s = PptxWriter.Slide(); s.title = title.ifEmpty { "Presentation" }; list.add(s) }
+    val tpl = ctx.assets.open("template.pptx").use { it.readBytes() }
+    out.parentFile?.mkdirs()
+    PptxWriter.write(out, tpl, theme, list)
+    return "Wrote ${out.name} (${list.size} slides, theme ${theme.ifEmpty { "midnight" }})" + if (missing > 0) ". $missing image(s) could not be loaded and were skipped; check the path or URL." else ""
   }
+
 
   // ---------------------------------------------------------------- Word
   fun document(out: File, title: String, blocks: JSONArray): String {
