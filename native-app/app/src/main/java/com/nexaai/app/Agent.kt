@@ -101,7 +101,8 @@ fun BehaviorTab(st: AppState) {
   var sel by remember { mutableStateOf(st.personaPreset) }
   Text("Who Nexa is", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("Shape how Nexa acts and how it answers. This changes style only; Nexa's safety rules always stay on.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-  Row(Modifier.fillMaxWidth().horizontalScrollCompat(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+  val chipScroll = rememberScrollState()
+  Row(Modifier.fillMaxWidth().horizontalScroll(chipScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Personas.forEach { pr -> Chip(pr.label, sel == pr.id) { sel = pr.id; acts = pr.acts; ans = pr.answers; st.savePersona(pr.id, acts, ans) } }
     Chip("Custom", sel == "custom") { sel = "custom"; st.savePersona("custom", acts, ans) }
   }
@@ -123,7 +124,6 @@ fun BehaviorTab(st: AppState) {
   }
 }
 
-fun Modifier.horizontalScrollCompat(): Modifier = this.then(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()))
 
 /** Reads Nexa's replies aloud. */
 object Speaker {
