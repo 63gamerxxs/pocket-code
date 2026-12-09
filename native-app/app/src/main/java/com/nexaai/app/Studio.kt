@@ -132,6 +132,7 @@ object Studio {
   fun edit(f: File, find: String, replace: String, all: Boolean): String {
     if (!f.isFile) return "No such file."
     if (find.isEmpty()) return "Nothing to find."
+    val t = f.readText()
     val count = Regex(Regex.escape(find)).findAll(t).count()
     if (count == 0) return "The text to replace was not found. Read the file again and copy it exactly."
     if (count > 1 && !all) return "That text appears $count times. Add more surrounding lines to make it unique, or set all to true."
