@@ -49,3 +49,11 @@
 - Layouts: title, section, bullets (+image), image, quote, cards. Themes: midnight, light, ocean, sunset, forest, paper.
 - Images from workspace paths or URLs (cover-cropped, re-encoded to png/jpeg when needed).
 - Verified locally: opens in python-pptx, renders through LibreOffice to PDF for both dark and light themes.
+
+## Agent upgrade (ask, persona, memory, research, voice)
+- ask_user: Nexa asks while working; choices dialog with "Something else" and Skip; notification if the app is closed.
+- Settings, Nexa tab: presets plus custom "how Nexa acts" and "how Nexa answers", injected below nothing that can override security rules; voice reply and sources-window toggles.
+- Memory: no longer pasted into the prompt. memory_search and memory_save tools; the prompt only says how many notes exist.
+- Research method in the prompt: search, fetch docs, find legitimate open-source tools or templates, download into the workspace, image_search (Openverse, free licences) then build. Tool rounds raised from 6 to 16.
+- Voice: replies spoken via TTS when enabled (or when the question was spoken in the floating panel); "Hey Nexa" wake loop in the overlay service; back-button hold via the accessibility service (three-button nav only); registered as a digital assistant (VoiceInteractionService).
+- Sources window: opens the in-app browser (foreground) or a floating overlay browser (background) with the pages Nexa visited.

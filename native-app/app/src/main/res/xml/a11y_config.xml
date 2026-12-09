@@ -3,6 +3,7 @@
   android:accessibilityEventTypes="typeWindowStateChanged"
   android:accessibilityFeedbackType="feedbackGeneric"
   android:canRetrieveWindowContent="true"
+  android:canRequestFilterKeyEvents="true"
   android:notificationTimeout="200"
   android:description="@string/a11y_desc"
-  android:accessibilityFlags="flagIncludeNotImportantViews|flagReportViewIds"/>
+  android:accessibilityFlags="flagIncludeNotImportantViews|flagReportViewIds|flagRequestFilterKeyEvents"/>

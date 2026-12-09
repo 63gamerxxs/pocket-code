@@ -1,0 +1,140 @@
+package com.nexaai.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CompletableDeferred
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+/** A question Nexa asks while working, shown as choices. */
+class ChoiceReq(val question: String, val options: List<String>, val multi: Boolean, val answer: CompletableDeferred<String?>)
+
+/** Free-licence picture search (Openverse). Results carry the author and licence so they can be credited. */
+object ImageSearch {
+  private val http = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
+  fun run(q: String): String {
+    if (q.isBlank()) return "Give a search query."
+    val url = okhttp3.HttpUrl.Builder().scheme("https").host("api.openverse.org").addPathSegments("v1/images/").addQueryParameter("q", q.take(120)).addQueryParameter("page_size", "8").addQueryParameter("mature", "false").build()
+    http.newCall(Request.Builder().url(url).header("User-Agent", "Nexa/1.0").build()).execute().use { r ->
+      if (!r.isSuccessful) return "Image search failed (${r.code}). Try web_search for a source instead."
+      val a = JSONObject(r.body?.string().orEmpty()).optJSONArray("results") ?: return "No images found."
+      if (a.length() == 0) return "No images found. Try different words."
+      val sb = StringBuilder("Free-licence images. Use download_file with the url, then credit the creator when the licence asks for it.\n")
+      for (i in 0 until a.length()) {
+        val o = a.getJSONObject(i)
+        sb.append("\n${i + 1}. ${o.optString("title").take(80)}\n   url: ${o.optString("url")}\n   size: ${o.optInt("width")}x${o.optInt("height")}  licence: ${o.optString("license").uppercase()} ${o.optString("license_version")}  creator: ${o.optString("creator").ifEmpty { "unknown" }}\n   page: ${o.optString("foreign_landing_url")}")
+      }
+      return sb.toString()
+    }
+  }
+}
+
+/** Private notes Nexa looks up only when they would help. */
+object MemoryTools {
+  fun search(memory: String, q: String): String {
+    val words = q.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length > 2 }
+    val lines = memory.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+    if (lines.isEmpty()) return "No saved notes."
+    val ranked = lines.map { l -> l to words.count { l.lowercase().contains(it) } }.filter { it.second > 0 || words.isEmpty() }.sortedByDescending { it.second }.take(8)
+    return if (ranked.isEmpty()) "Nothing relevant in memory." else ranked.joinToString("\n") { "- " + it.first }
+  }
+  fun add(memory: String, note: String): String? {
+    val n = note.trim().replace("\n", " ").take(300); if (n.isEmpty()) return null
+    val lines = memory.split("\n").filter { it.isNotBlank() }
+    if (lines.any { it.equals(n, true) }) return memory
+    return (lines + n).takeLast(200).joinToString("\n")
+  }
+}
+
+data class Persona(val id: String, val label: String, val acts: String, val answers: String)
+val Personas = listOf(
+  Persona("balanced", "Balanced", "Friendly, capable and honest. Takes initiative on tasks and asks only when a choice really changes the result.", "Clear and well organised. Short for simple questions, thorough for hard ones."),
+  Persona("concise", "Concise", "Direct and efficient. Gets on with the work.", "As short as possible. No filler, no restating the question, no long intros."),
+  Persona("friendly", "Warm", "Warm, encouraging and patient, like a good friend who knows a lot.", "Conversational, plain words, light touches of humour when it fits."),
+  Persona("expert", "Expert", "A senior specialist. Precise, careful about edge cases, explains trade-offs.", "Technical and complete, with reasoning and sources where useful."),
+  Persona("coach", "Coach", "Motivating and practical. Breaks goals into steps and checks progress.", "Step by step, with a clear next action at the end.")
+)
+
+@Composable
+fun ChoiceDialog(st: AppState) {
+  val p = LocalPal.current
+  val req = st.choice ?: return
+  var picked by remember(req) { mutableStateOf(setOf<String>()) }
+  var other by remember(req) { mutableStateOf("") }
+  androidx.compose.ui.window.Dialog({ st.choose(null) }) {
+    Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp).verticalScroll(rememberScrollState())) {
+      Text("Nexa has a question", color = p.muted, fontSize = 13.sp)
+      Spacer(Modifier.height(6.dp))
+      Text(req.question, color = p.text, fontSize = 19.sp, fontWeight = FontWeight.Medium, lineHeight = 26.sp)
+      Spacer(Modifier.height(16.dp))
+      req.options.forEach { o ->
+        val on = o in picked
+        Text(o, color = if (on) p.onAccent else p.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(rs(16)).background(if (on) p.accent else p.card)
+          .pressable { if (req.multi) picked = if (on) picked - o else picked + o else st.choose(o) }.padding(horizontal = 16.dp, vertical = 14.dp))
+      }
+      Spacer(Modifier.height(4.dp))
+      Field("Something else", other) { other = it }
+      if (req.multi || other.isNotBlank()) Pill("Send") { st.choose(((picked.toList()) + listOfNotNull(other.trim().ifEmpty { null })).joinToString(", ").ifEmpty { null }) }
+      TextButton({ st.choose(null) }, Modifier.fillMaxWidth()) { Text("Skip", color = p.muted) }
+    }
+  }
+}
+
+@Composable
+fun BehaviorTab(st: AppState) {
+  val p = LocalPal.current
+  var acts by remember { mutableStateOf(st.personaActs) }
+  var ans by remember { mutableStateOf(st.personaAnswers) }
+  var sel by remember { mutableStateOf(st.personaPreset) }
+  Text("Who Nexa is", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+  Text("Shape how Nexa acts and how it answers. This changes style only; Nexa's safety rules always stay on.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+  Row(Modifier.fillMaxWidth().horizontalScrollCompat(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Personas.forEach { pr -> Chip(pr.label, sel == pr.id) { sel = pr.id; acts = pr.acts; ans = pr.answers; st.savePersona(pr.id, acts, ans) } }
+    Chip("Custom", sel == "custom") { sel = "custom"; st.savePersona("custom", acts, ans) }
+  }
+  Spacer(Modifier.height(18.dp))
+  Text("How Nexa acts", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+  TextField(acts, { acts = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().heightIn(min = 90.dp).padding(top = 6.dp), label = { Text("Personality, attitude, how proactive") }, shape = rs(14), colors = flatTextColors(p))
+  Spacer(Modifier.height(14.dp))
+  Text("How Nexa answers", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+  TextField(ans, { ans = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().heightIn(min = 90.dp).padding(top = 6.dp), label = { Text("Length, tone, format, language") }, shape = rs(14), colors = flatTextColors(p))
+  Spacer(Modifier.height(18.dp))
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) { Text("Show sources after research", color = p.text, fontSize = 16.sp); Text("A small window with the pages Nexa read opens when it finishes researching.", color = p.muted, fontSize = 13.sp) }
+    Switch(st.researchWin, { st.saveResearchWin(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+  }
+  Spacer(Modifier.height(12.dp))
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) { Text("Speak replies aloud", color = p.text, fontSize = 16.sp); Text("Nexa reads its answers with its voice.", color = p.muted, fontSize = 13.sp) }
+    Switch(st.voiceReply, { st.pickVoiceReply(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+  }
+}
+
+fun Modifier.horizontalScrollCompat(): Modifier = this.then(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()))
+
+/** Reads Nexa's replies aloud. */
+object Speaker {
+  private var tts: android.speech.tts.TextToSpeech? = null
+  private var ready = false
+  private var queued: String? = null
+  fun clean(t: String) = t.replace(Regex("\\[\\[img:.+?]]"), "").replace(Regex("```[\\s\\S]*?```"), " code omitted. ").replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1").replace(Regex("https?://\\S+"), "link").replace(Regex("[*_#`>|]"), "").replace(Regex("\\s+"), " ").trim()
+  fun say(ctx: android.content.Context, text: String) {
+    val t = clean(text).take(3500); if (t.isEmpty()) return
+    if (tts == null) { queued = t; tts = android.speech.tts.TextToSpeech(ctx.applicationContext) { s -> if (s == android.speech.tts.TextToSpeech.SUCCESS) { ready = true; tts?.language = java.util.Locale.getDefault(); queued?.let { tts?.speak(it, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "r"); queued = null } } } }
+    else if (ready) tts?.speak(t, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "r") else queued = t
+  }
+  fun stop() { queued = null; try { tts?.stop() } catch (e: Exception) { } }
+}

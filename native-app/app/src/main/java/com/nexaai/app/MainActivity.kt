@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
     handle(intent)
   }
 
-  override fun onStart() { super.onStart(); AppFlags.fg = true; if (Holder.s?.assistOn == true && android.provider.Settings.canDrawOverlays(this)) OverlayService.start(this) }
+  override fun onStart() { super.onStart(); AppFlags.fg = true; if ((Holder.s?.assistOn == true) && android.provider.Settings.canDrawOverlays(this)) OverlayService.start(this) }
   override fun onStop() { super.onStop(); AppFlags.fg = false }
 
   override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }

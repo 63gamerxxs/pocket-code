@@ -90,6 +90,7 @@ fun Root(st: AppState) {
     if (st.vtDialog) androidx.compose.ui.window.Dialog({ st.vtDialog = false }) { Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) { LinkSafetyPanel(st) } }
     DownloadPrompt(st, Modifier.align(Alignment.BottomCenter))
     if (st.ghDialog) androidx.compose.ui.window.Dialog({ st.ghCancel() }) { Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) { GithubPanel(st, false) } }
+    ChoiceDialog(st)
     st.ask?.let { a ->
       androidx.compose.ui.window.Dialog({ st.answer(2) }) {
         Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) {
@@ -607,7 +608,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
       IconButton({ save(); back() }) { Lucide("x", p.text, 24.dp) }
     }
     Spacer(Modifier.height(12.dp))
-    SlidingTabs(listOf("Theme" to "palette", "Models" to "cpu", "Memory" to "folder", "Profile" to "user", "Usage" to "activity"), tab) { tab = it }
+    SlidingTabs(listOf("Theme" to "palette", "Models" to "cpu", "Memory" to "folder", "Profile" to "user", "Usage" to "activity", "Nexa" to "sparkles"), tab) { tab = it }
     Spacer(Modifier.height(20.dp))
     AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { tab -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (tab) {
       0 -> {
@@ -701,6 +702,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
         TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
+      5 -> BehaviorTab(st)
       else -> UsageTab(st)
     } } }
     Spacer(Modifier.height(24.dp))
@@ -1018,7 +1020,7 @@ fun MemoryTab(st: AppState) {
       }
     }
   }
-  Text("Stored only on this phone. They are sent to the model with each message while Memory is on.", color = p.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+  Text("Stored only on this phone. Nexa looks notes up only when they help, and saves new ones when you share something worth keeping.", color = p.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
 }
 
 
@@ -1421,6 +1423,17 @@ fun AssistantPanel(st: AppState) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
       Text("Floating button", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
       Switch(st.assistOn && overlayOk, { on -> if (on && !overlayOk) ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) else { st.saveAssist(on); if (on) OverlayService.start(ctx) else OverlayService.stop(ctx) } })
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) { Text("Hey Nexa", color = p.text, fontSize = 16.sp); Text("Say it to wake Nexa. Uses the microphone and some battery while on. Needs the floating button and microphone.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
+      Switch(st.wakeOn && st.assistOn && micOk, { on -> if (on && !micOk) mic.launch(android.Manifest.permission.RECORD_AUDIO) else if (on && !st.assistOn) st.notice = "Turn on the floating button first" else st.saveWake(on) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) { Text("Hold the back button", color = p.text, fontSize = 16.sp); Text("Holding Back opens Nexa. Works with the three-button navigation bar and needs Screen reading on. Gesture navigation has no back button to hold.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) { Text("Default assistant", color = p.text, fontSize = 16.sp); Text("Pick Nexa as your digital assistant so your phone's own assistant gesture opens it.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
+      Text("Choose", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { try { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS)) } catch (e: Exception) { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } }.padding(horizontal = 16.dp, vertical = 9.dp))
     }
     TextButton({ st.assistDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }
   }

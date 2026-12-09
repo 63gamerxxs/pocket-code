@@ -9,6 +9,14 @@ class NexaAccess : AccessibilityService() {
   override fun onServiceConnected() { inst = this }
   override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
   override fun onInterrupt() {}
+  /** Holding the back button opens Nexa. Short presses pass straight through. Works with the three-button navigation bar. */
+  override fun onKeyEvent(e: android.view.KeyEvent): Boolean {
+    if (e.keyCode != android.view.KeyEvent.KEYCODE_BACK || Holder.s?.assistOn != true) return false
+    if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 1) { OverlayService.open(this, true); held = true; return true }
+    if (e.action == android.view.KeyEvent.ACTION_UP && held) { held = false; return true }
+    return false
+  }
+  private var held = false
   override fun onDestroy() { if (inst === this) inst = null; super.onDestroy() }
 
   companion object {
