@@ -57,3 +57,10 @@
 - Research method in the prompt: search, fetch docs, find legitimate open-source tools or templates, download into the workspace, image_search (Openverse, free licences) then build. Tool rounds raised from 6 to 16.
 - Voice: replies spoken via TTS when enabled (or when the question was spoken in the floating panel); "Hey Nexa" wake loop in the overlay service; back-button hold via the accessibility service (three-button nav only); registered as a digital assistant (VoiceInteractionService).
 - Sources window: opens the in-app browser (foreground) or a floating overlay browser (background) with the pages Nexa visited.
+
+## Compliance and capability pass
+- Privacy Policy and Terms rewritten to match what the app really does (microphone, Hey Nexa, accessibility, overlay, VirusTotal, GitHub, Openverse, downloads, children, rights). Version bumped so everyone re-accepts. docs/privacy.html and docs/terms.html regenerated from the same text.
+- Fixed: GitHub token and VirusTotal key were stored unencrypted although the policy said encrypted; now Keystore-encrypted with automatic migration.
+- Added: in-app report button under every reply (Play AI-generated content policy), Accessibility prominent disclosure and consent, Hey Nexa disclosure, legal/safety limits in the system prompt.
+- store/listing.md: Play Console declarations (accessibility, overlay, foreground services, assistant, data safety) and risks.
+- New tools: make_image (canvas layouts), make_chart, make_spreadsheet (xlsx with formulas, verified in openpyxl and LibreOffice), files_edit, files_search.

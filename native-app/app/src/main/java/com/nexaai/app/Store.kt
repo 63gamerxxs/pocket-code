@@ -10,7 +10,7 @@ data class Msg(val role: String, val text: String, val trace: List<Step> = empty
 data class Chat(val id: String = UUID.randomUUID().toString(), val title: String = "New chat", val msgs: List<Msg> = emptyList(), val project: String = "")
 data class Project(val id: String = UUID.randomUUID().toString().take(8), val name: String, val instructions: String = "")
 
-const val POLICY_VERSION = "2026-12-03"
+const val POLICY_VERSION = "2026-12-09"
 
 class Store(ctx: Context) {
   private val p = ctx.getSharedPreferences("nexa", Context.MODE_PRIVATE)
@@ -37,10 +37,11 @@ class Store(ctx: Context) {
   var memOn: Boolean get() = p.getBoolean("memOn", true); set(v) = p.edit().putBoolean("memOn", v).apply()
   var sent: Int get() = p.getInt("sent", 0); set(v) = p.edit().putInt("sent", v).apply()
   var replies: Int get() = p.getInt("replies", 0); set(v) = p.edit().putInt("replies", v).apply()
-  var ghToken: String get() = p.getString("ghToken", "")!!; set(v) = p.edit().putString("ghToken", v).apply()
+  private fun secret(k: String): String { val raw = p.getString(k, "").orEmpty(); if (raw.isEmpty()) return ""; val d = Crypto.dec(raw); if (d.isNotEmpty()) return d; p.edit().putString(k, Crypto.enc(raw)).apply(); return raw } // older versions stored these as plain text; encrypt on first read
+  var ghToken: String get() = secret("ghToken"); set(v) = p.edit().putString("ghToken", Crypto.enc(v)).apply()
   var ghUser: String get() = p.getString("ghUser", "")!!; set(v) = p.edit().putString("ghUser", v).apply()
   var ghAsked: Boolean get() = p.getBoolean("ghAsked", false); set(v) = p.edit().putBoolean("ghAsked", v).apply()
-  var vtKey: String get() = p.getString("vtKey", "")!!; set(v) = p.edit().putString("vtKey", v.trim()).apply()
+  var vtKey: String get() = secret("vtKey"); set(v) = p.edit().putString("vtKey", Crypto.enc(v.trim())).apply()
   var vtOn: Boolean get() = p.getBoolean("vtOn", true); set(v) = p.edit().putBoolean("vtOn", v).apply()
   var askOn: Boolean get() = p.getBoolean("askOn", true); set(v) = p.edit().putBoolean("askOn", v).apply()
   var personaPreset: String get() = p.getString("pPreset", "balanced")!!; set(v) = p.edit().putString("pPreset", v).apply()

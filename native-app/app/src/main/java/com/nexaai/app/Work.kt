@@ -48,10 +48,10 @@ object Work {
   }
 
   // ---- tools the AI can use in code mode
-  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search")
+  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search")
 
   /** Tools that produce a file; the person gets a card for each. */
-  val writers = setOf("files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
+  val writers = setOf("make_image", "make_chart", "make_spreadsheet", "files_edit", "files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
   fun outPath(a: JSONObject): String = a.optString("path").ifEmpty { a.optString("output") }
   val codeOnly = setOf("shell_run")
 
@@ -65,6 +65,11 @@ object Work {
       .put(fn("ask_user", "Ask the person a question and show them answer choices. Use it when their answer changes what you build (style, audience, version, which option) and you cannot reasonably decide yourself. Give 2 to 5 short options. They can also type their own answer.", JSONObject().put("question", s("The question")).put("options", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "2 to 5 answer choices")).put("multiple", JSONObject().put("type", "boolean").put("description", "True if they may pick several")), listOf("question", "options")))
       .put(fn("memory_search", "Look through the person's saved private notes for something relevant (their preferences, facts about them, earlier decisions). Only call this when a past detail would change your answer.", JSONObject().put("query", s("Keywords to look for")), listOf("query")))
       .put(fn("memory_save", "Save one short durable note about the person (a preference, a fact they told you, a standing decision). Not for temporary things, secrets, passwords or sensitive identification.", JSONObject().put("note", s("One short sentence")), listOf("note")))
+      .put(fn("make_image", "Design a picture (poster, banner, social post, thumbnail, diagram, logo sketch, cover) by drawing it from elements on a canvas, saved as .png or .jpg. Coordinates are pixels from the top left. Plan the layout first: margins of at least 5% of the width, a clear hierarchy, 2 or 3 colours, large readable text.", JSONObject().put("path", s("Output path ending in .png or .jpg")).put("width", JSONObject().put("type", "number").put("description", "Pixels, default 1280")).put("height", JSONObject().put("type", "number").put("description", "Pixels, default 720")).put("background", s("Hex colour like 0F1020, or an array of two hex colours for a gradient")).put("elements", JSONObject().put("type", "array").put("description", "Drawn in order. rect {x,y,w,h,fill,stroke,strokeWidth,radius,opacity}; circle {x,y,r,fill,stroke}; line {x1,y1,x2,y2,color,width}; text {x,y,w,text,size,color,bold,font sans|serif|mono,align left|center|right}; image {x,y,w,h,path,fit cover|contain,radius,opacity} using a workspace picture").put("items", JSONObject().put("type", "object"))), listOf("path", "elements")))
+      .put(fn("make_chart", "Draw a bar, line or pie chart as a .png picture from real data.", JSONObject().put("path", s("Output path ending in .png")).put("type", s("bar, line or pie")).put("title", s("Chart title")).put("theme", s("dark or light")).put("labels", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "Category names along the bottom, or the slices of a pie")).put("series", JSONObject().put("type", "array").put("description", "One or more {name, values[]}; values line up with labels. A pie uses only the first series").put("items", JSONObject().put("type", "object"))), listOf("path", "type", "labels", "series")))
+      .put(fn("make_spreadsheet", "Create an Excel (.xlsx) workbook. The first row of each sheet is styled as the header and frozen. Numbers become numeric cells. A cell that starts with = is a live formula (for example =SUM(B2:B9)).", JSONObject().put("path", s("Output path ending in .xlsx")).put("sheets", JSONObject().put("type", "array").put("description", "Each sheet: {name, rows: [[cell, cell], ...]}").put("items", JSONObject().put("type", "object"))), listOf("path", "sheets")))
+      .put(fn("files_edit", "Change a text or code file by replacing exact text. Read the file first and copy the text to find exactly. Prefer this over rewriting the whole file.", JSONObject().put("path", s("File path")).put("find", s("Exact text to replace, with enough surrounding lines to be unique")).put("replace", s("New text")).put("all", JSONObject().put("type", "boolean").put("description", "Replace every occurrence")), listOf("path", "find", "replace")))
+      .put(fn("files_search", "Search the workspace's text and code files for words or a regular expression. Returns file:line matches.", JSONObject().put("query", s("Text or regex")), listOf("query")))
       .put(fn("make_document", "Create a Word (.docx) document.", JSONObject().put("path", s("Output path ending in .docx")).put("title", s("Document title")).put("blocks", JSONObject().put("type", "array").put("items", JSONObject().put("type", "object").put("properties", JSONObject().put("type", s("heading, paragraph or bullet")).put("text", s("Text"))))), listOf("path", "title", "blocks")))
       .put(fn("make_zip", "Put workspace files or folders into a .zip file.", JSONObject().put("output", s("Output path ending in .zip")).put("paths", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string"))), listOf("output", "paths")))
       .put(fn("image_edit", "Edit a photo in the workspace. ops run in order: resize(width,height), crop(x,y,width,height), rotate(degrees), flip(axis horizontal|vertical), grayscale, brightness(value -100..100), contrast(value -100..100), saturation(value, 1 is normal), text(text,x,y,size,color).", JSONObject().put("input", s("Source image path")).put("output", s("Output path .jpg or .png")).put("ops", JSONObject().put("type", "array").put("items", JSONObject().put("type", "object"))), listOf("input", "output", "ops")))
@@ -97,6 +102,8 @@ object Work {
     "browser" -> "Browser: ${a.optString("action")} ${a.optString("url", a.optString("text")).take(70)}"
     "download_file" -> "Download ${a.optString("url").take(80)}"
     "phone" -> "Phone: ${a.optString("action")}"
+    "make_image", "make_spreadsheet", "make_chart", "files_edit" -> "Create ${a.optString("path")}"
+    "files_search" -> "Search files: ${a.optString("query").take(50)}"
     "image_search" -> "Find images: ${a.optString("query").take(60)}"
     "ask_user" -> "Ask: ${a.optString("question").take(70)}"
     "memory_search" -> "Check memory: ${a.optString("query").take(50)}"
@@ -114,6 +121,11 @@ object Work {
       "download_file" -> Fetch.download(a)
       "phone" -> Phone.run(base, a)
       "image_search" -> ImageSearch.run(a.optString("query"))
+      "make_image" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.image(f, a) { r -> resolve(r, root) } }
+      "make_chart" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.chart(f, a) }
+      "make_spreadsheet" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.spreadsheet(f, a.optJSONArray("sheets") ?: JSONArray()) }
+      "files_edit" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.edit(f, a.optString("find"), a.optString("replace"), a.optBoolean("all")) }
+      "files_search" -> Studio.search(root, a.optString("query")) { rel(it) }
       "make_presentation" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Make.presentation(f, a.optString("title"), a.optJSONArray("slides") ?: JSONArray(), base, a.optString("theme", "midnight"), { r -> resolve(r, root) }) }
       "make_document" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Make.document(f, a.optString("title"), a.optJSONArray("blocks") ?: JSONArray()) }
       "make_zip" -> { val f = resolve(a.optString("output"), root) ?: return "That path is outside the workspace."; val ps = a.optJSONArray("paths") ?: JSONArray(); Make.zipFiles(f, (0 until ps.length()).mapNotNull { resolve(ps.optString(it), root) }.filter { it.exists() }) }
