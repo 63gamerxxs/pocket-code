@@ -11,6 +11,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -138,7 +139,7 @@ class NexaRecognitionStub : RecognitionService() {
 
 class AssistActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
-    androidx.activity.enableEdgeToEdge()
+    enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     Engine.boot(applicationContext)
     val st = Holder.s ?: AppState(Store(applicationContext), applicationContext).also { Holder.s = it }
