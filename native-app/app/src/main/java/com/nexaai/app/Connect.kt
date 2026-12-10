@@ -164,7 +164,7 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
     Text("For a remote MCP server that isn't in Discover.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
     Field("Name", name) { name = it }
     Field("Address", url) { url = it }
-    Pill("Add connector") { st.addConn(name, url); name = ""; url = "" }
+    Pill("Add connector") { val n = name; val u = url; st.confirm("Add an outside server?", "A custom MCP server can read what Nexa sends it and return anything, including instructions meant to trick the AI. Only add servers you trust. Nexa will ask before every action that writes, runs commands or uses the network, and will never auto-approve them.", "Add") { st.addConn(n, u) }; name = ""; url = "" }
     Spacer(Modifier.height(24.dp))
   }
 }

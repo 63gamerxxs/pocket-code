@@ -80,6 +80,16 @@ object AgentBrowser {
         val r = js("(function(){var el=document.querySelector(" + JSONObject.quote(a.optString("selector")) + ");if(!el)return 'not found';el.focus();el.value=" + JSONObject.quote(a.optString("value")) + ";el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));" + (if (a.optBoolean("submit")) "if(el.form){el.form.requestSubmit?el.form.requestSubmit():el.form.submit()}" else "") + "return 'typed'})()")
         if (r != "typed") "Couldn't find that field." else { if (a.optBoolean("submit")) Thread.sleep(2500); snapshot() }
       }
+      "screenshot" -> {
+        val out = java.io.File(Work.root, "screenshots").also { it.mkdirs() }.resolve("page.jpg")
+        val ok = onMain {
+          val w = view(); val bmp = android.graphics.Bitmap.createBitmap(1080, 1920, android.graphics.Bitmap.Config.ARGB_8888)
+          bmp.eraseColor(android.graphics.Color.WHITE); w.draw(android.graphics.Canvas(bmp))
+          val small = android.graphics.Bitmap.createScaledBitmap(bmp, 720, 1280, true)
+          out.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }; true
+        }
+        if (ok) "Saved screenshots/page.jpg. Call view_image with that path to look at the page." else "Couldn't take a screenshot."
+      }
       else -> "Unknown browser action: $act"
     }
   } catch (e: Exception) { "Browser error: ${e.message}" }

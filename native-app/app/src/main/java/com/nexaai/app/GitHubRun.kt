@@ -30,6 +30,10 @@ object Remote {
   fun exists(url: String): Boolean = try { http.newCall(Request.Builder().url(url).build()).execute().use { it.code == 200 } } catch (e: Exception) { false }
 
   private fun put(token: String, repo: String, path: String, bytes: ByteArray, msg: String): String? {
+    // Secret guard: never upload files that look like they hold keys or tokens.
+    if (Safety.secretFile(path)) throw IOException("Blocked: $path looks like a secrets file and was not uploaded.")
+    val asText = try { String(bytes, Charsets.UTF_8) } catch (e: Exception) { "" }
+    if (asText.length < 2_000_000 && Safety.hasSecret(asText)) throw IOException("Blocked: $path contains something that looks like an API key or token, so nothing was uploaded.")
     val url = "https://api.github.com/repos/$repo/contents/$path"
     val (gc, gb) = call(token, "GET", url)
     val o = JSONObject().put("message", msg).put("content", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))

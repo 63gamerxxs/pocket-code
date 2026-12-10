@@ -1,6 +1,6 @@
 package com.nexaai.app
 
-const val POLICY_DATE = "10 December 2026"
+const val POLICY_DATE = "11 December 2026"
 
 const val PRIVACY = """Summary
 Nexa keeps your chats, notes, settings, files and keys on your phone. The developer runs no server for Nexa, has no accounts, shows no ads and uses no analytics or tracking. The developer receives none of your data. Some features send data to other services when you use them, and this policy lists every one.
@@ -41,6 +41,9 @@ The developer does not sell, share or collect your data, and keeps none. Data st
 Your rights
 Because the developer holds none of your data, you control it directly on your phone: view, edit and delete memory notes, chats and files in the app, and delete everything with Delete all data. If you are in the EU, UK, California or another place with privacy rights, you can still contact us with any question or request and we will answer. To exercise rights over data held by an AI provider or other service, contact that service.
 
+Your rights under the law
+You have the right to be informed, to access, correct and delete your data, to object, and to withdraw consent. Under the Philippine Data Privacy Act of 2012 (Republic Act 10173) and, where it applies, the GDPR, these rights are yours. Because everything is kept on your phone, you exercise them directly in the app, and Settings has a button that deletes all local data, cookies and keys. Websites you open in Nexa's browser may store cookies of their own, which that button clears. You may also contact the National Privacy Commission of the Philippines, or your local data protection authority, with a complaint.
+
 Security
 Keys and tokens use hardware-backed encryption where the phone supports it. Network traffic uses HTTPS except traffic that stays inside your phone. Nexa treats web pages, files and tool results as untrusted and does not follow instructions hidden in them, and it blocks risky commands. No system is perfectly secure, so do not put secrets in a chat that you would not share with your AI provider.
 
@@ -50,7 +53,7 @@ If this policy changes, the new version appears in the app and you are asked to 
 Contact
 Questions or requests: 63gamerxd@gmail.com
 
-Last updated: 10 December 2026"""
+Last updated: 11 December 2026"""
 
 const val TERMS = """Agreement
 By using Nexa you agree to these terms and to the Privacy Policy. If you do not agree, do not use Nexa.
@@ -85,8 +88,11 @@ If a reply is harmful, unlawful or inappropriate, tap the flag under the reply t
 The app
 Nexa includes open-source software under its own licences. The Nexa name, logo and design belong to the developer. Do not copy, resell or reverse engineer the app except as the law or those licences allow.
 
+Your responsibilities
+You are responsible for getting your own keys and for following the terms of every service you connect, including the AI providers, VirusTotal (whose free public API is for non-commercial use and has request limits), GitHub and GitHub Actions limits, copyright law, and anything Nexa's browser does for you. Nexa is an independent app. It is not affiliated with, endorsed by or sponsored by FreeLLMAPI, Meta, NVIDIA, Google, Alibaba, Mistral AI, OpenAI, Anthropic, VirusTotal, GitHub or the Model Context Protocol project.
+
 No warranty
-Nexa is provided as is and as available, without warranties of any kind, including accuracy, reliability, fitness for a purpose and uninterrupted service. Nothing in these terms limits rights you have under consumer law that cannot be waived.
+Nexa is provided AS IS and as available, without warranties of any kind, including accuracy, reliability, fitness for a purpose and uninterrupted service. Nothing in these terms limits rights you have under consumer law that cannot be waived.
 
 Limit of liability
 To the extent the law allows, the developer is not liable for indirect or consequential loss, lost data, lost profit, or harm from AI output, downloads, third-party services or actions you allowed. Where liability cannot be excluded, it is limited to the amount you paid for Nexa, which is nothing for the free app.
@@ -95,12 +101,12 @@ Ending
 You can stop using Nexa and delete your data at any time. The developer may suspend or end the app or a feature, for example for misuse or legal reasons.
 
 Changes and law
-These terms may change. Important changes appear in the app and you will be asked to accept them again. They are governed by the law of the place where the developer is based, except that mandatory consumer rights where you live still apply.
+These terms may change. Important changes appear in the app and you will be asked to accept them again. They are governed by the laws of the Republic of the Philippines, except that mandatory consumer rights where you live still apply.
 
 Contact
 Questions: 63gamerxd@gmail.com
 
-Last updated: 10 December 2026"""
+Last updated: 11 December 2026"""
 
 const val CONSUMER = """Who these terms are for
 This page adds to the Terms of Use for people using Nexa as a consumer, meaning for personal, non-business use. If a law in your country gives consumers rights that cannot be waived, those rights stay in force and nothing here limits them.
@@ -135,7 +141,7 @@ If these consumer terms change in a way that matters to you, the app shows the n
 Contact
 Questions: 63gamerxd@gmail.com
 
-Last updated: 10 December 2026"""
+Last updated: 11 December 2026"""
 
 const val CREDITS = """Nexa runs on open-source software
 Nexa is built with the work of many people. Thank you to everyone who makes this software and shares it.
@@ -157,6 +163,15 @@ Icons are based on Lucide, under the ISC licence.
 
 Openverse
 Picture search uses Openverse. Each picture has its own creator and licence, which Nexa shows when it uses one.
+
+Built with Llama
+Some models reachable through the providers are Llama models from Meta. Built with Llama. Llama is licensed under the applicable Meta Llama Community License. Copyright (c) Meta Platforms, Inc.
+
+Open-weight models and providers
+Supported models and providers include NVIDIA NIM, Google Gemini, Qwen, Mistral, OpenAI-compatible services and others, as offered through FreeLLMAPI. Each is a trademark and service of its owner. Nexa is an independent client and is not affiliated with, endorsed by or sponsored by any of them. VirusTotal, GitHub and the Model Context Protocol are also named only to say what Nexa connects to.
+
+FreeLLMAPI licence (MIT)
+Copyright (c) the FreeLLMAPI authors. See the LICENSE file at github.com/tashfeenahmed/freellmapi for the exact notice. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the Software), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Skills and plugins you add
 Skills, plugins and tools you install from GitHub or a marketplace belong to their authors and have their own licences. Check them before use.

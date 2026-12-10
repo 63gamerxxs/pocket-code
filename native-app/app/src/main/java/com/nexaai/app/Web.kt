@@ -87,6 +87,10 @@ object Safety {
   }
 
   private val secretRe = Regex("(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gh[ousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|(?i:bearer)\\s+[A-Za-z0-9._~+/=-]{24,}|AKIA[0-9A-Z]{16})")
+  /** True if text contains something shaped like an API key or token. */
+  fun hasSecret(t: String): Boolean = secretRe.containsMatchIn(t)
+  /** True for file names that usually hold secrets. */
+  fun secretFile(name: String): Boolean = Regex("(^|/)(\\.env(\\..*)?|id_rsa.*|id_ed25519.*|.*\\.pem|.*\\.p12|.*\\.keystore|.*\\.jks|credentials(\\.json)?|secrets?\\.(json|ya?ml))$", RegexOption.IGNORE_CASE).containsMatchIn(name)
   /** Removes anything that looks like a key or token, and the saved tokens themselves, before text goes to the model or the screen. */
   fun redact(t: String, vararg known: String): String {
     var r = secretRe.replace(t, "[hidden secret]")
@@ -106,13 +110,35 @@ object Safety {
   private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
 
   private fun vt(method: String, path: String, form: String? = null): Pair<Int, String> {
+    pace()
     val b = Request.Builder().url("https://www.virustotal.com/api/v3$path").header("x-apikey", key).header("accept", "application/json")
     if (form != null) b.post(okhttp3.FormBody.Builder().add("url", form).build()) else b.get()
     http.newCall(b.build()).execute().use { return it.code to (it.body?.string() ?: "") }
   }
 
-  /** Null if the link looks safe, otherwise a reason to give up on it. */
+  private val seen = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
+  private var lastCall = 0L
+  /** Forgets every cached scan. */
+  fun clearCache() { seen.clear() }
+  /** VirusTotal's free plan allows 4 requests a minute, so calls are spaced 15 seconds apart. */
+  private fun pace() { synchronized(this) { val wait = 15_000L - (System.currentTimeMillis() - lastCall); if (wait > 0) Thread.sleep(wait); lastCall = System.currentTimeMillis() } }
+  private val allowed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+  /** The user chose to open this host even though it was flagged. */
+  fun allowAnyway(host: String) { allowed.add(host) }
+
+  /** Null if the link looks safe, otherwise a reason to give up on it. Results are kept for 24 hours per site. */
   fun check(url: String): String? {
+    val h0 = try { java.net.URI(url).host } catch (e: Exception) { null }
+    if (h0 != null) {
+      if (h0 in allowed && privateBlock(url) == null) return null
+      val hit = seen[h0]; if (hit != null && System.currentTimeMillis() - hit.first < 86_400_000L && privateBlock(url) == null) return hit.second
+    }
+    val r = checkFresh(url)
+    if (h0 != null && (r == null || r.startsWith("VirusTotal flagged"))) seen[h0] = System.currentTimeMillis() to r
+    return r
+  }
+
+  private fun checkFresh(url: String): String? {
     privateBlock(url)?.let { return it }
     if (!on) return null
     val host = try { java.net.URI(url).host } catch (e: Exception) { null } ?: return "That isn't a valid address."
@@ -127,7 +153,7 @@ object Safety {
         val (pc, pb) = vt("POST", "/urls", url)
         if (pc != 200) return "VirusTotal couldn't scan this link ($pc)."
         val aid = org.json.JSONObject(pb).getJSONObject("data").getString("id")
-        for (i in 0 until 8) {
+        for (i in 0 until 5) {
           Thread.sleep(4000)
           val (ac, ab) = vt("GET", "/analyses/$aid")
           if (ac != 200) continue
@@ -138,7 +164,7 @@ object Safety {
       else if (c != 200) return "VirusTotal couldn't check this link ($c)."
       if (stats == null) return "VirusTotal hadn't finished scanning this link."
       val bad = stats.optInt("malicious"); val sus = stats.optInt("suspicious")
-      if (bad > 0 || sus >= 2) "VirusTotal flagged this link: $bad engines say malicious, $sus suspicious." else null
+      if (bad > 0 || sus >= 2) "VirusTotal flagged this link: $bad detections malicious, $sus suspicious. Report: https://www.virustotal.com/gui/url/$id" else null
     } catch (e: Exception) { "VirusTotal couldn't be reached." }
   }
 }
