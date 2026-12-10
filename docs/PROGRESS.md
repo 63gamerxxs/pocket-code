@@ -73,3 +73,11 @@
 - Settings, Assistant: default-assistant status, button to the Android picker, Try it now, switches that actually turn off.
 - Safety toggles now apply instantly. Message box background made translucent.
 - Privacy policy and Play notes updated to match.
+
+## 2026-12-10 batch
+- NexaCli (npx skills add, pm-claude-skills add, /plugin marketplace, nexa skills/marketplace/download/mcp) in chat and shell.
+- Multiple /skill tokens per message, auto-matched skills, use_skill tool, skill marketplaces.
+- Browser menu (bookmarks, history, find, desktop site, zoom, print, share), colored shell, blur removed from animations, Tools reduced.
+- Quota banner (reset countdown, rolling numbers, dismiss). Token and model counts are shown only if the engine reports them.
+- Build green: run 48478216668.
+- Not done: consumer terms, email profile, 3D icon, Settings rebuild, UI redesign (awaiting concept approval), fallbacks, dead-button audit.
