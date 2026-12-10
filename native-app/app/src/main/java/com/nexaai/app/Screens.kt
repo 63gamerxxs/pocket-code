@@ -516,7 +516,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 104.dp, spring(0.8f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 58.dp else 0.dp, spring(0.8f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).clip(rs(28)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).shadow(if (p.dark) 0.dp else 8.dp, rs(28), ambientColor = p.accent.copy(alpha = 0.25f), spotColor = p.accent.copy(alpha = 0.25f)).clip(rs(28)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = 10.dp, bottom = 10.dp), contentAlignment = Alignment.CenterStart) {
           if (text.isEmpty()) Text(if (st.busyHere) "Tell Nexa something while it works" else "Message", color = p.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 10.dp))

@@ -29,7 +29,12 @@ val Presets = listOf(
   Preset("Midnight", true, 0xFF60A5FA, 0xFF0A1020, 0xFF0A1020, 0xFF111A2E, 0xFF1A2540, 0xFFE8EDF8, 0xFF93A0BD, 0x1CBED2FF, 0xFF60A5FA, 0xFF06142B),
   Preset("Forest", true, 0xFF6EE7A0, 0xFF0B120E, 0xFF0B120E, 0xFF121B15, 0xFF1B2720, 0xFFE6EFE8, 0xFF94A899, 0x1AC8FFE1, 0xFF6EE7A0, 0xFF06200F),
   Preset("Rose", false, 0xFFD6336C, 0xFFFBF1F3, 0xFFFBF1F3, 0xFFFFFFFF, 0xFFF6E4E8, 0xFF26141A, 0xFF7D5D66, 0x1A3C141E, 0xFFD6336C, 0xFFFFFFFF),
-  Preset("Ocean", true, 0xFF4CC2FF, 0xFF08131D, 0xFF08131D, 0xFF0F1E2B, 0xFF172A3A, 0xFFE4F1FB, 0xFF84A0B5, 0x1ABEE1FF, 0xFF4CC2FF, 0xFF04141F)
+  Preset("Ocean", true, 0xFF4CC2FF, 0xFF08131D, 0xFF08131D, 0xFF0F1E2B, 0xFF172A3A, 0xFFE4F1FB, 0xFF84A0B5, 0x1ABEE1FF, 0xFF4CC2FF, 0xFF04141F),
+  Preset("Soft Violet", false, 0xFF7A4FD9, 0xFFF3F2FE, 0xFFF3F2FE, 0xFFFDFDFF, 0xFFE8E5F8, 0xFF1B1827, 0xFF696679, 0x1A1B1030, 0xFF7A4FD9, 0xFFFFFFFF),
+  Preset("Soft Dusk", true, 0xFFBCA3FF, 0xFF100E18, 0xFF100E18, 0xFF1A1724, 0xFF272434, 0xFFEBEAF1, 0xFFA5A2B0, 0x1AFFFFFF, 0xFFBCA3FF, 0xFF171226),
+  Preset("Soft Sage", false, 0xFF228F61, 0xFFEBF7F0, 0xFFEBF7F0, 0xFFFBFEFC, 0xFFDAEEE2, 0xFF0D1F16, 0xFF5A6F63, 0x1A1B1030, 0xFF228F61, 0xFFFFFFFF),
+  Preset("Soft Peach", false, 0xFFCB6620, 0xFFFDF1EA, 0xFFFDF1EA, 0xFFFFFDFB, 0xFFF7E3D9, 0xFF26160E, 0xFF78645A, 0x1A1B1030, 0xFFCB6620, 0xFFFFFFFF),
+  Preset("Soft Ink", true, 0xFF9EBDFF, 0xFF0B0F19, 0xFF0B0F19, 0xFF141926, 0xFF1F2635, 0xFFE8EBF2, 0xFF9EA5B2, 0x1AFFFFFF, 0xFF9EBDFF, 0xFF0D1528)
 )
 val LocalPal = compositionLocalOf { palFor(false, 0, 0, 0, 0, 0) }
 val LocalRound = compositionLocalOf { 1f }
@@ -88,7 +93,7 @@ fun NexaTheme(accent: Int, customAccent: Int, customBg: Int, mode: Int, round: F
     if (w != null) { val c = androidx.core.view.WindowCompat.getInsetsController(w, view); c.isAppearanceLightStatusBars = !p.dark; c.isAppearanceLightNavigationBars = !p.dark }
   }
   fun r(x: Int) = androidx.compose.foundation.shape.RoundedCornerShape((x * round).dp)
-  val shapes = Shapes(small = r(8), medium = r(12), large = r(16), extraLarge = r(28))
+  val shapes = Shapes(small = r(12), medium = r(18), large = r(24), extraLarge = r(34))
   val fam: androidx.compose.ui.text.font.FontFamily? = when (fontKey) { "serif" -> androidx.compose.ui.text.font.FontFamily.Serif; "mono" -> androidx.compose.ui.text.font.FontFamily.Monospace; "system" -> null; "custom" -> (try { val cf = java.io.File(ctx.filesDir, "custom_font.ttf"); if (cf.exists()) androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(cf)) else font } catch (e: Exception) { font }); else -> font }
   val ty = if (fam != null) Typography().withFont(fam) else Typography()
   CompositionLocalProvider(LocalPal provides p, LocalRound provides round) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = ty, content = content) }

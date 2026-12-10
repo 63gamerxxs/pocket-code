@@ -81,3 +81,13 @@
 - Quota banner (reset countdown, rolling numbers, dismiss). Token and model counts are shown only if the engine reports them.
 - Build green: run 48478216668.
 - Not done: consumer terms, email profile, 3D icon, Settings rebuild, UI redesign (awaiting concept approval), fallbacks, dead-button audit.
+
+## 2026-12-11 batch
+- Provider failover (4 passes, refresh from engine, auto model fallback), never shows "add a key" while keys exist.
+- Replies save every 1.5 s while writing; after a force close the chat shows an interrupted note.
+- Progress line under replies opens a timeline sheet: thinking, action steps with icons, detail view (request, description, response), sites used. Messages sent while working are passed to Nexa on its next step.
+- Composer expands on focus (input rises, buttons take a row) and collapses after send.
+- Preview: copy, download (Downloads/Nexa), share. Morphing toast. Dialog spacing and colors. Menu row highlight fills width. Assistant panel opaque with Read aloud button.
+- Commands: /plan /btw /browser /goal /compact /learn /swarm /grill-me /automation /research /summarize /fix /explain /translate /rewrite /remember /clear /help; unknown commands are interpreted. Tools save_skill, run_agents, view_image; browser screenshot.
+- Compliance: VirusTotal 24h cache and 15 s pacing, secret guard on GitHub uploads, full local wipe including cookies, MCP add warning, Philippines law, RA 10173 and GDPR, Built with Llama, MIT text.
+- Soft palettes (OKLCH) added: Soft Violet, Dusk, Sage, Peach, Ink; rounder default corners.
