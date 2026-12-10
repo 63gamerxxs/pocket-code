@@ -1,6 +1,6 @@
 package com.nexaai.app
 
-const val POLICY_DATE = "9 December 2026"
+const val POLICY_DATE = "10 December 2026"
 
 const val PRIVACY = """Summary
 Nexa keeps your chats, notes, settings, files and keys on your phone. The developer runs no server for Nexa, has no accounts, shows no ads and uses no analytics or tracking. The developer receives none of your data. Some features send data to other services when you use them, and this policy lists every one.
@@ -50,7 +50,7 @@ If this policy changes, the new version appears in the app and you are asked to 
 Contact
 Questions or requests: 63gamerxd@gmail.com
 
-Last updated: 9 December 2026"""
+Last updated: 10 December 2026"""
 
 const val TERMS = """Agreement
 By using Nexa you agree to these terms and to the Privacy Policy. If you do not agree, do not use Nexa.
@@ -100,4 +100,66 @@ These terms may change. Important changes appear in the app and you will be aske
 Contact
 Questions: 63gamerxd@gmail.com
 
-Last updated: 9 December 2026"""
+Last updated: 10 December 2026"""
+
+const val CONSUMER = """Who these terms are for
+This page adds to the Terms of Use for people using Nexa as a consumer, meaning for personal, non-business use. If a law in your country gives consumers rights that cannot be waived, those rights stay in force and nothing here limits them.
+
+Free service
+Nexa is free to download and use. There is nothing to buy in the app today. If paid features are added later, the price, what you get and how to cancel will be shown clearly before you pay, and you will be asked to agree first.
+
+Availability and limits
+Nexa relies on free AI models reached through FreeLLMAPI. Each model has daily limits, so replies can stop for a while. When that happens Nexa tells you when the limits reset. Models can change or disappear without notice, and Nexa does not promise that any model or feature will always be there.
+
+AI-generated content
+Replies, documents, slides, images, charts and other output from Nexa are produced by AI. If you share AI output with others, in particular images or text that could be mistaken for a real person, photo or statement, tell them it was made with AI. Do not use Nexa to make content that deceives people about who made it or whether it is real.
+
+Automated decisions
+Nexa does not make decisions that have legal or similarly significant effects on you, such as credit, employment, insurance or benefits. Do not use it for that.
+
+Age
+You must be at least 13, or older if your country sets a higher age. If you are under the age of majority where you live, use Nexa with a parent or guardian's permission.
+
+Your data and choices
+Your chats, files and settings stay on your phone. You can export or delete them in Settings at any time. See the Privacy Policy for what leaves your phone and why.
+
+Safety
+Nexa is not an emergency service and cannot call for help. In an emergency, contact your local emergency number. Nexa can be wrong about health, legal, money and safety topics. For these, speak to a qualified person.
+
+Complaints and disputes
+If something is wrong, write to 63gamerxd@gmail.com and describe the problem. We will reply as soon as we can. You may also contact your local consumer protection authority. Nothing in these terms stops you from going to court in the country where you live where the law gives you that right, or from using any mandatory dispute scheme your country provides.
+
+Changes
+If these consumer terms change in a way that matters to you, the app shows the new version and asks you to accept it again.
+
+Contact
+Questions: 63gamerxd@gmail.com
+
+Last updated: 10 December 2026"""
+
+const val CREDITS = """Nexa runs on open-source software
+Nexa is built with the work of many people. Thank you to everyone who makes this software and shares it.
+
+FreeLLMAPI
+The AI gateway inside Nexa is FreeLLMAPI by tashfeenahmed (github.com/tashfeenahmed/freellmapi), used under its MIT licence. It connects Nexa to free models from several AI providers. Nexa is not made by, or endorsed by, FreeLLMAPI or any provider.
+
+AI model providers
+Replies come from models offered by the providers whose free tiers FreeLLMAPI uses. Each provider and model keeps its own name, terms and licence. Provider names are trademarks of their owners and are used only to say where a model comes from.
+
+Node.js and nodejs-mobile
+The gateway runs on Node.js through nodejs-mobile, both under the MIT licence.
+
+Android, Kotlin and Jetpack Compose
+The app is written in Kotlin with Jetpack Compose and AndroidX libraries, under the Apache License 2.0.
+
+Lucide icons
+Icons are based on Lucide, under the ISC licence.
+
+Openverse
+Picture search uses Openverse. Each picture has its own creator and licence, which Nexa shows when it uses one.
+
+Skills and plugins you add
+Skills, plugins and tools you install from GitHub or a marketplace belong to their authors and have their own licences. Check them before use.
+
+Full licence texts
+The full licence text of each component is available from the project pages above."""

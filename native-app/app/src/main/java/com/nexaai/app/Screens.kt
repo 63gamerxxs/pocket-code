@@ -138,7 +138,7 @@ fun Gate(st: AppState) {
     Text("Please read how Nexa handles your data and how to use it. You need to accept both to continue.", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp)
     Spacer(Modifier.height(20.dp))
     Column(Modifier.fillMaxWidth().clip(rs(20)).background(p.surface)) {
-    listOf("Privacy Policy", "Terms of Use").forEach { d ->
+    listOf("Privacy Policy", "Terms of Use", "Consumer Terms").forEach { d ->
       Row(Modifier.fillMaxWidth().pressable { doc = d }.padding(horizontal = 18.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(d, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Lucide("chevron-right", p.muted, 18.dp)
       }
@@ -148,14 +148,14 @@ fun Gate(st: AppState) {
     Row(Modifier.fillMaxWidth().pressable { ok = !ok }, verticalAlignment = Alignment.Top) {
       Box(Modifier.padding(top = 2.dp).size(26.dp).border(2.dp, if (ok) p.accent else p.muted, rs(8)).clip(rs(8)).background(if (ok) p.accent else androidx.compose.ui.graphics.Color.Transparent), contentAlignment = Alignment.Center) { if (ok) Lucide("check", p.onAccent, 17.dp) }
       Spacer(Modifier.width(14.dp))
-      Text("I have read and accept the Privacy Policy and the Terms of Use. I am at least 13 years old, and I understand that AI replies can be wrong.", color = p.text, fontSize = 16.sp, lineHeight = 23.sp)
+      Text("I have read and accept the Privacy Policy, the Terms of Use and the Consumer Terms. I am at least 13 years old, and I understand that AI replies can be wrong.", color = p.text, fontSize = 16.sp, lineHeight = 23.sp)
     }
     Spacer(Modifier.height(20.dp))
     Box(Modifier.fillMaxWidth().height(54.dp).clip(rs(40)).background(if (ok) p.accent else p.muted.copy(alpha = 0.4f)).pressable { if (ok) st.accept() }, contentAlignment = Alignment.Center) {
       Text("Continue", color = if (ok) p.onAccent else p.card, fontSize = 17.sp, fontWeight = FontWeight.Medium)
     }
   }
-  doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
+  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; else -> TERMS }) { doc = null } }
 }
 
 @Composable
@@ -702,6 +702,8 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         Spacer(Modifier.height(28.dp))
         TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
         TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
+        TextButton({ doc = "Consumer Terms" }, contentPadding = PaddingValues(0.dp)) { Text("Consumer Terms", color = p.text) }
+        TextButton({ doc = "Credits and licences" }, contentPadding = PaddingValues(0.dp)) { Text("Credits and licences", color = p.text) }
         TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
       5 -> BehaviorTab(st)
@@ -709,7 +711,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
     } } }
     Spacer(Modifier.height(24.dp))
   }
-  doc?.let { DocDialog(it, if (it == "Privacy Policy") PRIVACY else TERMS) { doc = null } }
+  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; else -> TERMS }) { doc = null } }
 }
 
 @Composable

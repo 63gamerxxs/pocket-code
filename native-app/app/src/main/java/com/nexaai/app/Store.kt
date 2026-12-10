@@ -10,7 +10,7 @@ data class Msg(val role: String, val text: String, val trace: List<Step> = empty
 data class Chat(val id: String = UUID.randomUUID().toString(), val title: String = "New chat", val msgs: List<Msg> = emptyList(), val project: String = "")
 data class Project(val id: String = UUID.randomUUID().toString().take(8), val name: String, val instructions: String = "")
 
-const val POLICY_VERSION = "2026-12-09"
+const val POLICY_VERSION = "2026-12-10"
 
 class Store(ctx: Context) {
   private val p = ctx.getSharedPreferences("nexa", Context.MODE_PRIVATE)
