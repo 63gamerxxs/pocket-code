@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,7 +35,7 @@ val DangerRed = Color(0xFFD94F4F)
 @Composable
 fun MenuRow(icon: String, label: String, danger: Boolean, onClick: () -> Unit) {
   val p = LocalPal.current
-  Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp).widthIn(min = 170.dp).clip(rs(12)).background(if (danger) DangerRed.copy(alpha = 0.18f) else Color.Transparent).pressable(onClick).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp).widthIn(min = 190.dp).clip(rs(12)).background(if (danger) DangerRed.copy(alpha = 0.18f) else Color.Transparent).pressable(onClick).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
     Lucide(icon, if (danger) DangerRed else p.text, 20.dp); Spacer(Modifier.width(12.dp))
     Text(label, color = if (danger) DangerRed else p.text, fontSize = 15.sp, fontWeight = if (danger) FontWeight.Medium else FontWeight.Normal)
   }
@@ -94,7 +95,7 @@ fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
   fun finish(after: () -> Unit) { scope.launch { f.animateTo(0f, tween(360, easing = CubicBezierEasing(0f, 0f, 0.2f, 1f))); after() } }
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val sw = constraints.maxWidth.toFloat(); val sh = constraints.maxHeight.toFloat()
-    val tw = minOf(sw - 48 * d, 330 * d); val th = 230 * d
+    val tw = minOf(sw - 48 * d, 340 * d); val th = minOf(sh - 120 * d, (170 + Math.ceil(c.text.length / 30.0) * 23).toFloat() * d).coerceAtLeast(210f * d)
     val tx = (sw - tw) / 2f; val ty = (sh - th) / 2f
     val o = origin ?: androidx.compose.ui.geometry.Rect(sw / 2 - 20 * d, sh / 2 - 20 * d, sw / 2 + 20 * d, sh / 2 + 20 * d)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * f.value)).pointerInput(Unit) { detectTapGestures { finish(onCancel) } })
@@ -109,10 +110,10 @@ fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
       Column(Modifier.align(Alignment.TopStart).requiredSize(with(LocalDensity.current) { tw.toDp() }, with(LocalDensity.current) { th.toDp() }).graphicsLayer { alpha = ((f.value - 0.5f) / 0.3f).coerceIn(0f, 1f) }.padding(22.dp)) {
         Text(c.title, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
-        Text(c.text, color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
+        Text(c.text, color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp))
         Row(Modifier.fillMaxWidth().graphicsLayer { alpha = ((f.value - 0.8f) / 0.2f).coerceIn(0f, 1f) }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(p.surface).pressable { finish(onCancel) }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-          Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(if (danger) DangerRed else p.accent).pressable { finish(onYes) }, contentAlignment = Alignment.Center) { Text(c.yes, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+          Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(if (danger) DangerRed else p.accent).pressable { finish(onYes) }, contentAlignment = Alignment.Center) { Text(c.yes, color = if (danger) Color.White else p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
         }
       }
     }

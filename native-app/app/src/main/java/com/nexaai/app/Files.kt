@@ -133,8 +133,10 @@ fun DocViewer(doc: Doc) {
   val ctx = androidx.compose.ui.platform.LocalContext.current
   var tab by remember(doc) { mutableStateOf(0) }
   Column(Modifier.fillMaxSize()) {
-    if (doc.kind == "html" || doc.kind == "markdown") Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Chip("Preview", tab == 0) { tab = 0 }; Chip("Code", tab == 1) { tab = 1 }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      if (doc.kind == "html" || doc.kind == "markdown") { Chip("Preview", tab == 0) { tab = 0 }; Chip("Code", tab == 1) { tab = 1 } }
+      Spacer(Modifier.weight(1f))
+      DocActions(doc)
     }
     when {
       doc.kind == "html" && tab == 0 -> WebPane("", Modifier.fillMaxSize(), html = doc.text ?: "")
@@ -194,4 +196,36 @@ private fun PdfPages(ctx: Context, uri: Uri) {
   LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
     items(pages) { b -> Image(b.asImageBitmap(), null, Modifier.fillMaxWidth().clip(rs(8)), contentScale = ContentScale.FillWidth) }
   }
+}
+
+
+/** Copy, download and share for whatever is open in the preview. */
+@Composable
+fun DocActions(doc: Doc) {
+  val p = LocalPal.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+  val st = Holder.s
+  val ext = when (doc.kind) { "html" -> "html"; "markdown" -> "md"; "image" -> "jpg"; "pdf" -> "pdf"; "video" -> "mp4"; else -> "txt" }
+  val mime = when (doc.kind) { "html" -> "text/html"; "markdown" -> "text/markdown"; "image" -> "image/jpeg"; "pdf" -> "application/pdf"; "video" -> "video/mp4"; else -> "text/plain" }
+  val name = (doc.title.ifBlank { "nexa-file" }).let { if (it.contains('.')) it else "$it.$ext" }.replace(Regex("[^A-Za-z0-9._ -]"), "_")
+  fun bytes(): ByteArray? = try { if (doc.text != null) doc.text!!.toByteArray() else doc.uri?.let { u -> ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } } } catch (e: Exception) { null }
+  if (doc.text != null) Box(Modifier.size(44.dp).clip(rs(40)).pressable { clip.setText(androidx.compose.ui.text.AnnotatedString(doc.text!!)); st?.notice = "Copied" }, contentAlignment = Alignment.Center) { Lucide("copy", p.text, 21.dp) }
+  Box(Modifier.size(44.dp).clip(rs(40)).pressable {
+    val b = bytes()
+    if (b == null) st?.notice = "Nothing to download" else if (android.os.Build.VERSION.SDK_INT < 29) st?.notice = "Saving needs Android 10 or newer. Use Share instead." else try {
+      val v = android.content.ContentValues().apply { put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name); put(android.provider.MediaStore.Downloads.MIME_TYPE, mime); put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Nexa") }
+      val u = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
+      if (u == null) st?.notice = "Couldn't save the file" else { ctx.contentResolver.openOutputStream(u)?.use { it.write(b) }; st?.notice = "Saved to Downloads/Nexa" }
+    } catch (e: Exception) { st?.notice = "Couldn't save the file" }
+  }, contentAlignment = Alignment.Center) { Lucide("download", p.text, 21.dp) }
+  Box(Modifier.size(44.dp).clip(rs(40)).pressable {
+    try {
+      val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        if (doc.text != null) { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, doc.text) }
+        else { type = mime; putExtra(android.content.Intent.EXTRA_STREAM, doc.uri); addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+      }
+      ctx.startActivity(android.content.Intent.createChooser(i, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) { st?.notice = "Couldn't share this" }
+  }, contentAlignment = Alignment.Center) { Lucide("share", p.text, 21.dp) }
 }

@@ -62,16 +62,44 @@ class NoProvider : Exception("no provider")
 /** Tries providers in order. A rate-limited or failing one is skipped and rested for a minute. */
 object Router {
   private val rest = ConcurrentHashMap<String, Long>()
+  /** Called after a provider fails so the app can re-read the engine's state (models, keys) before the next try. */
+  @Volatile var onRefresh: (() -> Unit)? = null
+
+  private fun transient(e: Exception): Boolean {
+    if (e is Api.Http) return e.code == 429 || e.code == 408 || e.code >= 500 || e.code == 401 || e.code == 403 || e.code == 404
+    return e is java.io.IOException
+  }
+
+  /**
+   * Tries every configured provider. When one runs out of quota or fails, it moves on to the next. When all of them have failed
+   * it refreshes from the engine, waits a moment and goes round again (up to 4 passes) instead of giving up, so a provider that
+   * ran dry never shows the "add a key" message while others still work.
+   */
   suspend fun stream(list: List<Provider>, model: String, effort: String, msgs: org.json.JSONArray, tools: org.json.JSONArray?, onDelta: (String) -> Unit): List<Api.ToolCall> {
-    val now = System.currentTimeMillis()
-    val cands = list.filter { it.on && (it.key.isNotEmpty() || it.id == "freellm") && (rest[it.id] ?: 0L) < now }
-    if (cands.isEmpty()) throw NoProvider()
+    val usable = list.filter { it.on && (it.key.isNotEmpty() || it.id == "freellm") }
+    if (usable.isEmpty()) throw NoProvider()
     var last: Exception? = null
-    for (p in cands) {
-      var started = false
-      try { return Api.stream(p.base, p.key, model.ifBlank { p.model }, effort, msgs, tools) { started = true; onDelta(it) } }
-      catch (e: CancellationException) { throw e }
-      catch (e: Exception) { Log.add("${p.name} failed: ${e.message}"); if (started) throw e; last = e; rest[p.id] = System.currentTimeMillis() + 60_000 }
+    for (pass in 0 until 4) {
+      val now = System.currentTimeMillis()
+      val fresh = usable.filter { (rest[it.id] ?: 0L) < now }
+      val cands = if (fresh.isEmpty()) usable else fresh
+      for (p in cands) {
+        var started = false
+        try {
+          val r = try { Api.stream(p.base, p.key, model.ifBlank { p.model }, effort, msgs, tools) { started = true; onDelta(it) } }
+          catch (e: Api.Http) { if (!started && (e.code == 400 || e.code == 404) && model.isNotBlank() && model != "auto" && p.id == "freellm") Api.stream(p.base, p.key, "auto", effort, msgs, tools) { started = true; onDelta(it) } else throw e }
+          rest.remove(p.id); return r }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+          Log.add("${p.name} failed: ${e.message}")
+          if (started) throw e
+          last = e
+          rest[p.id] = System.currentTimeMillis() + (if ((e as? Api.Http)?.code == 429) 120_000L else 30_000L)
+          if (!transient(e)) throw e
+        }
+      }
+      try { onRefresh?.invoke() } catch (e: Exception) { }
+      kotlinx.coroutines.delay(1200L * (pass + 1))
     }
     throw last ?: NoProvider()
   }

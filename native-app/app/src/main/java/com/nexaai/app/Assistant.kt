@@ -190,8 +190,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
     stopListen(); Speaker.stop(); note = ""
     if (!started) { st.newChat(""); started = true }
     val screen = AssistBridge.screen
-    if (spoke) st.speakNext = true
-    st.send((if (useScreen && screen.isNotBlank()) "The user is looking at this screen right now. Use it as context.\n<screen>\n" + screen + "\n</screen>\n\n" else "") + t)
+        st.send((if (useScreen && screen.isNotBlank()) "The user is looking at this screen right now. Use it as context.\n<screen>\n" + screen + "\n</screen>\n\n" else "") + t)
     heard = t; typed = ""; typing = false
   }
   fun listen() {
@@ -235,13 +234,13 @@ fun AssistUi(st: AppState, close: () -> Unit) {
       if (answer.isEmpty() && st.ask == null && !st.busy && mode == "idle" && !typing) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           listOf("What can you do?", "Summarize my screen", "Set a timer for 10 minutes", "Research something for me", "Make a presentation about").forEach { s ->
-            Text(s, color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface.copy(alpha = 0.78f)).pressable { if (s.endsWith("about") || s.startsWith("Research")) { typed = if (s.endsWith("about")) "Make a presentation about " else "Research "; typing = true } else go(s, false) }.padding(horizontal = 16.dp, vertical = 10.dp))
+            Text(s, color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { if (s.endsWith("about") || s.startsWith("Research")) { typed = if (s.endsWith("about")) "Make a presentation about " else "Research "; typing = true } else go(s, false) }.padding(horizontal = 16.dp, vertical = 10.dp))
           }
         }
       }
       if (st.ask != null) {
         val a = st.ask!!
-        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(28)).background(p.surface.copy(alpha = 0.9f)).padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(28)).background(p.surface).padding(18.dp)) {
           Text("Allow this?", color = p.muted, fontSize = 13.sp)
           Text(Work.describe(a.tool, org.json.JSONObject()).takeIf { a.conn != "Workspace" } ?: a.tool, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 4)
           Spacer(Modifier.height(10.dp))
@@ -252,7 +251,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
         }
       }
       if (answer.isNotEmpty() || st.busy || note.isNotEmpty()) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(28)).background(p.surface.copy(alpha = 0.86f))) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(28)).background(p.surface)) {
           Box(Modifier.fillMaxWidth().then(dragMod).padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(38.dp).height(4.dp).clip(rs(4)).background(p.muted.copy(alpha = 0.5f))) }
           val sc = rememberScrollState()
           LaunchedEffect(answer.length) { if (st.busy) sc.animateScrollTo(sc.maxValue) }
@@ -261,13 +260,19 @@ fun AssistUi(st: AppState, close: () -> Unit) {
             if (answer.isNotEmpty()) MdText(answer) else if (st.busy) Text((st.activity ?: "Thinking") + "...", color = p.muted, fontSize = 16.sp)
             if (note.isNotEmpty()) Text(note, color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
             files.forEach { FileCard(it) }
+            if (answer.isNotEmpty() && !st.busy) {
+              val say = Speaker.speaking
+              Row(Modifier.padding(top = 10.dp).clip(rs(40)).background(p.card).pressable { if (say) Speaker.stop() else Speaker.say(ctx, answer) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Lucide(if (say) "x" else "volume-2", p.text, 18.dp); Spacer(Modifier.width(8.dp)); Text(if (say) "Stop reading" else "Read aloud", color = p.text, fontSize = 14.sp)
+              }
+            }
           }
         }
       } else if (heard.isNotBlank() && phase == "listening") {
         Text(heard, color = Color.White, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth())
       }
       if (typing) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(30)).background(p.surface.copy(alpha = 0.86f)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(30)).background(p.surface).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
           Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
             if (typed.isEmpty()) Text("Ask Nexa", color = p.muted, fontSize = 16.sp)
             BasicTextField(typed, { typed = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 4)
@@ -276,15 +281,15 @@ fun AssistUi(st: AppState, close: () -> Unit) {
         }
       }
       Row(Modifier.fillMaxWidth().then(dragMod), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(rs(40)).background(p.surface.copy(alpha = 0.78f)).pressable { typing = !typing; if (typing) stopListen() }, contentAlignment = Alignment.Center) { Lucide("message-square", p.text, 22.dp) }
+        Box(Modifier.size(48.dp).clip(rs(40)).background(p.surface).pressable { typing = !typing; if (typing) stopListen() }, contentAlignment = Alignment.Center) { Lucide("message-square", p.text, 22.dp) }
         Spacer(Modifier.width(8.dp))
-        if (AssistBridge.screen.isNotBlank()) Text(if (useScreen) "Screen on" else "Screen off", color = p.text, fontSize = 13.sp, modifier = Modifier.clip(rs(40)).background(p.surface.copy(alpha = 0.78f)).pressable { useScreen = !useScreen }.padding(horizontal = 14.dp, vertical = 10.dp))
+        if (AssistBridge.screen.isNotBlank()) Text(if (useScreen) "Screen on" else "Screen off", color = p.text, fontSize = 13.sp, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { useScreen = !useScreen }.padding(horizontal = 14.dp, vertical = 10.dp))
         Spacer(Modifier.weight(1f))
         Box(Modifier.size(84.dp).pressable { tapOrb() }, contentAlignment = Alignment.Center) { Orb(mode, level, 84.dp) }
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(48.dp).clip(rs(40)).background(p.surface.copy(alpha = 0.78f)).pressable { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close() }, contentAlignment = Alignment.Center) { Lucide("external-link", p.text, 22.dp) }
+        Box(Modifier.size(48.dp).clip(rs(40)).background(p.surface).pressable { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close() }, contentAlignment = Alignment.Center) { Lucide("external-link", p.text, 22.dp) }
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(48.dp).clip(rs(40)).background(p.surface.copy(alpha = 0.78f)).pressable { close() }, contentAlignment = Alignment.Center) { Lucide("x", p.text, 22.dp) }
+        Box(Modifier.size(48.dp).clip(rs(40)).background(p.surface).pressable { close() }, contentAlignment = Alignment.Center) { Lucide("x", p.text, 22.dp) }
       }
     }
     ChoiceDialog(st)

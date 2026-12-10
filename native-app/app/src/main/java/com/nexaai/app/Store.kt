@@ -35,6 +35,7 @@ class Store(ctx: Context) {
   var about: String get() = p.getString("about", "")!!; set(v) = p.edit().putString("about", v).apply()
   var memory: String get() = p.getString("memory", "")!!; set(v) = p.edit().putString("memory", v).apply()
   var memOn: Boolean get() = p.getBoolean("memOn", true); set(v) = p.edit().putBoolean("memOn", v).apply()
+  var runningChat: String get() = p.getString("running", "") ?: ""; set(v) = p.edit().putString("running", v).commit().let { }
   var sent: Int get() = p.getInt("sent", 0); set(v) = p.edit().putInt("sent", v).apply()
   var replies: Int get() = p.getInt("replies", 0); set(v) = p.edit().putInt("replies", v).apply()
   private fun secret(k: String): String { val raw = p.getString(k, "").orEmpty(); if (raw.isEmpty()) return ""; val d = Crypto.dec(raw); if (d.isNotEmpty()) return d; p.edit().putString(k, Crypto.enc(raw)).apply(); return raw } // older versions stored these as plain text; encrypt on first read

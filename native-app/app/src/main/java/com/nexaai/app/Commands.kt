@@ -1,0 +1,54 @@
+package com.nexaai.app
+
+/** Built-in slash commands. Each one gives Nexa a way of working; a few also do something directly. */
+object Cmds {
+  class C(val name: String, val hint: String, val desc: String, val prompt: String)
+
+  val all = listOf(
+    C("plan", "what to build", "Turn an idea into a step-by-step plan before any work starts",
+      "COMMAND /plan. Do not build anything yet. Research what you need, then write a clear plan: goal, requirements, ordered steps with a short description each, risks and what you will need from the user. If one answer would change the plan, call ask_user first. End by calling ask_user with the options Start building, Change the plan. Only start building after they pick Start building."),
+    C("btw", "a quick question", "Ask a side question without interrupting the main task",
+      "COMMAND /btw. This is a side question. Answer it briefly and directly in a few sentences, then say you are going back to the main task if one is running. Do not start new work for it."),
+    C("browser", "what to do online", "Open real websites, follow a flow, check it and report what happened",
+      "COMMAND /browser. Do this with the browser tool: open the site, look at the page, interact (search, click, fill in non-sensitive fields), and verify the result. Report what you did step by step, what worked, what failed, and the exact addresses you visited. Never enter passwords or payment details; ask the user to do those."),
+    C("goal", "the outcome you want", "Give a big goal and Nexa plans, does and checks it end to end",
+      "COMMAND /goal. Treat this as a goal to finish completely. First write a short checklist of what done looks like. Then work through it using your tools, one item at a time, and do not stop until every item is checked or truly blocked. Verify the result yourself (open the files you made, re-read numbers). End with the checklist marked done and anything that is left."),
+    C("compact", "", "Shrink a long chat into a short summary so the conversation stays fast", ""),
+    C("learn", "a correction or preference", "Teach Nexa something so it remembers it next time",
+      "COMMAND /learn. Turn what the user said (or, if they said nothing, the corrections and preferences they gave earlier in this chat) into short durable rules. Save each with memory_save, then list what you saved in one short line each."),
+    C("swarm", "the big task", "Split a big task across several AI agents that work at the same time",
+      "COMMAND /swarm. Break the task into 2 to 5 independent parts that can be done at the same time. Call run_agents once with those parts (a role and a clear task for each, and any shared context). Then combine the results into one finished answer or file, resolve any conflicts and check the whole."),
+    C("grill-me", "what you are building", "Nexa asks one question at a time until it fully understands what you want",
+      "COMMAND /grill-me. Interview the user to understand exactly what they need. Ask ONE question at a time with ask_user, offering 2 to 4 likely answers. Base each next question on the last answer. Ask 4 to 7 questions, then write a short requirements summary and ask if you should start. Do not build before that."),
+    C("automation", "the routine to automate", "Turn a repeated task into your own one-tap command",
+      "COMMAND /automation. Work out the repeated task: what starts it, the steps, and the output. Ask with ask_user if something is missing. Then call save_skill to save it as a reusable skill whose body is exact step-by-step instructions, with a short lowercase name. Tell the user they can now run it by typing / and its name. Say honestly that it runs when they call it, not on a timer."),
+    C("research", "a topic", "Research a topic across several sources and write up what you found",
+      "COMMAND /research. Search several different sources (web_search, web_fetch), compare them, and write a clear findings summary with the links you used. Say where sources disagree."),
+    C("summarize", "paste text or attach a file", "Summarize a file, page, chat or what is on your screen",
+      "COMMAND /summarize. Summarize the material given or attached. Lead with the key points, then the details that matter, then any action items."),
+    C("fix", "what is broken", "Find the cause of a problem and fix it",
+      "COMMAND /fix. Find the real cause first (read the files or errors, reproduce it), fix it, then check that the fix works. Explain the cause in one or two sentences."),
+    C("explain", "what to explain", "Explain something in plain words with an example",
+      "COMMAND /explain. Explain it simply, start from what the user already knows, and give one concrete example."),
+    C("translate", "language and text", "Translate text or a file and keep the tone",
+      "COMMAND /translate. Translate into the language the user names (ask if none) and keep the tone and formatting."),
+    C("rewrite", "text and the style", "Rewrite text to be clearer, shorter or in a style you choose",
+      "COMMAND /rewrite. Rewrite the text as asked, keep the meaning, and show only the result unless a note is needed."),
+    C("remember", "something to remember", "Save a note to memory right now", ""),
+    C("clear", "", "Start a fresh chat", ""),
+    C("help", "", "Show every command", "")
+  )
+
+  /** The command a message starts with, and what follows it. */
+  fun parse(t: String): Pair<C, String>? {
+    val m = Regex("^/([A-Za-z0-9-]+)\\s*(.*)$", RegexOption.DOT_MATCHES_ALL).find(t.trim()) ?: return null
+    val c = all.firstOrNull { it.name.equals(m.groupValues[1], true) } ?: return null
+    return c to m.groupValues[2].trim()
+  }
+
+  fun helpText(): String = "Commands\n\n" + all.joinToString("\n") { "/" + it.name + (if (it.hint.isNotEmpty()) " <" + it.hint + ">" else "") + "  -  " + it.desc } +
+    "\n\nAlso: any skill you installed (type / and its name), and Nexa commands such as nexa skills add owner/repo. If you type a command Nexa does not know, it works out what you mean and does it."
+
+  /** Something Nexa does when it is not given a way of working. */
+  fun unknown(name: String): String = "The user typed /$name, which is not a defined command, skill or plugin. Work out what they most likely want from the word and the rest of the message (for example /realism with an image means make the image look realistic) and do it with your tools. If you truly cannot tell, ask one short question."
+}
