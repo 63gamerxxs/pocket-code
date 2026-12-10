@@ -2,6 +2,7 @@ package com.nexaai.app
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -78,4 +79,4 @@ fun QuotaBanner(st: AppState) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FlowRowCompat(mod: Modifier, content: @Composable () -> Unit) { FlowRow(mod, verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) { content() } }
+private fun FlowRowCompat(mod: Modifier, content: @Composable () -> Unit) { FlowRow(mod, verticalArrangement = Arrangement.Center) { content() } }
