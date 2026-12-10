@@ -62,7 +62,7 @@ fun ShellScreen(st: AppState) {
   val ctx = androidx.compose.ui.platform.LocalContext.current
   val scope = rememberCoroutineScope()
   var cwd by remember { mutableStateOf(Work.root) }
-  val out = remember { mutableStateListOf("Nexa shell. This is the phone's own shell, inside your project folder. Type help.") }
+  val out = remember { mutableStateListOf("Nexa shell. Type help for commands, or nexa help to download skills and plugins.") }
   var input by remember { mutableStateOf("") }
   var running by remember { mutableStateOf(false) }
   val list = rememberLazyListState()
@@ -78,22 +78,9 @@ fun ShellScreen(st: AppState) {
       "cd" -> { val t = Work.resolve(a.getOrElse(1) { "/" }, cwd); if (t != null && t.isDirectory) cwd = t else say("No such folder in the workspace"); return true }
       "open" -> { val f = a.getOrNull(1)?.let { Work.resolve(it, cwd) }; if (f != null && f.isFile) st.view(Docs.fromFile(ctx, f)) else say("No such file"); return true }
       "edit" -> { val f = a.getOrNull(1)?.let { Work.resolve(it, cwd) }; if (f != null) { st.codeTarget = Work.rel(f); st.openWin(Win("code", "code", "Code", "code")) } else say("No such file"); return true }
-      "nexa" -> {
-        val sub = a.getOrNull(1); val act = a.getOrNull(2)
-        when {
-          (sub == "skill" || sub == "plugin") && act == "add" -> {
-            val rp = a.getOrNull(3)?.split("/")
-            if (rp == null || rp.size < 2) say("Usage: nexa skill add owner/repo [folder]")
-            else { say("Installing ${rp[0]}/${rp[1]}. Watch the progress on screen."); st.installRepo(rp[0], rp[1], a.getOrNull(4) ?: rp.drop(2).joinToString("/"), rp[1]) }
-          }
-          sub == "skill" && act == "list" -> say(if (st.skills.isEmpty()) "No skills installed" else st.skills.joinToString("\n") { "• " + it.name })
-          sub == "mcp" && act == "add" -> { val u = a.getOrNull(3); if (u == null) say("Usage: nexa mcp add <https url> [name]") else { st.addConn(a.getOrNull(4) ?: "", u); say("Adding connector. Watch the progress on screen.") } }
-          sub == "mcp" && act == "list" -> say(if (st.connectors.isEmpty()) "No connectors added" else st.connectors.joinToString("\n") { "• ${it.name}  (${it.tools.size} tools)" })
-          else -> say("Try: nexa skill add, nexa mcp add, nexa skill list, nexa mcp list")
-        }
-        return true
-      }
+      "nexa" -> { running = true; scope.launch(Dispatchers.IO) { NexaCli.run(line) { say(it) }; running = false }; return true }
     }
+    if (NexaCli.matches(line)) { running = true; scope.launch(Dispatchers.IO) { NexaCli.run(line) { say(it) }; running = false }; return true }
     if (a[0] in PKG) { say("${a[0]} isn't available here. Nexa can't install programs the way a PC or Termux does. To add things, use:\n  nexa skill add owner/repo\n  nexa mcp add <url>\nThey are saved in the app too."); return true }
     return false
   }
@@ -112,10 +99,10 @@ fun ShellScreen(st: AppState) {
 
   Column(Modifier.fillMaxSize().imePadding()) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-      items(out.size) { i -> val l = out[i]; Text(l, style = mono, color = if (l.contains(" $ ")) p.accent else p.text) }
+      items(out.size) { i -> Text(shellColor(out[i], p), style = mono) }
     }
     Row(Modifier.fillMaxWidth().padding(10.dp).clip(rs(20)).background(p.surface).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(Work.rel(cwd) + " $", style = mono, color = p.muted)
+      Text(Work.rel(cwd) + " $", style = mono.copy(color = androidx.compose.ui.graphics.Color(0xFF22C3E6)))
       Spacer(Modifier.width(8.dp))
       BasicTextField(input, { input = it }, Modifier.weight(1f).padding(vertical = 14.dp), textStyle = mono, cursorBrush = SolidColor(p.accent), singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send, autoCorrect = false, capitalization = KeyboardCapitalization.None), keyboardActions = KeyboardActions(onSend = { exec() }))
@@ -237,6 +224,13 @@ fun BrowserPane() {
   var nextId by remember { mutableStateOf(1) }
   var address by remember { mutableStateOf("") }
   var showLog by remember { mutableStateOf(false) }
+  var menu by remember { mutableStateOf(false) }
+  var panel by remember { mutableStateOf("") }
+  var finding by remember { mutableStateOf(false) }
+  var findQ by remember { mutableStateOf("") }
+  var mark by remember { mutableStateOf(0) }
+  val desktop = remember { mutableStateListOf<Int>() }
+  var zoom by remember { mutableStateOf(100) }
   fun urlFor(t: String): String { val s = t.trim(); return if (s.startsWith("http://") || s.startsWith("https://")) s else if (s.contains('.') && !s.contains(' ')) "https://$s" else "https://www.google.com/search?q=" + java.net.URLEncoder.encode(s, "UTF-8") }
   fun newTab(url: String): BTab {
     val tab = BTab(nextId++, WebView(ctx).also { w ->
@@ -244,7 +238,7 @@ fun BrowserPane() {
     })
     tab.web.webViewClient = object : WebViewClient() {
       override fun onPageStarted(v: WebView, u: String?, f: android.graphics.Bitmap?) { tab.loading = true; u?.let { tab.url = it } }
-      override fun onPageFinished(v: WebView, u: String?) { tab.loading = false; u?.let { tab.url = it }; tab.title = v.title?.takeIf { it.isNotBlank() } ?: (u ?: "Tab") }
+      override fun onPageFinished(v: WebView, u: String?) { tab.loading = false; u?.let { tab.url = it }; tab.title = v.title?.takeIf { it.isNotBlank() } ?: (u ?: "Tab"); BrowserData.visit(ctx, tab.title, tab.url) }
       override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean = r.url.scheme != "http" && r.url.scheme != "https"
     }
     tab.web.loadUrl(url); tabs.add(tab); active = tabs.lastIndex
@@ -276,7 +270,30 @@ fun BrowserPane() {
         BasicTextField(address, { address = it }, textStyle = TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(p.accent), singleLine = true,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri, autoCorrect = false, capitalization = KeyboardCapitalization.None), keyboardActions = KeyboardActions(onGo = { if (address.isNotBlank()) cur.web.loadUrl(urlFor(address)) }))
       }
-      IconButton({ showLog = !showLog }, Modifier.size(38.dp)) { Lucide("list", if (showLog) p.accent else p.text, 20.dp) }
+      IconButton({ BrowserData.toggle(ctx, cur.title, cur.url); mark++ }, Modifier.size(38.dp)) { Lucide("star", if (remember(mark, cur.url) { BrowserData.isBookmarked(ctx, cur.url) }) p.accent else p.text, 20.dp) }
+      Box {
+        IconButton({ menu = true }, Modifier.size(38.dp)) { Lucide("ellipsis", p.text, 20.dp) }
+        DropdownMenu(menu, { menu = false }) {
+          @Composable fun item(icon: String, label: String, go: () -> Unit) = DropdownMenuItem({ Row(verticalAlignment = Alignment.CenterVertically) { Lucide(icon, p.text, 18.dp); Spacer(Modifier.width(12.dp)); Text(label, color = p.text) } }, { menu = false; go() })
+          item("home", "Home (Google)") { cur.web.loadUrl("https://www.google.com") }
+          item("search", "Find in page") { finding = true }
+          item("bookmark", "Bookmarks") { panel = "bm" }
+          item("clock", "History") { panel = "hist" }
+          item("monitor", if (cur.id in desktop) "Mobile site" else "Desktop site") { val on = cur.id !in desktop; if (on) desktop.add(cur.id) else desktop.remove(cur.id); cur.web.settings.userAgentString = if (on) DESKTOP_UA else null; cur.web.settings.useWideViewPort = on; cur.web.settings.loadWithOverviewMode = on; cur.web.reload() }
+          item("type", "Larger text") { zoom = if (zoom >= 160) 80 else zoom + 20; tabs.forEach { it.web.settings.textZoom = zoom } }
+          item("share", "Share link") { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, cur.url), "Share link")) }
+          item("printer", "Print or save as PDF") { try { (ctx.getSystemService(android.content.Context.PRINT_SERVICE) as android.print.PrintManager).print(cur.title, cur.web.createPrintDocumentAdapter(cur.title), null) } catch (e: Exception) { } }
+          item("external-link", "Open in another browser") { try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(cur.url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } }
+          item("list", "What Nexa looked up") { showLog = true }
+          item("trash-2", "Clear browsing data") { android.webkit.CookieManager.getInstance().removeAllCookies(null); tabs.forEach { it.web.clearCache(true); it.web.clearHistory() }; BrowserData.clearHistory(ctx); android.webkit.WebStorage.getInstance().deleteAllData() }
+        }
+      }
+    }
+    if (finding) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(rs(30)).background(p.surface).padding(start = 14.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+      Box(Modifier.weight(1f).padding(vertical = 10.dp)) { if (findQ.isEmpty()) Text("Find in page", color = p.muted, fontSize = 14.sp); BasicTextField(findQ, { findQ = it; if (it.isEmpty()) cur.web.clearMatches() else cur.web.findAllAsync(it) }, textStyle = TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(p.accent), singleLine = true) }
+      IconButton({ cur.web.findNext(false) }, Modifier.size(36.dp)) { Lucide("chevron-up", p.text, 18.dp) }
+      IconButton({ cur.web.findNext(true) }, Modifier.size(36.dp)) { Lucide("chevron-down", p.text, 18.dp) }
+      IconButton({ finding = false; findQ = ""; cur.web.clearMatches() }, Modifier.size(36.dp)) { Lucide("x", p.text, 18.dp) }
     }
     if (cur.loading) Box(Modifier.fillMaxWidth().height(2.dp).background(p.accent)) else Spacer(Modifier.height(2.dp))
     Box(Modifier.fillMaxSize()) {
@@ -284,11 +301,22 @@ fun BrowserPane() {
         val w = cur.web
         if (fl.childCount != 1 || fl.getChildAt(0) !== w) { fl.removeAllViews(); (w.parent as? android.view.ViewGroup)?.removeView(w); fl.addView(w, android.view.ViewGroup.LayoutParams(-1, -1)) }
       })
+      val pf by animateFloatAsState(if (panel.isNotEmpty()) 1f else 0f, spring(0.85f, 320f), label = "bpanel")
+      if (pf > 0.01f) run {
+        val rows = remember(panel, mark, pf > 0.5f) { if (panel == "bm") BrowserData.bookmarks(ctx) else BrowserData.history(ctx) }
+        Column(Modifier.fillMaxSize().graphicsLayer { translationX = (1f - pf) * size.width; alpha = pf.coerceIn(0f, 1f) }.background(p.bg).padding(14.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically) { Text(if (panel == "bm") "Bookmarks" else "History", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); IconButton({ panel = "" }) { Lucide("x", p.text, 20.dp) } }
+          if (rows.isEmpty()) Text(if (panel == "bm") "No bookmarks yet. Tap the star to save a page." else "No pages yet.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+          androidx.compose.foundation.lazy.LazyColumn { items(rows) { (ti, u) ->
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(rs(16)).background(p.card).pressable { cur.web.loadUrl(u); panel = "" }.padding(12.dp)) { Text(ti, color = p.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); Text(u, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+          } }
+        }
+      }
       val lf by animateFloatAsState(if (showLog) 1f else 0f, spring(0.85f, 320f), label = "log")
       if (lf > 0.01f) run {
         Column(Modifier.fillMaxSize().graphicsLayer { translationX = (1f - lf) * size.width; alpha = lf.coerceIn(0f, 1f) }.background(p.bg).padding(14.dp)) {
 
-          Text("What Nexa looked up", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+          Row(verticalAlignment = Alignment.CenterVertically) { Text("What Nexa looked up", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); IconButton({ showLog = false }) { Lucide("x", p.text, 20.dp) } }
           Text("Only real searches and pages from this session.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 10.dp))
           if (Browse.log.isEmpty()) Text("Nothing yet. When Nexa searches or opens a page in code mode, it appears here.", color = p.muted, fontSize = 14.sp)
           androidx.compose.foundation.lazy.LazyColumn {
@@ -350,4 +378,32 @@ fun WorkPane(st: AppState) {
       }
     }
   }
+}
+
+
+/** Colours for shell output: prompts, errors, successes, and standard colour codes from programs. */
+fun shellColor(line: String, p: Pal): androidx.compose.ui.text.AnnotatedString {
+  val green = androidx.compose.ui.graphics.Color(0xFF3DDC84); val red = androidx.compose.ui.graphics.Color(0xFFFF6B6B); val cyan = androidx.compose.ui.graphics.Color(0xFF22C3E6); val amber = androidx.compose.ui.graphics.Color(0xFFFFC53D); val violet = androidx.compose.ui.graphics.Color(0xFFB9A8FF)
+  if (line.contains("\u001B[")) {
+    return androidx.compose.ui.text.buildAnnotatedString {
+      var color = p.text; var bold = false; var i = 0
+      val re = Regex("\u001B\\[([0-9;]*)m")
+      for (m in re.findAll(line)) {
+        if (m.range.first > i) withStyle(androidx.compose.ui.text.SpanStyle(color = color, fontWeight = if (bold) FontWeight.Bold else null)) { append(line.substring(i, m.range.first)) }
+        for (c in m.groupValues[1].split(';')) when (c) { "0", "" -> { color = p.text; bold = false }; "1" -> bold = true; "30", "90" -> color = p.muted; "31", "91" -> color = red; "32", "92" -> color = green; "33", "93" -> color = amber; "34", "94" -> color = violet; "35", "95" -> color = violet; "36", "96" -> color = cyan; "37", "97" -> color = p.text }
+        i = m.range.last + 1
+      }
+      if (i < line.length) withStyle(androidx.compose.ui.text.SpanStyle(color = color, fontWeight = if (bold) FontWeight.Bold else null)) { append(line.substring(i)) }
+    }
+  }
+  val low = line.lowercase()
+  val c = when {
+    line.contains(" $ ") -> { val k = line.indexOf(" $ "); return androidx.compose.ui.text.buildAnnotatedString { withStyle(androidx.compose.ui.text.SpanStyle(color = cyan)) { append(line.substring(0, k + 2)) }; withStyle(androidx.compose.ui.text.SpanStyle(color = green, fontWeight = FontWeight.Medium)) { append(line.substring(k + 2)) } } }
+    low.startsWith("blocked") || low.startsWith("couldn't") || low.contains("no such file") || low.contains("permission denied") || low.contains("not found") || low.startsWith("unknown command") || low.contains("error") -> red
+    low.startsWith("installed") || low.startsWith("added") || low.startsWith("wrote") || low.startsWith("marketplace added") || low.startsWith("removed") || low.startsWith("saved") -> green
+    low.startsWith("(stopped") || low.startsWith("warning") || low.contains("never run") -> amber
+    line.startsWith("nexa ") || line.startsWith("  nexa ") || line.startsWith("Nexa") -> violet
+    else -> p.text
+  }
+  return androidx.compose.ui.text.AnnotatedString(line, androidx.compose.ui.text.SpanStyle(color = c))
 }

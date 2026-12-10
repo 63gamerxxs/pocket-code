@@ -85,7 +85,7 @@ fun pressScale(src: androidx.compose.foundation.interaction.MutableInteractionSo
 
 /** Blur radius for the layer, on Android 12 and up. Older phones skip the blur and keep the fade and scale. */
 fun androidx.compose.ui.graphics.GraphicsLayerScope.softBlur(r: Float) {
-  if (android.os.Build.VERSION.SDK_INT >= 31 && r > 0.5f) renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal)
+  if (android.os.Build.VERSION.SDK_INT >= 31 && r > 0.5f) Unit
 }
 
 /** Springs a view in: it fades up out of a soft blur, stretches slightly and settles. */

@@ -37,6 +37,7 @@ object Work {
 
   /** Runs a shell line on this phone in [cwd]. Lines of output go to [onLine] as they arrive. Returns the exit code, or -1 on timeout. */
   fun run(cmd: String, cwd: File, timeoutSec: Long = 120, onLine: (String) -> Unit): Int {
+    if (NexaCli.matches(cmd)) { NexaCli.run(cmd) { onLine(it) }; return 0 }
     Safety.shellBlocked(cmd)?.let { onLine("Blocked: $it"); return 126 }
     val pb = ProcessBuilder("/system/bin/sh", "-c", cmd).directory(cwd).redirectErrorStream(true)
     pb.environment().apply { put("HOME", root.path); put("PATH", "/system/bin:/system/xbin"); put("TMPDIR", root.path); put("PWD", cwd.path) }
@@ -48,7 +49,7 @@ object Work {
   }
 
   // ---- tools the AI can use in code mode
-  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search")
+  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill")
 
   /** Tools that produce a file; the person gets a card for each. */
   val writers = setOf("make_image", "make_chart", "make_spreadsheet", "files_edit", "files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
@@ -63,6 +64,7 @@ object Work {
       .put(fn("make_presentation", "Create a designed PowerPoint (.pptx). Themes: midnight, light, ocean, sunset, forest, paper. Slide layouts: title (first slide, optional image on the right), section, bullets (optional image beside text), image (full-bleed photo with caption), quote, cards (2-4 columns). Keep bullets short (max about 5 per slide). Images can be workspace paths or http(s) URLs (use image_search or download_file first to get real pictures).", JSONObject().put("path", s("Output path ending in .pptx")).put("title", s("Deck title")).put("theme", s("Theme name, default midnight")).put("slides", JSONObject().put("type", "array").put("description", "Slides in order").put("items", JSONObject().put("type", "object").put("properties", JSONObject().put("layout", s("title, section, bullets, image, quote or cards; omit to pick automatically")).put("title", s("Slide title")).put("subtitle", s("Subtitle or caption")).put("text", s("Short paragraph above the bullets")).put("bullets", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string"))).put("image", s("Workspace path or URL of a picture")).put("quote", s("Quote text for the quote layout")).put("author", s("Quote author")).put("cards", JSONObject().put("type", "array").put("items", JSONObject().put("type", "object").put("properties", JSONObject().put("title", s("Card heading")).put("text", s("Card text")))))))), listOf("path", "title", "slides")))
       .put(fn("image_search", "Search the internet for free-licence pictures (photos, illustrations). Returns direct image URLs with author and licence. Then call download_file to save one to the workspace, and use it in slides or documents.", JSONObject().put("query", s("What the picture should show, in a few words")), listOf("query")))
       .put(fn("ask_user", "Ask the person a question and show them answer choices. Use it when their answer changes what you build (style, audience, version, which option) and you cannot reasonably decide yourself. Give 2 to 5 short options. They can also type their own answer.", JSONObject().put("question", s("The question")).put("options", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "2 to 5 answer choices")).put("multiple", JSONObject().put("type", "boolean").put("description", "True if they may pick several")), listOf("question", "options")))
+      .put(fn("use_skill", "Load the full instructions of one installed skill. Call it as soon as the user's request matches a skill in the installed list, before doing the work.", JSONObject().put("name", s("Skill name from the installed list")), listOf("name")))
       .put(fn("memory_search", "Look through the person's saved private notes for something relevant (their preferences, facts about them, earlier decisions). Only call this when a past detail would change your answer.", JSONObject().put("query", s("Keywords to look for")), listOf("query")))
       .put(fn("memory_save", "Save one short durable note about the person (a preference, a fact they told you, a standing decision). Not for temporary things, secrets, passwords or sensitive identification.", JSONObject().put("note", s("One short sentence")), listOf("note")))
       .put(fn("make_image", "Design a picture (poster, banner, social post, thumbnail, diagram, logo sketch, cover) by drawing it from elements on a canvas, saved as .png or .jpg. Coordinates are pixels from the top left. Plan the layout first: margins of at least 5% of the width, a clear hierarchy, 2 or 3 colours, large readable text.", JSONObject().put("path", s("Output path ending in .png or .jpg")).put("width", JSONObject().put("type", "number").put("description", "Pixels, default 1280")).put("height", JSONObject().put("type", "number").put("description", "Pixels, default 720")).put("background", s("Hex colour like 0F1020, or an array of two hex colours for a gradient")).put("elements", JSONObject().put("type", "array").put("description", "Drawn in order. rect {x,y,w,h,fill,stroke,strokeWidth,radius,opacity}; circle {x,y,r,fill,stroke}; line {x1,y1,x2,y2,color,width}; text {x,y,w,text,size,color,bold,font sans|serif|mono,align left|center|right}; image {x,y,w,h,path,fit cover|contain,radius,opacity} using a workspace picture").put("items", JSONObject().put("type", "object"))), listOf("path", "elements")))
@@ -108,6 +110,7 @@ object Work {
     "ask_user" -> "Ask: ${a.optString("question").take(70)}"
     "memory_search" -> "Check memory: ${a.optString("query").take(50)}"
     "memory_save" -> "Save a note"
+    "use_skill" -> "Use skill: ${a.optString("name").take(40)}"
     else -> "List ${a.optString("path", ".")}"
   }
 

@@ -91,6 +91,8 @@ object FlApi {
       "Average speed" to "${o.optLong("avgLatencyMs")} ms")
   }
 
+  fun get(store: Store, path: String): String = call(store, "GET", path)
+
   fun addKey(store: Store, platform: String, key: String) { call(store, "POST", "/api/keys", JSONObject().put("platform", platform).put("key", key)) }
   fun deleteKey(store: Store, id: String) { call(store, "DELETE", "/api/keys/$id") }
 }
