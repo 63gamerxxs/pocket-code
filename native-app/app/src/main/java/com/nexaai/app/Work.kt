@@ -49,7 +49,7 @@ object Work {
   }
 
   // ---- tools the AI can use in code mode
-  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image")
+  val toolNames = setOf("files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image", "github")
 
   /** Tools that produce a file; the person gets a card for each. */
   val writers = setOf("make_image", "make_chart", "make_spreadsheet", "files_edit", "files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
@@ -85,6 +85,7 @@ object Work {
       .put(fn("web_search", "Search the web. The search is shown in the browser and logged for the person.", JSONObject().put("query", s("Search query")).put("reason", s("Why this search helps the task, in one short sentence")), listOf("query", "reason")))
       .put(fn("web_fetch", "Open a web page and read its text. It is shown in a browser tab and logged for the person.", JSONObject().put("url", s("Full http or https address")).put("reason", s("Why this page is needed, in one short sentence")), listOf("url", "reason")))
       .put(fn("shell_run", "Run a shell command on the phone inside the workspace. Only the phone's built-in tools exist (ls, cat, grep, sed, cp, mv, mkdir, etc.). No package manager.", JSONObject().put("command", s("The command line")), listOf("command")))
+    all.put(fn("github", "Read from the GitHub account the person connected. Read only. Give a path of the GitHub REST API, for example /user/repos, /repos/OWNER/REPO, /repos/OWNER/REPO/contents/PATH, /repos/OWNER/REPO/issues, /repos/OWNER/REPO/commits. Use it to find the person's own repositories instead of asking them for the owner name.", JSONObject().put("path", s("API path that starts with /")), listOf("path")))
     all.put(fn("browser", "Use a real browser Nexa controls in the background: open a page, read it, list its links, click something, or type into a field. Pages are checked first and never shown on screen. Actions: open (url), read, links, click (text or selector), type (selector, value, optional submit), back.", JSONObject().put("action", s("open, read, links, click, type or back")).put("url", s("Address for open")).put("text", s("Visible text of the thing to click")).put("selector", s("CSS selector")).put("value", s("Text to type")).put("submit", JSONObject().put("type", "boolean")), listOf("action")))
     all.put(fn("phone", "Do what a phone assistant does. Actions: info (date, time, battery), alarm (hour, minute, label), timer (seconds, label), open_app (name), dial (number), sms (number, text; drafted, the person presses send), navigate (query), open_url (url), search (query), camera, event (title, start as ISO date-time; opens the calendar to save), flashlight (on), volume (level 0-100, up, down or mute), media (what: play, pause, next, previous), settings (page: wifi, bluetooth, display, sound, battery, airplane, location).", JSONObject().put("action", s("The action")).put("hour", JSONObject().put("type", "integer")).put("minute", JSONObject().put("type", "integer")).put("seconds", JSONObject().put("type", "integer")).put("label", s("Label")).put("name", s("App name")).put("number", s("Phone number")).put("text", s("Message text")).put("query", s("Search or place")).put("url", s("Address")).put("title", s("Event title")).put("start", s("ISO date-time")).put("on", JSONObject().put("type", "boolean")).put("level", s("Volume")).put("what", s("Media command")).put("page", s("Settings page")), listOf("action")))
     all.put(fn("download_file", "Download a file or a whole GitHub repository (a github.com/owner/repo address) into a workspace. Set project to the name of one of the user's projects to put it there, otherwise it goes to the current workspace. Set extract to unpack a zip. Use this for plugins, skills and other files the user asks for.", JSONObject().put("url", s("Address of the file or GitHub repo")).put("path", s("Where to save it inside the workspace, e.g. plugins/graphify.zip")).put("project", s("Project name; leave empty for the current workspace")).put("extract", JSONObject().put("type", "boolean")), listOf("url")))
@@ -102,6 +103,7 @@ object Work {
     "files_read" -> "Read ${a.optString("path")}"
     "make_presentation", "make_document" -> "Create ${a.optString("path")}"
     "make_zip", "image_edit", "video_trim", "convert_file" -> "Create ${a.optString("output")}"
+    "github" -> "GitHub: ${a.optString("path").take(60)}"
     "web_search" -> "Search: ${a.optString("query")}"
     "web_fetch" -> "Open ${a.optString("url").take(80)}"
     "browser" -> "Browser: ${a.optString("action")} ${a.optString("url", a.optString("text")).take(70)}"
@@ -124,6 +126,7 @@ object Work {
 
   fun call(name: String, a: JSONObject): String = try {
     when (name) {
+      "github" -> Gh.api(a.optString("path"))
       "web_search" -> Browse.search(a.optString("query"), a.optString("reason"))
       "web_fetch" -> Browse.fetch(a.optString("url"), a.optString("reason"))
       "browser" -> AgentBrowser.run(a)

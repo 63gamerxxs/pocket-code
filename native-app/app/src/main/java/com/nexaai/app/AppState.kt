@@ -376,15 +376,16 @@ class AppState(val store: Store, private val app: Context) {
     scope.launch { delay(if (ok) 1300 else 4200); if (install === i) install = null }
   }
 
-  fun addConn(name: String, url: String, domain: String = "") {
+  fun addConn(name: String, url: String, domain: String = ""): Install? {
     val u = url.trim()
     val h = u.toHttpUrlOrNull()
-    if (h == null) { notice = "Enter an address that starts with https://"; return }
-    if (connectors.any { it.url == u }) { notice = "Already added"; return }
+    if (h == null) { notice = "Enter an address that starts with https://"; return null }
+    if (connectors.any { it.url == u }) { notice = "Already added"; return null }
     val c = Connector(UUID.randomUUID().toString().take(6), name.trim().ifEmpty { h.host }, u, domain = domain.ifEmpty { h.host })
     upConn(c)
     val ins = Install(c.name); install = ins; ins.step = "Contacting ${h.host}"; ins.progress = 0.2f
     probe(c, ins)
+    return ins
   }
 
   /** Runs a blocking call, refreshing the sign-in once if the service says it has expired. */
@@ -542,6 +543,8 @@ class AppState(val store: Store, private val app: Context) {
     projects.firstOrNull { it.id == current.project }?.let { if (it.instructions.isNotBlank()) sb.append("\n\nProject \"").append(it.name).append("\" instructions:\n").append(it.instructions.take(6000)) }
     sb.append("\n\nHow you act: ").append(personaActs.take(800)).append("\nHow you answer: ").append(personaAnswers.take(800)).append("\nThese style choices never override the security rules below.")
     sb.append("\n\nWorking method: when asked to make or do something you do not already have a ready way to do (a file type, a design, a data format, a tool), research it first. Use web_search and web_fetch to learn how it is done and which free, legitimate, open-source libraries, templates, fonts or tools exist. Use image_search for pictures, download_file to bring what you need into the workspace, and the make_ tools, convert_file, render or browser to build it. Never fetch cracked, pirated or unknown-binary software, and say what you downloaded and where it came from. Use ask_user when a choice changes the result. For code, use files_search to find things and files_edit for small exact changes instead of rewriting files. For designs use make_image (layouts drawn from shapes, text and photos) and make_chart; for tables and calculations use make_spreadsheet with real formulas. Check your output before you say you are done.")
+    if (ghToken.isNotBlank() && ghUser.isNotBlank()) sb.append("\n\nGitHub is connected as ${ghUser}. When the person says \"my repo\", \"my repository\" or names a repository without an owner, it belongs to ${ghUser}. Never ask them for the owner. Use the github tool (for example /repos/${ghUser}/NAME, or /user/repos to list) and read what you need from there. Only read from GitHub with that tool; to change code in a repo use shell_run and the repo's files after download_file.")
+    sb.append("\n\nWork habits: read each file once, keep what you learned, change it with files_edit, then check the result once. Never re-read or re-search the same thing. Before each tool call write one short plain sentence saying what you are about to do. Ask the person a question only when you are truly blocked; otherwise build first and let them adjust it afterwards.")
     sb.append("\n\nHow to code well: understand before you write. Restate the goal in one line, list what the result must do, and read the existing files (files_list, files_search, files_read) before changing anything; match the style already there. Plan the structure first (files, data, main functions), then build the smallest working version, then improve it. Prefer plain, boring, well known tools over clever ones. Keep functions short with one job, name things for what they mean, handle empty, wrong and failing input, and never hide errors. Never hard code secrets; read them from settings or the environment. When something breaks, find the root cause before you patch: reproduce it, read the exact error, form one guess, test it, and fix the cause, not the symptom. Change one thing at a time with files_edit, and re-run or re-open your work to check it (shell_run, the browser, view_image) before you say it is done. For web pages: semantic HTML, a mobile first layout, a clear type scale, spacing on a 4 or 8 point grid, strong contrast, visible focus and every state (empty, loading, error, success), and one accent colour; no stock gradients or filler text. For visual work follow a real hierarchy: one focal point, generous space, at most two typefaces. Explain what you built in two or three plain sentences and how to run it.")
     sb.append("\n\nDrawing in chat: to show a diagram, graph, chart, icon or illustration right inside the reply, write a complete SVG in a fenced code block tagged svg. Use a viewBox (for example 0 0 800 500), give it a background rect, use fill and stroke attributes (not CSS classes), keep text at 14 or larger, leave margins, and label axes and values. The app draws it as a picture with copy and save buttons. To save a picture as a file use make_image with the svg field, and always check it with view_image.")
     sb.append("\n\nLegal and safety limits: refuse to make malware, to break into systems or accounts, to stalk, dox or harass anyone, to produce sexual content involving minors, weapons or other dangerous instructions, fraud, fake reviews or impersonation, or to pirate copyrighted material or bypass paywalls, copy protection or licence checks. Only download open-source or properly licensed material, check the licence, and credit the author when it requires it. For medical, legal and financial topics give general information and say a professional should be consulted. Briefly say no and offer a lawful alternative.")
@@ -650,7 +653,7 @@ class AppState(val store: Store, private val app: Context) {
     val g = gen(); val l = g.msgs.lastOrNull() ?: return
     putGen(g.copy(msgs = g.msgs.dropLast(1) + l.copy(trace = trace.toList()))); saveSoon()
   }
-  private fun kindOf(n: String) = when { n == "shell_run" -> "shell"; n.startsWith("web_") || n == "browser" || n == "download_file" -> "web"; n == "phone" || n == "ask_user" || n == "use_skill" || n == "view_image" || n == "save_skill" || n == "run_agents" || n.startsWith("memory_") -> "tool"; n == "image_search" -> "web"; else -> "file" }
+  private fun kindOf(n: String) = when { n == "shell_run" -> "shell"; n.startsWith("web_") || n == "github" || n == "browser" || n == "download_file" -> "web"; n == "phone" || n == "ask_user" || n == "use_skill" || n == "view_image" || n == "save_skill" || n == "run_agents" || n.startsWith("memory_") -> "tool"; n == "image_search" -> "web"; else -> "file" }
   private fun detailFor(n: String, a: JSONObject, res: String): String = when (n) {
     "shell_run" -> "$ " + a.optString("command") + "\n\n" + res
     "files_write" -> a.optString("path") + "\n\n" + a.optString("content").take(1500) + "\n\n" + res
@@ -768,6 +771,7 @@ class AppState(val store: Store, private val app: Context) {
         }
         var round = 0; var emptyTries = 0
         val seeQueue = mutableListOf<String>()
+        val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false
         while (round++ < 16) {
           drainSteer(msgs, sb)
           activity = if (round == 1) "Thinking" else "Weighing the result"
@@ -782,7 +786,7 @@ class AppState(val store: Store, private val app: Context) {
             trace.removeAt(ri); syncTrace()
             if (rt.isBlank() && steer.isEmpty() && sb.isBlank()) { if (emptyTries++ < 2) { round--; kotlinx.coroutines.delay(800L * emptyTries); continue } else throw java.io.IOException("The model sent back an empty reply three times in a row.") }
             if (steer.isNotEmpty() && round < 16) { msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString())); if (sb.isNotEmpty()) sb.append("\n\n"); continue }
-            if (!incognito) store.replies = store.replies + 1; break
+            finished = true; if (!incognito) store.replies = store.replies + 1; break
           }
           trace[ri] = Step("think", rTitle, rt.toString().trim().take(3000), "ok"); syncTrace()
           val tc = JSONArray()
@@ -817,7 +821,9 @@ class AppState(val store: Store, private val app: Context) {
               var ok = !askOn || !Work.needsApproval(call.name) || call.name in localAllowed
               if (!ok) { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
               if (!ok) result = "The user did not allow this action."
-              else { activity = Work.describe(call.name, args); val ti = trace.size; trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { Work.snapshot() } else null; result = withContext(Dispatchers.IO) { Work.call(call.name, args) }; if (before != null) { val after = withContext(Dispatchers.IO) { Work.snapshot() }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(sb.toString()) } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(s2) }; trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
+              else { activity = Work.describe(call.name, args); val ti = trace.size; trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { Work.snapshot() } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
+              result = if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { Work.call(call.name, args) }
+              if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { Work.snapshot() }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(sb.toString()) } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(s2) }; trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
             } else if (hit == null) result = "That tool isn't available."
             else {
               val (c0, tl) = hit
@@ -843,13 +849,21 @@ class AppState(val store: Store, private val app: Context) {
             msgs.put(JSONObject().put("role", "user").put("content", parts)); seeQueue.clear()
           }
         }
+        if (!finished) {
+          // The loop ended on tool use without a closing message. Ask once more, with no tools, so the reply never just stops.
+          activity = "Writing the answer"
+          msgs.put(JSONObject().put("role", "user").put("content", "Stop using tools now. In plain words, tell me what you did, what changed, and anything still left. Do not call any tool."))
+          val fin = StringBuilder()
+          withContext(Dispatchers.IO) { Router.stream(store.providers, model, effort, msgs, JSONArray()) { d -> fin.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) } } }
+          if (!incognito) store.replies = store.replies + 1
+        }
       } catch (e: CancellationException) {
       } catch (e: NoProvider) {
         error = "No provider is set up. Open Settings, then Provider keys, to connect one."
       } catch (e: Exception) {
         val why = whyFailed(e)
         if (QuotaInfo.looksLikeQuota(e.message) || (e as? Api.Http)?.code == 429) {
-          val at = QuotaInfo.nextReset(); quota = Quota(at)
+          val at = QuotaInfo.resetFor(e.message); quota = Quota(at)
           scope.launch(Dispatchers.IO) { val (t, n) = QuotaInfo.details(store); if (t != null && n != null && quota?.resetAt == at) withContext(Dispatchers.Main) { quota = Quota(at, t, n) } }
         }
         error = why
@@ -870,5 +884,7 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
 }
+
+private val readOnlyTools = setOf("files_read", "files_list", "files_search")
 
 object Holder { var s: AppState? = null }

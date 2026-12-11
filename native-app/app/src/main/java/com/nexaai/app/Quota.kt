@@ -22,6 +22,18 @@ object QuotaInfo {
   /** FreeLLMAPI counts its daily limits from midnight UTC. */
   fun nextReset(now: Long = System.currentTimeMillis()): Long { val d = 86_400_000L; return (now / d + 1) * d }
 
+  /** When the service says how long to wait ("retry in 34s", "try again in 2 minutes"), that is the real reset. Otherwise the daily UTC midnight. */
+  fun resetFor(msg: String?, now: Long = System.currentTimeMillis()): Long {
+    val m = Regex("(?i)(?:retry|try again|reset)[^0-9]{0,24}(\\d+(?:\\.\\d+)?)\\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)?").find(msg.orEmpty())
+    if (m != null) {
+      val n = m.groupValues[1].toDoubleOrNull() ?: 0.0
+      val u = m.groupValues[2].lowercase()
+      val ms = when { u.startsWith("ms") || u.startsWith("milli") -> n; u.startsWith("h") -> n * 3_600_000; u.startsWith("m") -> n * 60_000; else -> n * 1000 }
+      if (ms in 500.0..86_400_000.0) return now + ms.toLong() + 500
+    }
+    return nextReset(now)
+  }
+
   /** Reads the daily token limits the engine reports, if it reports them. Returns nulls when it does not, so nothing is invented. */
   fun details(store: Store): Pair<Long?, Int?> {
     val raw = try { FlApi.get(store, "/api/models") } catch (e: Exception) { return null to null }
@@ -38,8 +50,8 @@ object QuotaInfo {
 }
 
 private fun span(ms: Long): String {
-  val m = (ms / 60_000).coerceAtLeast(0); val h = m / 60; val mm = m % 60
-  return when { h > 0 && mm > 0 -> "$h ${if (h == 1L) "hour" else "hours"} $mm ${if (mm == 1L) "minute" else "minutes"}"; h > 0 -> "$h ${if (h == 1L) "hour" else "hours"}"; m > 0 -> "$m ${if (m == 1L) "minute" else "minutes"}"; else -> "less than a minute" }
+  val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600; val m = (t % 3600) / 60; val sec = t % 60
+  return when { h > 0 -> "${h}h ${"%02d".format(m)}m ${"%02d".format(sec)}s"; m > 0 -> "${m}m ${"%02d".format(sec)}s"; else -> "${sec}s" }
 }
 
 /** Text whose changing part rolls like a counter. */

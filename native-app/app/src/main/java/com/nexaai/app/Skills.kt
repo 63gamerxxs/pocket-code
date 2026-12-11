@@ -46,6 +46,22 @@ object Gh {
     http.newCall(Request.Builder().url(u).header("Accept", accept).build()).execute().use { if (it.isSuccessful) it.body!!.string() else null }
   } catch (e: Exception) { null }
 
+  /** Read-only call to the GitHub API with the person's own token. The token never appears in the result. */
+  fun api(path: String): String {
+    val tok = Holder.s?.store?.ghToken.orEmpty()
+    if (tok.isBlank()) return "GitHub is not connected. Ask the person to connect it in Settings."
+    if (!path.startsWith("/") || path.contains("..") || path.contains("://")) return "Give a path that starts with / (for example /user/repos)."
+    return try {
+      val rq = Request.Builder().url("https://api.github.com" + path).header("Accept", "application/vnd.github+json").header("Authorization", "Bearer $tok").header("X-GitHub-Api-Version", "2022-11-28").build()
+      http.newCall(rq).execute().use { r ->
+        val t = r.body?.string().orEmpty()
+        if (!r.isSuccessful) "GitHub answered ${r.code}: " + (try { JSONObject(t).optString("message") } catch (e: Exception) { t.take(120) })
+        else if (t.trimStart().startsWith("[")) { val a = org.json.JSONArray(t); (0 until minOf(a.length(), 60)).joinToString("\n") { val o = a.optJSONObject(it); if (o == null) a.optString(it) else (o.optString("full_name").ifEmpty { o.optString("name") }) + (o.optString("description").takeIf { d -> d.isNotBlank() && d != "null" }?.let { d -> " - $d" } ?: "") + (if (o.optString("type") == "dir") " (folder)" else "") } }
+        else { val o = JSONObject(t); if (o.has("content") && o.optString("encoding") == "base64") String(android.util.Base64.decode(o.getString("content"), android.util.Base64.DEFAULT)).take(12000) else t.take(6000) }
+      }
+    } catch (e: Exception) { "Couldn't reach GitHub: " + (e.message ?: "network error") }
+  }
+
   fun parse(text: String, fallback: String): Skill {
     var name = fallback; var desc = ""; var body = text
     if (text.startsWith("---")) {

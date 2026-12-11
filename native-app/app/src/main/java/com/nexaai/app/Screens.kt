@@ -831,7 +831,7 @@ fun KeysScreen(st: AppState, back: () -> Unit) {
     loading = false
   }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    if (!LocalInWindow.current) Row(verticalAlignment = Alignment.CenterVertically) {
       IconButton(back) { Lucide("arrow-left", p.text) }
       Text("Provider keys", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     }

@@ -86,12 +86,41 @@ Also understood: npx skills add owner/repo, npx pm-claude-skills add, and in cha
         a == "download" || a == "get" -> {
           val url = w.getOrNull(2); if (url == null) say("Usage: nexa download <url> [project]") else say(Fetch.download(JSONObject().put("url", url).put("project", w.getOrNull(3).orEmpty())))
         }
-        a == "mcp" -> when (b) { "add" -> { val u = w.getOrNull(3); if (u == null) say("Usage: nexa mcp add <https url> [name]") else { st.addConn(w.getOrNull(4) ?: "", u); say("Adding connector. Watch the progress on screen.") } }; else -> say(if (st.connectors.isEmpty()) "No connectors added" else st.connectors.joinToString("\n") { "  ${it.name}  (${it.tools.size} tools)" }) }
+        a == "mcp" -> when (b) {
+          "add" -> mcpAdd(st, w.drop(3), say)
+          "remove", "rm" -> { val n = w.getOrNull(3).orEmpty(); val c = st.connectors.firstOrNull { it.name.equals(n, true) || it.id == n }; if (c == null) say("No connector called $n") else { st.removeConn(c); say("Removed ${c.name}") } }
+          else -> say(if (st.connectors.isEmpty()) "No connectors added" else st.connectors.joinToString("\n") { "  ${it.name}  (${it.tools.size} tools)" })
+        }
         source(a) != null -> add(st, a, null, say)
         else -> say("Unknown command. Type: nexa help")
       }
     } catch (e: Exception) { say("Couldn't do that: ${e.message}") }
     return true
+  }
+
+  /** Accepts the forms people copy from docs: `mcp add NAME URL`, `mcp add --transport http NAME URL`, `mcp add URL`. Waits for the real result. */
+  private fun mcpAdd(st: AppState, args: List<String>, say: (String) -> Unit) {
+    val pos = mutableListOf<String>(); var i = 0
+    while (i < args.size) {
+      val x = args[i]
+      if (x in setOf("--transport", "-t", "--scope", "-s", "--header", "-H", "--env", "-e")) { if (x == "--header" || x == "-H") say("Custom headers are not supported here. Sign-in happens in the browser when the server asks for it."); i += 2; continue }
+      if (x.startsWith("--")) { i++; continue }
+      pos.add(x); i++
+    }
+    val url = pos.firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
+    if (url == null) { say("Usage: nexa mcp add [--transport http] <name> <https url>"); return }
+    if (url.startsWith("http://") && !url.contains("127.0.0.1") && !url.contains("localhost")) { say("Only https addresses can be connected."); return }
+    val name = pos.firstOrNull { it != url && !it.startsWith("http") }.orEmpty()
+    say("Contacting $url")
+    val ins = st.addConn(name, url)
+    if (ins == null) { say(st.notice ?: "Couldn't add that connector."); return }
+    var waited = 0
+    while (!ins.done && ins.error == null && waited < 60) { Thread.sleep(500); waited++ }
+    when {
+      ins.error != null -> say("Failed: ${ins.error}")
+      ins.done -> say("Connected. ${ins.step}")
+      else -> say("Still working: ${ins.step}. If it needs a sign-in, finish it in the browser that opened.")
+    }
   }
 
   private fun add(st: AppState, src: String?, only: String?, say: (String) -> Unit) {

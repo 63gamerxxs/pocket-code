@@ -93,6 +93,37 @@ object FlApi {
 
   fun get(store: Store, path: String): String = call(store, "GET", path)
 
-  fun addKey(store: Store, platform: String, key: String) { call(store, "POST", "/api/keys", JSONObject().put("platform", platform).put("key", key)) }
+  /** Rejects keys that cannot be real, adds the rest, then asks the engine to test the new key and removes it if the provider refuses it. */
+  fun addKey(store: Store, platform: String, key: String) {
+    val k = key.trim()
+    if (k.isNotEmpty()) {
+      if (k.any { it.isWhitespace() }) throw IOException("That key has spaces in it. Paste only the key.")
+      if (k.contains("*") || k.contains("\u2022")) throw IOException("That looks like a hidden copy of a key, not the key itself.")
+      if (k.length < 12) throw IOException("That key is too short to be real. Check that you copied all of it.")
+    }
+    val before = try { keys(store).map { it.id }.toSet() } catch (e: Exception) { emptySet() }
+    call(store, "POST", "/api/keys", JSONObject().put("platform", platform).put("key", k))
+    val made = try { keys(store).firstOrNull { it.id !in before && it.platform == platform } } catch (e: Exception) { null } ?: return
+    val verdict = test(store, made.id)
+    if (verdict != null) { try { deleteKey(store, made.id) } catch (e: Exception) {}; throw IOException("The provider did not accept this key: $verdict") }
+  }
+
+  /** Null when the key works or the engine has no way to test it. Otherwise the reason it failed. */
+  private fun test(store: Store, id: String): String? {
+    for (path in listOf("/api/keys/$id/test", "/api/keys/$id/check", "/api/keys/$id/validate")) {
+      try {
+        if (token.isEmpty()) session(store, store.providers.first().base)
+        val (c, t) = send("POST", path, null, true)
+        if (c == 404 || c == 405) continue
+        val o = try { JSONObject(t) } catch (e: Exception) { null }
+        val bad = o != null && (o.optBoolean("ok", true).not() || o.optBoolean("valid", true).not() || o.optString("status").equals("invalid", true) || o.optString("status").equals("error", true))
+        if (c in 200..299 && !bad) return null
+        val why = o?.optString("error")?.ifBlank { null } ?: o?.optString("message")?.ifBlank { null } ?: errMsg(t).ifBlank { "status $c" }
+        if (c in 200..299 || c == 400 || c == 401 || c == 403) return why
+        return null
+      } catch (e: Exception) { return null }
+    }
+    return null
+  }
   fun deleteKey(store: Store, id: String) { call(store, "DELETE", "/api/keys/$id") }
 }
