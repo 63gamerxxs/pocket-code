@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -75,19 +76,16 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
   CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = cs, shapes = shapes, content = content) }
 }
 
-/** The one Nexa logo, drawn in the theme's accent colour. */
+/** The one Nexa logo: a glossy white sphere with two slanted eyes, the same as the app icon. */
 @Composable
 fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier) {
-  val p = LocalPal.current
   Canvas(modifier.size(size)) {
-    val s = this.size.width / 100f
-    drawRoundRect(p.accent, cornerRadius = CornerRadius(26f * s, 26f * s))
-    val st = androidx.compose.ui.graphics.drawscope.Stroke(width = 6f * s, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-    // minimal robot: rounded head, antenna, two eyes
-    drawRoundRect(p.onAccent, topLeft = androidx.compose.ui.geometry.Offset(24f * s, 36f * s), size = androidx.compose.ui.geometry.Size(52f * s, 38f * s), cornerRadius = CornerRadius(14f * s, 14f * s), style = st)
-    drawLine(p.onAccent, androidx.compose.ui.geometry.Offset(50f * s, 36f * s), androidx.compose.ui.geometry.Offset(50f * s, 25f * s), 6f * s, androidx.compose.ui.graphics.StrokeCap.Round)
-    drawCircle(p.onAccent, 4.5f * s, androidx.compose.ui.geometry.Offset(50f * s, 22f * s))
-    drawCircle(p.onAccent, 4.5f * s, androidx.compose.ui.geometry.Offset(39f * s, 55f * s))
-    drawCircle(p.onAccent, 4.5f * s, androidx.compose.ui.geometry.Offset(61f * s, 55f * s))
+    val w = this.size.width
+    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE9E9F2), Color(0xFFB9B9C8)), center = Offset(w * 0.38f, w * 0.34f), radius = w * 0.75f), radius = w / 2f, center = Offset(w / 2f, w / 2f))
+    val eye = Color(0xFF0E0E12)
+    fun capsule(cx: Float, cy: Float) = rotate(22f, Offset(cx, cy)) {
+      drawRoundRect(eye, topLeft = Offset(cx - w * 0.055f, cy - w * 0.16f), size = androidx.compose.ui.geometry.Size(w * 0.11f, w * 0.32f), cornerRadius = CornerRadius(w * 0.055f, w * 0.055f))
+    }
+    capsule(w * 0.36f, w * 0.52f); capsule(w * 0.60f, w * 0.43f)
   }
 }

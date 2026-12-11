@@ -237,7 +237,7 @@ fun BrowserPane() {
   fun urlFor(t: String): String { val s = t.trim(); return if (s.startsWith("http://") || s.startsWith("https://")) s else if (s.contains('.') && !s.contains(' ')) "https://$s" else "https://www.google.com/search?q=" + java.net.URLEncoder.encode(s, "UTF-8") }
   fun newTab(url: String): BTab {
     val tab = BTab(nextId++, WebView(ctx).also { w ->
-      w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.setDownloadListener { u, ua, cd, mime, _ -> Holder.s?.download(u, ua, cd, mime) }; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
+      w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; if (android.os.Build.VERSION.SDK_INT >= 33) w.settings.isAlgorithmicDarkeningAllowed = false else if (android.os.Build.VERSION.SDK_INT >= 29) { w.settings.forceDark = android.webkit.WebSettings.FORCE_DARK_OFF }; w.setDownloadListener { u, ua, cd, mime, _ -> Holder.s?.download(u, ua, cd, mime) }; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
     })
     tab.web.webViewClient = object : WebViewClient() {
       override fun onPageStarted(v: WebView, u: String?, f: android.graphics.Bitmap?) { tab.loading = true; u?.let { tab.url = it } }
@@ -309,6 +309,7 @@ fun BrowserPane() {
           item("printer", "Print or save as PDF") { try { (ctx.getSystemService(android.content.Context.PRINT_SERVICE) as android.print.PrintManager).print(cur.title, cur.web.createPrintDocumentAdapter(cur.title), null) } catch (e: Exception) { } }
           item("external-link", "Open in another browser") { try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(cur.url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } }
           item("list", "What Nexa looked up") { showLog = true }
+          item("trash-2", "Delete cookies") { menu = false; android.webkit.CookieManager.getInstance().removeAllCookies { Holder.s?.notice = "Cookies deleted" }; android.webkit.CookieManager.getInstance().flush(); android.webkit.WebStorage.getInstance().deleteAllData() }
           item("trash-2", "Clear browsing data") { android.webkit.CookieManager.getInstance().removeAllCookies(null); tabs.forEach { it.web.clearCache(true); it.web.clearHistory() }; BrowserData.clearHistory(ctx); android.webkit.WebStorage.getInstance().deleteAllData() }
         }
       }

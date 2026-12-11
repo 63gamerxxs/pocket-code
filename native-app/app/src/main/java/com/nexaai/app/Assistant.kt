@@ -146,8 +146,8 @@ class AssistActivity : ComponentActivity() {
     setContent { NexaTheme(st.themeMode) { AssistUi(st) { finish() } } }
   }
   override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); AssistBridge.seq++ }
-  override fun onStop() { super.onStop(); if (isFinishing) Speaker.stop() }
-  override fun onDestroy() { Speaker.stop(); AssistBridge.screen = ""; super.onDestroy() }
+  override fun onStop() { super.onStop() }
+  override fun onDestroy() { AssistBridge.screen = ""; super.onDestroy() }
 }
 
 @Composable
@@ -190,8 +190,11 @@ fun AssistUi(st: AppState, close: () -> Unit) {
     stopListen(); Speaker.stop(); note = ""
     if (!started) { st.newChat(""); started = true }
     val screen = AssistBridge.screen
-        st.send((if (useScreen && screen.isNotBlank()) "The user is looking at this screen right now. Use it as context.\n<screen>\n" + screen + "\n</screen>\n\n" else "") + t)
+    if (spoke) st.speakNext = true
+    st.send((if (useScreen && screen.isNotBlank()) "The user is looking at this screen right now. Use it as context.\n<screen>\n" + screen + "\n</screen>\n\n" else "") + t)
     heard = t; typed = ""; typing = false
+    try { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } catch (e: Exception) { }
+    close()
   }
   fun listen() {
     if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { note = "Allow the microphone for Nexa in the Assistant settings, or type instead."; typing = true; return }

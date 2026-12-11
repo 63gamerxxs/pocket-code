@@ -26,6 +26,23 @@ object Market {
 
   fun connectors(q: String): List<DItem> = Catalog.search(q)
 
+  /** Skill repositories worth offering first. Each is read live from GitHub; nothing is bundled or assumed. */
+  private val featuredRepos = listOf("obra/superpowers", "mattpocock/skills", "pbakaus/impeccable", "nextlevelbuilder/ui-ux-pro-max-skill", "leonxlnx/taste-skill", "meodai/skill.color-expert", "garrytan/gstack", "bmad-code-org/BMAD-METHOD", "tt-a1i/archify", "Egonex-AI/Understand-Anything", "kubai087/kubai-icons", "zhuyansen/awesome-claude-design-skills")
+  private var featuredCache: List<DItem>? = null
+  private suspend fun featured(): List<DItem> = featuredCache ?: coroutineScope {
+    featuredRepos.map { rp -> async(Dispatchers.IO) {
+      try {
+        val o = rp.substringBefore('/'); val r = rp.substringAfter('/')
+        val sc = Gh.scan(o, r, null, "")
+        sc.skills.take(8).mapNotNull { path ->
+          val t = Gh.get("https://raw.githubusercontent.com/$o/$r/${sc.b}/${path.replace(" ", "%20")}", "text/plain") ?: return@mapNotNull null
+          val sk = Gh.parse(t.take(6000), path.substringBeforeLast('/', "skill").substringAfterLast('/'))
+          DItem(1, sk.name, sk.desc.take(300), rp, path.substringBeforeLast('/', ""), "Recommended")
+        }
+      } catch (e: Exception) { emptyList() }
+    } }.awaitAll().flatten()
+  }.also { featuredCache = it }
+
   suspend fun skills(q: String): List<DItem> {
     val all = skillCache ?: coroutineScope {
       val sc = withContext(Dispatchers.IO) { Gh.scan("anthropics", "skills", null, "") }
@@ -36,7 +53,8 @@ object Market {
       } }.awaitAll().filterNotNull()
     }.also { skillCache = it }
     val ql = q.trim().lowercase()
-    return all.filter { ql.isEmpty() || (it.name + " " + it.desc).lowercase().contains(ql) } + web(q, 1, all)
+    val pool = featured() + all
+    return pool.filter { ql.isEmpty() || (it.name + " " + it.desc).lowercase().contains(ql) } + web(q, 1, pool)
   }
 
   /** Repositories found by searching the internet, for skills (kind 1) and plugins (kind 2). */

@@ -52,20 +52,23 @@ object Docs {
     val ext = name.substringAfterLast('.', "").lowercase()
     val mime = ctx.contentResolver.getType(uri).orEmpty()
     val kind = when {
-      mime.startsWith("video/") || ext in setOf("mp4", "webm", "mkv", "mov", "3gp") -> "video"
-      ext in setOf("html", "htm", "xhtml") -> "html"
+      mime.startsWith("video/") || mime.startsWith("audio/") || ext in setOf("mp4", "webm", "mkv", "mov", "3gp", "mp3", "wav", "ogg", "m4a", "aac", "flac", "opus") -> "video"
+      ext in Viewer3D.ext -> "model3d"
+      ext in setOf("html", "htm", "xhtml", "svg") -> "html"
       ext in setOf("md", "markdown") -> "markdown"
       mime.startsWith("image/") && ext != "svg" -> "image"
       ext == "pdf" || mime == "application/pdf" -> "pdf"
       else -> "text"
     }
-    if (kind == "image" || kind == "pdf" || kind == "video") return Doc(name, kind, null, uri, ext = ext)
+    if (kind == "image" || kind == "pdf" || kind == "video" || kind == "model3d") return Doc(name, kind, null, uri, ext = ext)
+    if (ext in Office.officeExt || ext in Office.archiveExt) Office.summary(ctx, uri, ext, name)?.let { return Doc(name, "markdown", it, null, ext = "md") }
     val bytes = ctx.contentResolver.openInputStream(uri)?.use { i -> val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536); var t = 0; while (t <= MAX) { val n = i.read(b); if (n < 0) break; o.write(b, 0, n); t += n }; o.toByteArray() } ?: ByteArray(0)
     if (bytes.size > MAX) return Doc(name, "other", "This file is larger than 6 MB, which is too big to show here.", null, ext = ext)
     val binary = bytes.take(4096).any { it == 0.toByte() }
-    if (binary && ext !in textExt) return Doc(name, "other", "Nexa can't show this kind of file. It can show text, code, HTML, Markdown, images and PDFs.", null, ext = ext)
+    if (binary && ext !in textExt) return Doc(name, "markdown", Office.hex(bytes, name, bytes.size), null, ext = "md")
     var txt = String(bytes, Charsets.UTF_8)
     if (ext == "json") txt = try { if (txt.trimStart().startsWith("[")) JSONArray(txt).toString(2) else JSONObject(txt).toString(2) } catch (e: Exception) { txt }
+    if (ext == "csv" || ext == "tsv") return Doc(name, "markdown", Office.csv(txt, if (ext == "tsv") '\t' else ','), null, ext = "md")
     return Doc(name, kind, txt, null, ext = ext)
   }
 }
@@ -82,6 +85,8 @@ fun WebPane(url: String, modifier: Modifier = Modifier, html: String? = null, ho
       setBackgroundColor(if (html != null) android.graphics.Color.WHITE else android.graphics.Color.argb(255, (p.bg.red * 255).toInt(), (p.bg.green * 255).toInt(), (p.bg.blue * 255).toInt()))
       settings.javaScriptEnabled = true
       settings.domStorageEnabled = true
+      if (android.os.Build.VERSION.SDK_INT >= 33) settings.isAlgorithmicDarkeningAllowed = false else if (android.os.Build.VERSION.SDK_INT >= 29) { settings.forceDark = android.webkit.WebSettings.FORCE_DARK_OFF }
+      settings.setSupportZoom(true); settings.builtInZoomControls = true; settings.displayZoomControls = false
       if (html == null && token != null) { settings.useWideViewPort = true; settings.loadWithOverviewMode = true; settings.userAgentString = DESKTOP_UA }
       settings.allowFileAccess = false
       settings.allowContentAccess = false
@@ -146,6 +151,10 @@ fun DocViewer(doc: Doc) {
         bmp?.let { Image(it.asImageBitmap(), doc.title, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
       }
       doc.kind == "pdf" -> PdfPages(ctx, doc.uri!!)
+      doc.kind == "model3d" -> {
+        val page by produceState<String?>(null, doc) { value = withContext(Dispatchers.IO) { try { val b = ctx.contentResolver.openInputStream(doc.uri!!)?.use { it.readBytes() }; if (b == null) "<body style='background:#0b0b0e;color:#8d8d99;font-family:sans-serif;padding:20px'>Couldn't read this file." else if (b.size > 15_000_000) "<body style='background:#0b0b0e;color:#8d8d99;font-family:sans-serif;padding:20px'>This model is larger than 15 MB, which is too big to show here." else Viewer3D.page(android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP), doc.ext) } catch (e: Exception) { "<body>Couldn't open this model." } } }
+        page?.let { WebPane("", Modifier.fillMaxSize(), html = it) } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = p.accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp)) }
+      }
       doc.kind == "video" -> AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         android.widget.VideoView(c).apply {
           val mc = android.widget.MediaController(c); mc.setAnchorView(this); setMediaController(mc)

@@ -344,7 +344,7 @@ class AppState(val store: Store, private val app: Context) {
     try { android.webkit.CookieManager.getInstance().removeAllCookies(null); android.webkit.CookieManager.getInstance().flush(); android.webkit.WebStorage.getInstance().deleteAllData() } catch (e: Exception) { }
     try { app.getSharedPreferences("nexa_browser", android.content.Context.MODE_PRIVATE).edit().clear().apply(); java.io.File(app.filesDir, "chatimg").deleteRecursively(); app.cacheDir.deleteRecursively() } catch (e: Exception) { }
     Safety.clearCache()
-    job?.cancel(); busy = false; store.wipe(); wins.clear(); incognito = false; viewing = null; projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; personaPreset = "balanced"; personaActs = Personas[0].acts; personaAnswers = Personas[0].answers; voiceReply = false; slash = null; accent = 0; round = 1f; themeMode = 0; theme = 0; customAccent = 0; customBg = 0; error = null
+    job?.cancel(); busy = false; store.wipe(); wins.clear(); incognito = false; viewing = null; projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; personaPreset = "balanced"; personaActs = Personas[0].acts; personaAnswers = Personas[0].answers; voiceReply = false; slash = null; themeMode = 0; error = null
   }
   fun stop() { job?.cancel() }
 
@@ -853,7 +853,6 @@ class AppState(val store: Store, private val app: Context) {
         error = why
         if (sb.isBlank()) sb.append("Nexa couldn't reply.\n\nWhy: ").append(why)
         else sb.append("\n\n> Stopped early. Why: ").append(why)
-      }
       } finally {
         if (sb.isEmpty() && trace.isEmpty()) { val g = gen(); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; setLast(sb.toString()) }
         busy = false; activity = null; persist(); store.runningChat = ""; KeepAlive.stop(app)

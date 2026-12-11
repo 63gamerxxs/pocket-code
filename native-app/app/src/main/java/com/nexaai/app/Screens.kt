@@ -230,6 +230,14 @@ fun Home(st: AppState) {
   var pIns by remember { mutableStateOf("") }
   var showProj by remember { mutableStateOf(true) }
   var newName by remember { mutableStateOf("") }
+  androidx.activity.compose.BackHandler(enabled = st.wins.isNotEmpty() || drawer.isOpen || selecting || screen != 0) {
+    when {
+      st.wins.isNotEmpty() -> st.wins.last().id.let { id -> if (id !in st.closing) st.closing.add(id) }
+      drawer.isOpen -> scope.launch { drawer.close() }
+      selecting -> { selecting = false; picked.clear() }
+      else -> screen = 0
+    }
+  }
   ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = screen == 0, drawerContent = {
     ModalDrawerSheet(drawerContainerColor = p.surface, modifier = Modifier.width(310.dp)) {
       Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
