@@ -91,3 +91,11 @@
 - Commands: /plan /btw /browser /goal /compact /learn /swarm /grill-me /automation /research /summarize /fix /explain /translate /rewrite /remember /clear /help; unknown commands are interpreted. Tools save_skill, run_agents, view_image; browser screenshot.
 - Compliance: VirusTotal 24h cache and 15 s pacing, secret guard on GitHub uploads, full local wipe including cookies, MCP add warning, Philippines law, RA 10173 and GDPR, Built with Llama, MIT text.
 - Soft palettes (OKLCH) added: Soft Violet, Dusk, Sage, Peach, Ink; rounder default corners.
+
+## 2026-12-11 later batch
+- Default theme is now Soft Violet (light) or Soft Dusk (dark); continuous (squircle) corners via SmoothShape; concentric radius helper; OKLab gradient on the send button; edge fade on the chat list; chat column capped at 760 dp on wide screens.
+- VirusTotal flag dialog (Proceed at own risk) in the browser, plus a muted shield badge when scanning is off.
+- Assistant screen text is cleared when the panel closes.
+- Undo toasts for deleting chats; tabular numbers on counters; balanced headline; Ctrl+Enter sends; predictive back enabled; browser tap targets 44 dp.
+- Not done: blurred icon swaps (blur removed on request), multiply blending, pre-rendering, OTP autofill (no OTP flow), safe triangle (touch only), image blur placeholders, per-screen Soft UI rebuild, release signing.
+Build: run 48699536455 green.
