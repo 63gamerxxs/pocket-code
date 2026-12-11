@@ -93,7 +93,10 @@ fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
         if (o.width > 110 * d) { Spacer(Modifier.width(12.dp)); Text(c.yes, color = if (danger) DangerRed else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
       }
       Column(Modifier.align(Alignment.TopStart).requiredSize(with(LocalDensity.current) { tw.toDp() }, with(LocalDensity.current) { th.toDp() }).graphicsLayer { alpha = ((f.value - 0.5f) / 0.3f).coerceIn(0f, 1f) }.padding(22.dp)) {
-        Text(c.title, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(c.title, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+          Box(Modifier.size(40.dp).clip(rs(40)).pressable { finish(onCancel) }, contentAlignment = Alignment.Center) { Lucide("x", p.muted, 20.dp) }
+        }
         Spacer(Modifier.height(8.dp))
         Text(c.text, color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp))
         Row(Modifier.fillMaxWidth().graphicsLayer { alpha = ((f.value - 0.8f) / 0.2f).coerceIn(0f, 1f) }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

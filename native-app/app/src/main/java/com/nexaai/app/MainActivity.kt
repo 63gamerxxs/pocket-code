@@ -5,6 +5,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
 
 class MainActivity : ComponentActivity() {
   private lateinit var st: AppState
@@ -18,7 +23,7 @@ class MainActivity : ComponentActivity() {
     Thread.setDefaultUncaughtExceptionHandler { t, e -> try { crash.writeText(android.util.Log.getStackTraceString(e)) } catch (_: Exception) {}; old?.uncaughtException(t, e) }
     Engine.boot(applicationContext)
     st = Holder.s ?: AppState(Store(applicationContext), applicationContext).also { Holder.s = it }
-    setContent { NexaTheme(st.themeMode) { Root(st) } }
+    setContent { NexaTheme(st.themeMode) { Root(st); LoadingScreen() } }
     handle(intent)
   }
 
@@ -30,5 +35,20 @@ class MainActivity : ComponentActivity() {
   private fun handle(i: Intent?) {
     val u = i?.data ?: return
     if (u.scheme == "nexaai" && (u.host == "oauth" || u.query?.contains("code=") == true)) st.onRedirect(u)
+  }
+}
+
+/** Shown for a moment at launch while the first screen is built, then fades away. */
+@androidx.compose.runtime.Composable
+fun LoadingScreen() {
+  val p = LocalPal.current
+  var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+  androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(650); on = false }
+  androidx.compose.animation.AnimatedVisibility(on, exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(320))) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "ld")
+    val sc by t.animateFloat(0.94f, 1.06f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "s")
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(p.bg), contentAlignment = androidx.compose.ui.Alignment.Center) {
+      Logo(88.dp, androidx.compose.ui.Modifier.graphicsLayer { scaleX = sc; scaleY = sc })
+    }
   }
 }

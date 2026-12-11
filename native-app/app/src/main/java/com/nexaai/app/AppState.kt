@@ -302,7 +302,9 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   private fun upsert(c: Chat) { if (incognito) return; val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = c else chats.add(0, c) }
-  private fun persist() { if (!incognito) store.saveChats(chats.toList()) }
+  private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
+  /** Saving runs off the main thread so typing and scrolling never stall while a reply streams in. */
+  private fun persist() { if (incognito) return; val snap = chats.toList(); saver.execute { try { store.saveChats(snap) } catch (e: Exception) { } } }
 
   fun accept() { store.accepted = true; accepted = true; needGithub = !store.ghAsked; needName = !store.nameAsked }
   fun pickMode(m: Int) { store.themeMode = m; themeMode = m }
