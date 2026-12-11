@@ -46,7 +46,7 @@ private fun span(ms: Long): String {
 @Composable
 fun Roll(text: String, color: androidx.compose.ui.graphics.Color, size: Int = 14, bold: Boolean = false) {
   AnimatedContent(text, transitionSpec = { (slideInVertically(tween(320, easing = NxEase)) { it / 2 } + fadeIn(tween(240))) togetherWith (slideOutVertically(tween(260, easing = NxEase)) { -it / 2 } + fadeOut(tween(160))) using SizeTransform(clip = false) }, label = "roll") { s ->
-    androidx.compose.material3.Text(s, color = color, fontSize = size.sp, fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Medium else null)
+    androidx.compose.material3.Text(s, color = color, fontSize = size.sp, fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Medium else null, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
   }
 }
 

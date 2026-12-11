@@ -153,6 +153,10 @@ class AppState(val store: Store, private val app: Context) {
   var ask by mutableStateOf<AskReq?>(null)
   var choice by mutableStateOf<ChoiceReq?>(null)
   var quota by mutableStateOf<Quota?>(null)
+  var undo by mutableStateOf<(() -> Unit)?>(null)
+  var undoFor by mutableStateOf("")
+  /** Shows a message with an Undo button instead of asking "are you sure?" first. */
+  fun toastUndo(msg: String, restore: () -> Unit) { undo = restore; undoFor = msg; notice = msg }
   var personaPreset by mutableStateOf(store.personaPreset)
   var personaActs by mutableStateOf(store.personaActs)
   var personaAnswers by mutableStateOf(store.personaAnswers)
@@ -359,13 +363,19 @@ class AppState(val store: Store, private val app: Context) {
     for (i in chats.indices) if (chats[i].project == pr.id) chats[i] = chats[i].copy(project = "")
     if (current.project == pr.id) current = current.copy(project = ""); persist()
   }
-  fun deleteMany(ids: List<String>) { val cur = current.id; chats.removeAll { it.id in ids }; if (cur in ids) newChat(""); persist() }
+  fun deleteMany(ids: List<String>) {
+    val cur = current.id; val gone = chats.withIndex().filter { it.value.id in ids }.map { it.index to it.value }
+    chats.removeAll { it.id in ids }; if (cur in ids) newChat(""); persist()
+    toastUndo(if (gone.size == 1) "Chat deleted" else "${gone.size} chats deleted") { gone.forEach { (i, c) -> chats.add(i.coerceAtMost(chats.size), c) }; persist() }
+  }
   fun moveChat(c: Chat, project: String) { val n = c.copy(project = project); val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = n; if (current.id == c.id) current = n; persist() }
   fun open(c: Chat) { Work.useProject(if (projectOf(c) != null) c.project else ""); current = c; error = null; incognito = false; stash = null }
   fun delete(c: Chat) {
     if (busy) return
+    val i = chats.indexOfFirst { it.id == c.id }
     chats.removeAll { it.id == c.id }; persist()
     if (current.id == c.id) current = Chat()
+    toastUndo("Chat deleted") { chats.add(i.coerceIn(0, chats.size), c); persist() }
   }
   fun wipe() {
     try { android.webkit.CookieManager.getInstance().removeAllCookies(null); android.webkit.CookieManager.getInstance().flush(); android.webkit.WebStorage.getInstance().deleteAllData() } catch (e: Exception) { }

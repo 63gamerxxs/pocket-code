@@ -242,7 +242,27 @@ fun BrowserPane() {
     tab.web.webViewClient = object : WebViewClient() {
       override fun onPageStarted(v: WebView, u: String?, f: android.graphics.Bitmap?) { tab.loading = true; u?.let { tab.url = it } }
       override fun onPageFinished(v: WebView, u: String?) { tab.loading = false; u?.let { tab.url = it }; tab.title = v.title?.takeIf { it.isNotBlank() } ?: (u ?: "Tab"); BrowserData.visit(ctx, tab.title, tab.url) }
-      override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean = r.url.scheme != "http" && r.url.scheme != "https"
+      override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean {
+        if (r.url.scheme != "http" && r.url.scheme != "https") return true
+        val s = Holder.s
+        val newSite = r.isForMainFrame && r.url.host != null && r.url.host != (try { android.net.Uri.parse(tab.url).host } catch (e: Exception) { null })
+        if (s != null && newSite && Safety.key.isNotBlank() && Safety.on) {
+          val target = r.url.toString(); tab.loading = true
+          Thread {
+            val reason = Safety.check(target)
+            v.post {
+              tab.loading = false
+              when {
+                reason == null -> v.loadUrl(target)
+                reason.startsWith("VirusTotal flagged") -> s.confirm("This link may be unsafe", reason.replace("this link: ", "this link. ") + " Open it only if you trust it.", "Proceed at own risk") { Safety.allowAnyway(r.url.host ?: ""); v.loadUrl(target) }
+                else -> s.notice = reason
+              }
+            }
+          }.start()
+          return true
+        }
+        return false
+      }
     }
     tab.web.loadUrl(url); tabs.add(tab); active = tabs.lastIndex
     return tab
@@ -266,16 +286,17 @@ fun BrowserPane() {
       Box(Modifier.size(34.dp).clip(rs(34)).background(p.surface).pressable { newTab("https://www.google.com") }, contentAlignment = Alignment.Center) { Lucide("plus", p.text, 18.dp) }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      IconButton({ cur.web.goBack() }, Modifier.size(38.dp)) { Lucide("arrow-left", p.text, 20.dp) }
-      IconButton({ cur.web.goForward() }, Modifier.size(38.dp)) { Lucide("arrow-right", p.text, 20.dp) }
-      IconButton({ cur.web.reload() }, Modifier.size(38.dp)) { Lucide("refresh-cw", p.text, 18.dp) }
+      IconButton({ cur.web.goBack() }, Modifier.size(44.dp)) { Lucide("arrow-left", p.text, 20.dp) }
+      IconButton({ cur.web.goForward() }, Modifier.size(44.dp)) { Lucide("arrow-right", p.text, 20.dp) }
+      IconButton({ cur.web.reload() }, Modifier.size(44.dp)) { Lucide("refresh-cw", p.text, 18.dp) }
       Box(Modifier.weight(1f).padding(horizontal = 4.dp).clip(rs(40)).background(p.surface).padding(horizontal = 14.dp, vertical = 11.dp)) {
         BasicTextField(address, { address = it }, textStyle = TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(p.accent), singleLine = true,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri, autoCorrect = false, capitalization = KeyboardCapitalization.None), keyboardActions = KeyboardActions(onGo = { if (address.isNotBlank()) cur.web.loadUrl(urlFor(address)) }))
       }
-      IconButton({ BrowserData.toggle(ctx, cur.title, cur.url); mark++ }, Modifier.size(38.dp)) { Lucide("star", if (remember(mark, cur.url) { BrowserData.isBookmarked(ctx, cur.url) }) p.accent else p.text, 20.dp) }
+      if (Holder.s?.vtKey.isNullOrBlank()) IconButton({ Holder.s?.notice = "Link scanning is off. Add a VirusTotal key in Settings to turn it on." }, Modifier.size(34.dp)) { Lucide("shield-off", p.muted.copy(alpha = 0.7f), 17.dp) }
+      IconButton({ BrowserData.toggle(ctx, cur.title, cur.url); mark++ }, Modifier.size(44.dp)) { Lucide("star", if (remember(mark, cur.url) { BrowserData.isBookmarked(ctx, cur.url) }) p.accent else p.text, 20.dp) }
       Box {
-        IconButton({ menu = true }, Modifier.size(38.dp)) { Lucide("ellipsis", p.text, 20.dp) }
+        IconButton({ menu = true }, Modifier.size(44.dp)) { Lucide("ellipsis", p.text, 20.dp) }
         DropdownMenu(menu, { menu = false }) {
           @Composable fun item(icon: String, label: String, go: () -> Unit) = DropdownMenuItem({ Row(verticalAlignment = Alignment.CenterVertically) { Lucide(icon, p.text, 18.dp); Spacer(Modifier.width(12.dp)); Text(label, color = p.text) } }, { menu = false; go() })
           item("home", "Home (Google)") { cur.web.loadUrl("https://www.google.com") }

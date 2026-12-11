@@ -147,7 +147,7 @@ class AssistActivity : ComponentActivity() {
   }
   override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); AssistBridge.seq++ }
   override fun onStop() { super.onStop(); if (isFinishing) Speaker.stop() }
-  override fun onDestroy() { Speaker.stop(); super.onDestroy() }
+  override fun onDestroy() { Speaker.stop(); AssistBridge.screen = ""; super.onDestroy() }
 }
 
 @Composable
