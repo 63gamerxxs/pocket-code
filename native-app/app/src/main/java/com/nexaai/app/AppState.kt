@@ -229,6 +229,7 @@ class AppState(val store: Store, private val app: Context) {
   suspend fun nameProblem(n: String): String? {
     val name = n.trim()
     if (name.length > 40) return "Please use a shorter name"
+    if (name.isNotEmpty() && !Regex("^\\p{L}+( \\p{L}+)*$").matches(name)) return "Use letters only. Numbers and symbols aren't allowed in a name."
     if (localBad(name)) return "Please pick a different name"
     if (name.isEmpty()) return null
     return try {
@@ -641,6 +642,20 @@ class AppState(val store: Store, private val app: Context) {
   private fun setLast(t: String) {
     val g = gen(); putGen(g.copy(msgs = g.msgs.dropLast(1) + Msg("assistant", t, trace.toList()))); saveSoon()
   }
+  private fun whyFailed(e: Exception): String {
+    val local = store.providers.firstOrNull()?.base?.contains("127.0.0.1") == true
+    return when {
+      e is Api.Http && e.code == 401 -> "The provider rejected the key (401). " + e.body
+      e is Api.Http && e.code == 403 -> "The provider refused the request (403). " + e.body
+      e is Api.Http && e.code == 404 -> "The provider has no such model or address (404). " + e.body
+      e is Api.Http && e.code == 429 -> "Every provider hit its usage limit (429). " + e.body
+      e is Api.Http && e.code >= 500 -> "The provider had a server problem (HTTP ${e.code}). " + e.body
+      e is Api.Http -> "The provider answered HTTP ${e.code}. " + e.body
+      e is java.net.UnknownHostException || e is java.net.ConnectException -> if (local && Engine.state != "ready") "The built-in engine is not ready yet (state: ${Engine.state}). Open Terminal to see progress." else "Could not connect: ${e.message}. Check the network."
+      e is java.net.SocketTimeoutException -> "The provider took too long to answer."
+      else -> (e.message ?: e.javaClass.simpleName).take(300)
+    }.trim()
+  }
   private var genId = ""
   private fun gen(): Chat = chats.firstOrNull { it.id == genId } ?: current
   private fun putGen(n: Chat) { upsert(n); if (current.id == n.id) current = n }
@@ -765,7 +780,7 @@ class AppState(val store: Store, private val app: Context) {
           } else o.put("content", (m.text.replace(Regex("\\[\\[img:.+?]]"), "").trim() + (if (i == asked.msgs.lastIndex) cmdNote else "")))
           msgs.put(o)
         }
-        var round = 0
+        var round = 0; var emptyTries = 0
         val seeQueue = mutableListOf<String>()
         while (round++ < 16) {
           drainSteer(msgs, sb)
@@ -779,6 +794,7 @@ class AppState(val store: Store, private val app: Context) {
           }
           if (calls.isEmpty()) {
             trace.removeAt(ri); syncTrace()
+            if (rt.isBlank() && steer.isEmpty() && sb.isBlank()) { if (emptyTries++ < 2) { round--; kotlinx.coroutines.delay(800L * emptyTries); continue } else throw java.io.IOException("The model sent back an empty reply three times in a row.") }
             if (steer.isNotEmpty() && round < 16) { msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString())); if (sb.isNotEmpty()) sb.append("\n\n"); continue }
             if (!incognito) store.replies = store.replies + 1; break
           }
@@ -845,12 +861,15 @@ class AppState(val store: Store, private val app: Context) {
       } catch (e: NoProvider) {
         error = "No provider is set up. Open Settings, then Provider keys, to connect one."
       } catch (e: Exception) {
+        val why = whyFailed(e)
         if (QuotaInfo.looksLikeQuota(e.message) || (e as? Api.Http)?.code == 429) {
           val at = QuotaInfo.nextReset(); quota = Quota(at)
           scope.launch(Dispatchers.IO) { val (t, n) = QuotaInfo.details(store); if (t != null && n != null && quota?.resetAt == at) withContext(Dispatchers.Main) { quota = Quota(at, t, n) } }
-        } else
-        error = if (Engine.state != "ready" && store.providers.first().base.contains("127.0.0.1")) "The engine is still starting. Open Terminal to see progress."
-          else "Couldn't get a reply. Check FreeLLMAPI in Settings."
+        }
+        error = why
+        if (sb.isBlank()) sb.append("Nexa couldn't reply.\n\nWhy: ").append(why)
+        else sb.append("\n\n> Stopped early. Why: ").append(why)
+      }
       } finally {
         if (sb.isEmpty() && trace.isEmpty()) { val g = gen(); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; setLast(sb.toString()) }
         busy = false; activity = null; persist(); store.runningChat = ""; KeepAlive.stop(app)

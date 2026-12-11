@@ -32,39 +32,65 @@ object Studio {
     } else cv.drawColor(col(bg, dflt))
   }
 
-  /** Draws a picture from a list of elements (rect, circle, line, text, image). */
+  private fun pick(e: JSONObject, vararg keys: String): Any? { for (k in keys) if (e.has(k) && !e.isNull(k)) return e.opt(k); return null }
+  private fun kind(e: JSONObject): String = when (e.optString("type").lowercase().replace("-", "_").replace(" ", "_")) {
+    "rect", "rectangle", "square", "rounded_rect", "roundrect", "box", "card", "button", "panel" -> "rect"
+    "circle", "dot" -> "circle"
+    "ellipse", "oval" -> "ellipse"
+    "line", "divider" -> "line"
+    "text", "label", "heading", "title", "paragraph", "caption", "string" -> "text"
+    "image", "photo", "picture", "img" -> "image"
+    else -> ""
+  }
+
+  /** Draws a picture from a list of elements (rect, circle, ellipse, line, text, image) or from SVG. */
   fun image(out: File, a: JSONObject, resolve: (String) -> File?): String {
+    val svg = a.optString("svg")
+    if (svg.isNotBlank()) return Svg.toFile(svg, out, a.optInt("width", 1280), true)
     val w = a.optInt("width", 1280).coerceIn(64, 4096); val h = a.optInt("height", 720).coerceIn(64, 4096)
+    val els = a.optJSONArray("elements") ?: JSONArray()
+    if (els.length() == 0) return "Nothing to draw: elements was empty. Send elements like {\"type\":\"rect\",\"x\":0,\"y\":0,\"w\":300,\"h\":100,\"fill\":\"7C5CFF\",\"radius\":16} and {\"type\":\"text\",\"x\":40,\"y\":40,\"w\":400,\"text\":\"Hello\",\"size\":48,\"color\":\"FFFFFF\"}, or send an svg string instead."
     val bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(bm)
     background(cv, w, h, a.opt("background"), Color.parseColor("#0F1020"))
-    val els = a.optJSONArray("elements") ?: JSONArray()
-    var skipped = 0
+    var skipped = 0; var drawn = 0; val unknown = LinkedHashSet<String>()
     for (i in 0 until els.length()) {
       val e = els.optJSONObject(i) ?: continue
-      val x = e.optDouble("x", 0.0).toFloat(); val y = e.optDouble("y", 0.0).toFloat()
-      val ew = e.optDouble("w", e.optDouble("width", (w - x).toDouble())).toFloat(); val eh = e.optDouble("h", e.optDouble("height", 0.0)).toFloat()
+      val k = kind(e)
+      if (k.isEmpty()) { unknown.add(e.optString("type").ifEmpty { "(no type)" }); continue }
+      val x = (pick(e, "x", "left") as? Number)?.toFloat() ?: pick(e, "x", "left")?.toString()?.toFloatOrNull() ?: 0f
+      val y = (pick(e, "y", "top") as? Number)?.toFloat() ?: pick(e, "y", "top")?.toString()?.toFloatOrNull() ?: 0f
+      val ew = pick(e, "w", "width")?.toString()?.toFloatOrNull() ?: (w - x)
+      val eh = pick(e, "h", "height")?.toString()?.toFloatOrNull() ?: 0f
       val opac = (e.optDouble("opacity", 1.0).coerceIn(0.0, 1.0) * 255).toInt()
-      val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = col(e.opt("fill"), Color.TRANSPARENT); this.alpha = (Color.alpha(color) * opac / 255) }
-      val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = col(e.opt("stroke"), Color.TRANSPARENT); strokeWidth = e.optDouble("strokeWidth", 2.0).toFloat() }
-      val r = e.optDouble("radius", 0.0).toFloat()
-      when (e.optString("type")) {
-        "rect" -> { val rf = RectF(x, y, x + ew, y + eh); if (e.has("fill")) cv.drawRoundRect(rf, r, r, fill); if (e.has("stroke")) cv.drawRoundRect(rf, r, r, stroke) }
-        "circle" -> { val rad = e.optDouble("r", e.optDouble("radius", 50.0)).toFloat(); if (e.has("fill")) cv.drawCircle(x, y, rad, fill); if (e.has("stroke")) cv.drawCircle(x, y, rad, stroke) }
-        "line" -> { val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col(e.opt("color") ?: e.opt("stroke"), Color.WHITE); strokeWidth = e.optDouble("width", 3.0).toFloat(); strokeCap = Paint.Cap.ROUND }; cv.drawLine(e.optDouble("x1", 0.0).toFloat(), e.optDouble("y1", 0.0).toFloat(), e.optDouble("x2", 0.0).toFloat(), e.optDouble("y2", 0.0).toFloat(), p) }
-        "text" -> text(cv, e.optString("text"), x, y, ew.toInt(), e.optDouble("size", 40.0).toFloat(), col(e.opt("color"), Color.WHITE), e.optBoolean("bold"), e.optString("font", "sans"), e.optString("align", "left"))
+      val fillV = pick(e, "fill", "fillColor", "background", "bg", "color")
+      val strokeV = pick(e, "stroke", "strokeColor", "border", "borderColor")
+      val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = col(fillV, Color.TRANSPARENT); this.alpha = (Color.alpha(color) * opac / 255) }
+      val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = col(strokeV, Color.TRANSPARENT); strokeWidth = pick(e, "strokeWidth", "borderWidth", "stroke_width")?.toString()?.toFloatOrNull() ?: 2f; this.alpha = (Color.alpha(color) * opac / 255) }
+      val r = pick(e, "radius", "rx", "cornerRadius", "corner_radius")?.toString()?.toFloatOrNull() ?: 0f
+      when (k) {
+        "rect" -> { val rf = RectF(x, y, x + ew, y + eh); if (fillV != null) cv.drawRoundRect(rf, r, r, fill); if (strokeV != null) cv.drawRoundRect(rf, r, r, stroke); drawn++ }
+        "circle" -> { val rad = pick(e, "r", "radius")?.toString()?.toFloatOrNull() ?: 50f; if (fillV != null) cv.drawCircle(x, y, rad, fill); if (strokeV != null) cv.drawCircle(x, y, rad, stroke); drawn++ }
+        "ellipse" -> { val rf = RectF(x, y, x + ew, y + eh); if (fillV != null) cv.drawOval(rf, fill); if (strokeV != null) cv.drawOval(rf, stroke); drawn++ }
+        "line" -> { val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col(pick(e, "color", "stroke"), Color.WHITE); strokeWidth = pick(e, "width", "strokeWidth")?.toString()?.toFloatOrNull() ?: 3f; strokeCap = Paint.Cap.ROUND }
+          cv.drawLine(pick(e, "x1")?.toString()?.toFloatOrNull() ?: x, pick(e, "y1")?.toString()?.toFloatOrNull() ?: y, pick(e, "x2")?.toString()?.toFloatOrNull() ?: (x + ew), pick(e, "y2")?.toString()?.toFloatOrNull() ?: y, p); drawn++ }
+        "text" -> {
+          val t = (pick(e, "text", "content", "label", "value") ?: "").toString()
+          if (t.isNotEmpty()) { text(cv, t, x, y, ew.toInt(), pick(e, "size", "fontSize", "font_size")?.toString()?.toFloatOrNull() ?: 40f, col(pick(e, "color", "fill"), Color.WHITE), e.optBoolean("bold") || e.optString("weight") == "bold", e.optString("font", "sans"), e.optString("align", "left")); drawn++ }
+        }
         "image" -> {
-          val f = resolve(e.optString("path")); val src = if (f != null && f.isFile) BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 1 }) else null
+          val f = resolve(pick(e, "path", "src", "url")?.toString().orEmpty()); val src = if (f != null && f.isFile) BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 1 }) else null
           if (src == null || eh <= 0f) { skipped++; continue }
           val dst = RectF(x, y, x + ew, y + eh); val ta = ew / eh; val ia = src.width.toFloat() / src.height
           val contain = e.optString("fit") == "contain"
           val sr = if (contain) Rect(0, 0, src.width, src.height) else if (ia > ta) { val nw = (src.height * ta).toInt(); Rect((src.width - nw) / 2, 0, (src.width + nw) / 2, src.height) } else { val nh = (src.width / ta).toInt(); Rect(0, (src.height - nh) / 2, src.width, (src.height + nh) / 2) }
           val d2 = if (contain) { val s = minOf(ew / src.width, eh / src.height); val dw = src.width * s; val dh = src.height * s; RectF(x + (ew - dw) / 2, y + (eh - dh) / 2, x + (ew + dw) / 2, y + (eh + dh) / 2) } else dst
           cv.save(); if (r > 0f) cv.clipPath(Path().apply { addRoundRect(d2, r, r, Path.Direction.CW) })
-          cv.drawBitmap(src, sr, d2, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { this.alpha = opac }); cv.restore()
+          cv.drawBitmap(src, sr, d2, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { this.alpha = opac }); cv.restore(); drawn++
         }
       }
     }
-    return save(bm, out) + if (skipped > 0) ". $skipped image(s) could not be loaded." else ""
+    if (drawn == 0) return "Nothing was drawn, so no file was saved. " + (if (unknown.isNotEmpty()) "Unknown element types: ${unknown.joinToString()}. Use rect, circle, ellipse, line, text or image. " else "") + "Each element needs a type plus x, y, and w/h (or text and size). You can also send an svg string."
+    return save(bm, out) + ". Drew $drawn element(s)." + (if (skipped > 0) " $skipped image(s) could not be loaded." else "") + (if (unknown.isNotEmpty()) " Ignored unknown types: ${unknown.joinToString()}." else "") + " Use view_image to check it before telling the user it is done."
   }
 
   private val palette = intArrayOf(0xFF7C5CFF.toInt(), 0xFF22C3E6.toInt(), 0xFFFF7A45.toInt(), 0xFF3DDC84.toInt(), 0xFFFFC53D.toInt(), 0xFFEF5DA8.toInt())

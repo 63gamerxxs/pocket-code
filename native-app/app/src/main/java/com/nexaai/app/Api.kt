@@ -13,7 +13,9 @@ import kotlin.coroutines.resumeWithException
 
 /** Streams an OpenAI-compatible chat completion and reports each text piece as it arrives. */
 object Api {
-  class Http(val code: Int) : IOException("HTTP $code")
+  class Http(val code: Int, val body: String = "") : IOException("HTTP $code" + (if (body.isNotBlank()) ": $body" else "")) {
+    companion object { fun clean(raw: String): String = try { val o = JSONObject(raw); (o.optJSONObject("error")?.optString("message") ?: o.optString("message").ifBlank { o.optString("error") }).ifBlank { raw }.take(300) } catch (e: Exception) { raw.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim().take(300) } }
+  }
   private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build()
 
   class ToolCall(val id: String, val name: String, val args: String)
@@ -34,7 +36,7 @@ object Api {
         override fun onResponse(call: Call, r: Response) {
           r.use {
             try {
-              if (!r.isSuccessful) throw Http(r.code)
+              if (!r.isSuccessful) throw Http(r.code, Http.clean(try { r.body?.string().orEmpty() } catch (e: Exception) { "" }))
               val acc = java.util.TreeMap<Int, Acc>()
               val src = r.body!!.source()
               while (true) {
@@ -42,7 +44,9 @@ object Api {
                 if (!line.startsWith("data:")) continue
                 val d = line.removePrefix("data:").trim()
                 if (d == "[DONE]") break
-                val delta = JSONObject(d).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
+                val jo = JSONObject(d)
+                jo.optJSONObject("error")?.let { throw IOException(it.optString("message").ifBlank { "The provider reported an error" }.take(300)) }
+                val delta = jo.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
                 val t = delta.optString("content", "")
                 if (t.isNotEmpty() && t != "null") onDelta(t)
                 val tcs = delta.optJSONArray("tool_calls") ?: continue

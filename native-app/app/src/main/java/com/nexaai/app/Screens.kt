@@ -174,7 +174,7 @@ fun NamePrompt(st: AppState) {
     Spacer(Modifier.height(8.dp))
     Text("A first name or nickname. It stays on this phone and you can change it later.", color = p.muted, fontSize = 16.sp, lineHeight = 23.sp, modifier = Modifier.enter(60))
     Spacer(Modifier.height(24.dp))
-    Box(Modifier.enter(120)) { Field("Your name", name) { name = it; err = null } }
+    Box(Modifier.enter(120)) { Field("Your name", name) { name = it.filter { c -> c.isLetter() || c == ' ' }.take(40); err = null } }
     err?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFD94F4F), fontSize = 14.sp, modifier = Modifier.padding(bottom = 10.dp)) }
     Box(Modifier.fillMaxWidth().height(54.dp).clip(rs(40)).background(if (name.isNotBlank() && !busy) p.accent else p.muted.copy(alpha = 0.4f)).pressable {
       if (name.isNotBlank() && !busy) { busy = true; st.saveName(name.trim()) { why -> busy = false; err = why } }
@@ -485,7 +485,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).clip(rs(20)).background(p.surface)) {
         cmds.forEach { k ->
           Column(Modifier.fillMaxWidth().pressable { text = "/" + k.name + " " }.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text("/" + k.name + (if (k.hint.isNotEmpty()) "  " + k.hint else ""), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text("/" + k.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             Text(k.desc, color = p.muted, fontSize = 13.sp, maxLines = 1)
           }
         }
@@ -524,7 +524,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).shadow(if (p.dark) 0.dp else 8.dp, rs(28), ambientColor = p.accent.copy(alpha = 0.25f), spotColor = p.accent.copy(alpha = 0.25f)).clip(rs(28)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = 10.dp, bottom = 10.dp), contentAlignment = Alignment.CenterStart) {
-          if (text.isEmpty()) Text(if (st.busyHere) "Tell Nexa something while it works" else "Message", color = p.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 10.dp))
+          if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 10.dp))
           BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 10.dp).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
         }
@@ -730,7 +730,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
       }
       2 -> MemoryTab(st)
       3 -> {
-        Field("Your name", name) { name = it }
+        Field("Your name", name) { name = it.filter { c -> c.isLetter() || c == ' ' }.take(40) }
         Text("Nexa uses your name in greetings and replies.", color = p.muted, fontSize = 13.sp)
         Spacer(Modifier.height(28.dp))
         TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
@@ -1288,7 +1288,7 @@ private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close:
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
   var pick by remember { mutableStateOf(-1) }
   val hosts = remember(steps.size) { steps.flatMap { Regex("https?://([A-Za-z0-9.-]+)").findAll(it.title + " " + it.detail).map { m -> m.groupValues[1].removePrefix("www.") }.toList() }.distinct().take(12) }
-  Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).navigationBarsPadding()) {
+  Column(Modifier.fillMaxWidth().heightIn(min = 200.dp, max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp).navigationBarsPadding()) {
     val s = steps.getOrNull(pick)
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.size(48.dp).clip(rs(40)).pressable { if (s != null) pick = -1 else close() }, contentAlignment = Alignment.Center) { Lucide(if (s != null) "arrow-left" else "x", p.text, 24.dp) }
@@ -1297,7 +1297,7 @@ private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close:
     AnimatedContent(s != null, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + slideInHorizontally(tween(300, easing = NxEase)) { if (targetState) it / 6 else -it / 6 }) togetherWith (fadeOut(tween(140))) }, label = "sheet") { detail ->
       if (detail && s != null) {
         val (req, res) = splitDetail(s.detail)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp)) {
           if (req.isNotBlank()) { Text("Request", color = p.muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp)); CodeBox(req) }
           Spacer(Modifier.height(18.dp))
           Text("Description", color = p.muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 4.dp)); Text(s.title, color = p.text, fontSize = 15.sp)
@@ -1306,7 +1306,7 @@ private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close:
           Spacer(Modifier.height(30.dp))
         }
       } else {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp)) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp)) {
           itemsIndexed(steps) { i, st ->
             val action = st.kind != "think" && st.kind != "note"
             val last = i == steps.lastIndex
@@ -1321,7 +1321,7 @@ private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close:
               }
               Spacer(Modifier.width(14.dp))
               Row(Modifier.weight(1f).padding(bottom = 18.dp).then(if (action) Modifier.clip(rs(12)).pressable { pick = i } else Modifier), verticalAlignment = Alignment.Top) {
-                val text = if (st.kind == "think") (splitDetail(st.detail).first.lineSequence().firstOrNull { it.isNotBlank() }?.take(240) ?: st.title) else st.title
+                val text = if (st.kind == "think") (splitDetail(st.detail).first.trim().take(700).ifBlank { st.title }) else st.title
                 Text(text, color = if (action) p.text else p.muted, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = if (action) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.weight(1f).padding(top = if (action) 5.dp else 0.dp))
                 if (action) { Spacer(Modifier.width(8.dp)); if (st.state == "run") androidx.compose.material3.CircularProgressIndicator(Modifier.padding(top = 8.dp).size(16.dp), color = p.accent, strokeWidth = 2.dp) else Lucide("chevron-right", p.muted, 18.dp, Modifier.padding(top = 8.dp)) }
               }

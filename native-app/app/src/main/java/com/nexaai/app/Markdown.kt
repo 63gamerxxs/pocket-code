@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -138,7 +139,7 @@ fun MdText(text: String) {
           is Quote -> Row(Modifier.fillMaxWidth().clip(rs(12)).background(p.surface).padding(horizontal = 14.dp, vertical = 10.dp)) { RichText(inline(b.text, p), p.muted, 15.sp, 23.sp) }
           is Rule -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(2.dp).clip(rs(2)).background(p.surface))
           is Table -> TableBlock(b, p)
-          is Code -> CodeBlock(b.lang, b.code)
+          is Code -> if (b.lang.equals("svg", true) && Svg.complete(b.code)) SvgBlock(b.code) else CodeBlock(b.lang, b.code)
         }
       }
     }
@@ -179,5 +180,32 @@ fun CodeBlock(lang: String, code: String) {
       Text("$lines lines  ·  tap to open", color = p.muted, fontSize = 12.sp)
     }
     Lucide("chevron-right", p.muted, 18.dp)
+  }
+}
+
+/** An SVG drawn by the model, shown as a picture in the chat with save, copy and code actions. */
+@Composable
+fun SvgBlock(code: String) {
+  val p = LocalPal.current
+  val open = LocalOpenDoc.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val clip = LocalClipboardManager.current
+  val bm by produceState<android.graphics.Bitmap?>(null, code) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Svg.render(code, 1280, android.graphics.Color.WHITE) } }
+  val b = bm
+  if (b == null) { CodeBlock("svg", code); return }
+  Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    androidx.compose.foundation.Image(b.asImageBitmap(), "Drawing", Modifier.fillMaxWidth().clip(rs(18)).aspectRatio(b.width.toFloat() / b.height).pressable { open(Doc("Drawing", "html", code, null, null, "svg")) }, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+      Box(Modifier.size(44.dp).clip(rs(40)).pressable { clip.setText(AnnotatedString(code)); Holder.s?.notice = "SVG copied" }, contentAlignment = Alignment.Center) { Lucide("copy", p.text, 21.dp) }
+      Box(Modifier.size(44.dp).clip(rs(40)).pressable {
+        val st = Holder.s
+        if (android.os.Build.VERSION.SDK_INT < 29) st?.notice = "Saving needs Android 10 or newer" else try {
+          val v = android.content.ContentValues().apply { put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "nexa-drawing-${System.currentTimeMillis() / 1000}.png"); put(android.provider.MediaStore.Downloads.MIME_TYPE, "image/png"); put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Nexa") }
+          val u = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
+          if (u == null) st?.notice = "Couldn't save the image" else { ctx.contentResolver.openOutputStream(u)?.use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 95, it) }; st?.notice = "Saved to Downloads/Nexa" }
+        } catch (e: Exception) { st?.notice = "Couldn't save the image" }
+      }, contentAlignment = Alignment.Center) { Lucide("download", p.text, 21.dp) }
+      Box(Modifier.size(44.dp).clip(rs(40)).pressable { open(Doc("drawing.svg", "text", code, null, null, "svg")) }, contentAlignment = Alignment.Center) { Lucide("file-code", p.text, 21.dp) }
+    }
   }
 }

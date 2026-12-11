@@ -46,7 +46,7 @@ object Cmds {
     return c to m.groupValues[2].trim()
   }
 
-  fun helpText(): String = "Commands\n\n" + all.joinToString("\n") { "/" + it.name + (if (it.hint.isNotEmpty()) " <" + it.hint + ">" else "") + "  -  " + it.desc } +
+  fun helpText(): String = "Commands\n\n" + all.joinToString("\n") { "/" + it.name +  + "  -  " + it.desc } +
     "\n\nAlso: any skill you installed (type / and its name), and Nexa commands such as nexa skills add owner/repo. If you type a command Nexa does not know, it works out what you mean and does it."
 
   /** Something Nexa does when it is not given a way of working. */
