@@ -14,6 +14,9 @@ When you send a message, it goes to FreeLLMAPI, an open-source gateway that runs
 Web access, downloads and pictures
 When Nexa searches or opens a web page, downloads a file, or searches for pictures, your phone connects to those websites and services directly. They can see your IP address and what was requested. Picture search uses Openverse and returns free-licence images with their licence and author. Downloaded files are saved in your Workspace and are scanned only by the link check described below, so open them with care. Nexa blocks addresses on your own network and device.
 
+Web search and related links
+When Nexa searches the web, and after a reply if Related links is on in Settings, Nexa sends a short search phrase taken from your question (about the first 100 characters, never anything that looks like a key or token) to DuckDuckGo to find pages to read. You can turn Related links off at any time.
+
 Link safety (VirusTotal)
 If you turn on link safety and add your own VirusTotal key, Nexa sends the web address (not the page content) to VirusTotal, a Google service, before opening it. VirusTotal's policy says submitted addresses can be seen by its security partners. You control this in Tools, Link safety.
 

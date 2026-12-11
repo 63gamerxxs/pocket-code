@@ -61,7 +61,6 @@ import java.util.Calendar
 fun Root(st: AppState) {
   val p = LocalPal.current
   Box(Modifier.fillMaxSize().background(p.bg).onGloballyPositioned { val o = it.positionOnScreen(); RootOrigin.x = o.x; RootOrigin.y = o.y }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { d -> LastTap.rect = androidx.compose.ui.geometry.Rect(d.position.x - 30f, d.position.y - 30f, d.position.x + 30f, d.position.y + 30f) } } } }) {
-    st.bg?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop); Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.4f))) }
     val dim by androidx.compose.animation.core.animateFloatAsState(if (st.incognito) 0.3f else 0f, tween(700, easing = NxEase), label = "dim")
     if (!st.accepted) Gate(st) else if (st.needGithub) GithubGate(st) else if (st.needName) NamePrompt(st) else CompositionLocalProvider(LocalOpenDoc provides { d -> st.view(d) }) { Home(st) }
     androidx.compose.animation.AnimatedVisibility(st.callOn, enter = androidx.compose.animation.fadeIn(tween(300)) + androidx.compose.animation.scaleIn(spring(0.8f, 300f), initialScale = 0.6f), exit = androidx.compose.animation.fadeOut(tween(200)) + androidx.compose.animation.scaleOut(tween(220), targetScale = 0.8f)) { VoiceCall(st) }
@@ -611,12 +610,13 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
   }
   if (m.text.isEmpty() && m.trace.isEmpty() && live) { Row(verticalAlignment = Alignment.CenterVertically) { TypingDots(); Spacer(Modifier.width(8.dp)); Text(rememberVerb(Holder.s?.activity), color = p.muted, fontSize = 14.sp) }; return }
   Column {
-    if (m.trace.isNotEmpty()) TraceBlock(m.trace, live)
+    if (m.trace.any { it.kind != "links" }) TraceBlock(m.trace, live)
     val fileRe = remember { Regex("\\[\\[file:(.+?)]]") }
     val parts = remember(m.text) { m.text.split(fileRe).map { it.trim() } }
     val files = remember(m.text) { fileRe.findAll(m.text).map { it.groupValues[1] }.distinct().toList() }
     MdText(parts.filter { it.isNotEmpty() }.joinToString("\n\n"))
     files.forEach { FileCard(it) }
+    if (!live) RelatedLinks(m.trace)
     if (!live) Row(Modifier.padding(top = 2.dp)) {
       val ctxA = androidx.compose.ui.platform.LocalContext.current
       val plain = m.text.replace(fileRe, "").trim()
@@ -633,7 +633,6 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
   val p = LocalPal.current
   var ps by remember { mutableStateOf(st.store.providers) }
   var name by remember { mutableStateOf(st.store.name) }
-  val pickBg = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u -> u?.let { st.setBackground(it) } }
   var doc by remember { mutableStateOf<String?>(null) }
   var tab by remember { mutableStateOf(initialTab) }
   fun save() { st.store.providers = ps; if (name != st.store.name) st.saveName(name) { why -> if (why != null) st.notice = why } }
@@ -647,70 +646,13 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
     Spacer(Modifier.height(20.dp))
     AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { tab -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (tab) {
       0 -> {
-        Text("Theme", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(12.dp))
-        Presets.chunked(3).forEach { row ->
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.forEach { pr ->
-              val i = Presets.indexOf(pr); val sel = st.theme == i
-              val pop = remember { Animatable(1f) }
-              LaunchedEffect(sel) { if (sel) { pop.snapTo(0.93f); pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 420f)) } }
-              Column(Modifier.weight(1f).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(rs(20)).background(p.surface).pressable { st.pickTheme(i) }.padding(10.dp)) {
-                Box(Modifier.fillMaxWidth().height(34.dp).clip(rs(10)).background(androidx.compose.ui.graphics.Color(pr.sb)).drawBehind {
-                  val path = androidx.compose.ui.graphics.Path(); path.moveTo(size.width * 0.38f, size.height); path.lineTo(size.width * 0.62f, 0f); path.lineTo(size.width, 0f); path.lineTo(size.width, size.height); path.close()
-                  drawPath(path, androidx.compose.ui.graphics.Color(if (i == 0) (if (p.dark) 0xFFECECEC else 0xFF0D0D0D) else pr.sa))
-                })
-                Spacer(Modifier.height(8.dp)); Text(pr.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-              }
-            }
-            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-          }
-          Spacer(Modifier.height(10.dp))
-        }
-        if (st.theme == 0) { Spacer(Modifier.height(8.dp))
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m) { st.pickMode(m) } } } }
+        Text("Appearance", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m) { st.pickMode(m) } } }
         Spacer(Modifier.height(22.dp))
-        Text("Colours and shape", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(12.dp))
-        Text("Accent colour", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-          Accents.forEachIndexed { i, (_, col) ->
-            val sel = st.customAccent == 0 && st.accent == i
-            Box(Modifier.size(38.dp).clip(rs(48)).background(if (i == 0) p.text else androidx.compose.ui.graphics.Color(col)).pressable { st.pickCustomAccent(0); st.pickAccent(i) })
-          }
-        }
-        var accOpen by remember { mutableStateOf(false) }
-        var which by remember { mutableStateOf(0) }
-        Spacer(Modifier.height(10.dp))
-        Chip(if (st.customAccent != 0 || st.customBg != 0) "Custom colours on" else "Custom colours", st.customAccent != 0 || st.customBg != 0 || accOpen) { accOpen = !accOpen }
-        if (accOpen) {
-          Spacer(Modifier.height(10.dp))
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("Accent", which == 0) { which = 0 }; Chip("Background", which == 1) { which = 1 } }
-          if (which == 0) ColorPicker(st.customAccent, { st.pickCustomAccent(it) }, { st.pickCustomAccent(0) }) else ColorPicker(st.customBg, { st.pickCustomBg(it) }, { st.pickCustomBg(0) })
-        }
-        Spacer(Modifier.height(18.dp))
-        Text("Corner roundness  ${(st.round * 100).toInt()}%", color = p.muted, fontSize = 13.sp)
-        SoftSlider(st.round, { st.round = it }, 0f..1.6f, { st.pickRound(st.round) })
-        Spacer(Modifier.height(10.dp))
-        Text("Font", color = p.muted, fontSize = 13.sp)
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("geist" to "Geist", "system" to "System", "serif" to "Serif", "mono" to "Mono").forEach { (k, l) -> Chip(l, st.font == k) { st.pickFont(k) } } }
-        val ctxF = androidx.compose.ui.platform.LocalContext.current
-        val pickFont = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
-          u?.let { try { ctxF.contentResolver.openInputStream(it)?.use { i -> java.io.File(ctxF.filesDir, "custom_font.ttf").outputStream().use { o -> i.copyTo(o) } }; st.pickFont("custom"); st.notice = "Custom font applied" } catch (e: Exception) { st.notice = "That font couldn't be loaded" } }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip(if (st.font == "custom") "Custom font on" else "Custom font", st.font == "custom") { pickFont.launch("*/*") } }
-        Spacer(Modifier.height(10.dp))
         val permNotif = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) { Text("Tell me when work is done", color = p.text, fontSize = 16.sp); Text("Sends a notification if Nexa finishes while the app is in the background.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
           Switch(st.notifyOn, { v -> st.pickNotify(v); if (v && android.os.Build.VERSION.SDK_INT >= 33) permNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
-        }
-        Spacer(Modifier.height(10.dp))
-        Text("Background image", color = p.muted, fontSize = 13.sp)
-        Row { TextButton({ pickBg.launch("image/*") }, contentPadding = PaddingValues(end = 16.dp)) { Text("Choose image", color = p.text) }
-          if (st.bg != null) TextButton({ st.clearBg() }) { Text("Remove", color = p.muted) } }
-        run {
-          var bl by remember { mutableStateOf(st.store.bgBlur.toFloat()) }
-          Text("Image blur  ${bl.toInt()}%" + if (st.bg == null) "  (choose an image first)" else "", color = p.muted, fontSize = 13.sp)
-          SoftSlider(bl, { bl = it }, 0f..100f, { st.setBlur(bl.toInt()) })
         }
       }
       1 -> {
@@ -858,36 +800,6 @@ fun Appear(animate: Boolean, user: Boolean = false, content: @Composable () -> U
   }) { content() }
 }
 
-@Composable
-fun ColorPicker(value: Int, onChange: (Int) -> Unit, onReset: () -> Unit) {
-  val p = LocalPal.current
-  val start = if (value != 0) value else 0xFFD97757.toInt()
-  var r by remember { mutableStateOf(android.graphics.Color.red(start).toFloat()) }
-  var g by remember { mutableStateOf(android.graphics.Color.green(start).toFloat()) }
-  var b by remember { mutableStateOf(android.graphics.Color.blue(start).toFloat()) }
-  var hex by remember { mutableStateOf(String.format("%02X%02X%02X", r.toInt(), g.toInt(), b.toInt())) }
-  fun push() { hex = String.format("%02X%02X%02X", r.toInt(), g.toInt(), b.toInt()); onChange(android.graphics.Color.rgb(r.toInt(), g.toInt(), b.toInt())) }
-  Column(Modifier.padding(top = 10.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Box(Modifier.size(52.dp).clip(rs(14)).background(androidx.compose.ui.graphics.Color(android.graphics.Color.rgb(r.toInt(), g.toInt(), b.toInt()))))
-      Spacer(Modifier.width(14.dp))
-      Row(Modifier.weight(1f).clip(rs(14)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("#", color = p.muted, fontSize = 16.sp)
-        BasicTextField(hex, { v -> val h = v.uppercase().filter { it in "0123456789ABCDEF" }.take(6); hex = h
-          if (h.length == 6) { val c = android.graphics.Color.parseColor("#$h"); r = android.graphics.Color.red(c).toFloat(); g = android.graphics.Color.green(c).toFloat(); b = android.graphics.Color.blue(c).toFloat(); onChange(c) } },
-          Modifier.fillMaxWidth().padding(start = 4.dp), textStyle = TextStyle(color = p.text, fontSize = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace), cursorBrush = SolidColor(p.accent), singleLine = true)
-      }
-    }
-    listOf(Triple("Red", r, 0), Triple("Green", g, 1), Triple("Blue", b, 2)).forEach { (name, v, i) ->
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(name, color = p.muted, fontSize = 13.sp, modifier = Modifier.width(52.dp))
-        SoftSlider(v, { n -> when (i) { 0 -> r = n; 1 -> g = n; else -> b = n }; push() }, 0f..255f, {}, Modifier.weight(1f))
-        Text(v.toInt().toString(), color = p.text, fontSize = 13.sp, modifier = Modifier.width(34.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-      }
-    }
-    TextButton(onReset, contentPadding = PaddingValues(0.dp)) { Text("Reset to default", color = p.muted) }
-  }
-}
 
 @Composable
 fun KeysScreen(st: AppState, back: () -> Unit) {
@@ -1030,6 +942,11 @@ fun MemoryTab(st: AppState) {
   Text("Nexa reads this at the start of every chat.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
   TextField(about, { about = it; st.saveAbout(it) }, Modifier.fillMaxWidth().heightIn(min = 90.dp), label = { Text("For example: I'm a nurse who likes short answers") }, shape = rs(14),
     colors = flatTextColors(p))
+  Spacer(Modifier.height(22.dp))
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) { Text("Related links", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Text("After a reply, search the web for pages about your question and list them. Your question is sent to DuckDuckGo.", color = p.muted, fontSize = 13.sp) }
+    Switch(st.relatedOn, { st.pickRelated(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+  }
   Spacer(Modifier.height(22.dp))
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Text("Memory", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Text("Notes Nexa keeps in mind. One per line.", color = p.muted, fontSize = 13.sp) }
@@ -1262,7 +1179,8 @@ fun rememberVerb(a: String?): String {
 /** One line under a reply showing what Nexa is doing. Tap it for the full timeline. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun TraceBlock(steps: List<Step>, live: Boolean) {
+fun TraceBlock(allSteps: List<Step>, live: Boolean) {
+  val steps = remember(allSteps.size) { allSteps.filter { it.kind != "links" } }
   val p = LocalPal.current
   var open by remember { mutableStateOf(false) }
   val verb = rememberVerb(Holder.s?.activity)

@@ -41,21 +41,6 @@ fun MenuRow(icon: String, label: String, danger: Boolean, onClick: () -> Unit) {
   }
 }
 
-/** Slim brightness-style slider: a rounded bar filled up to the value, no thumb, eased while it moves. */
-@Composable
-fun SoftSlider(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, onFinish: () -> Unit, modifier: Modifier = Modifier.width(220.dp)) {
-  val p = LocalPal.current
-  val frac = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
-  var dragging by remember { mutableStateOf(false) }
-  val shown by animateFloatAsState(frac, if (dragging) tween(90, easing = LinearEasing) else tween(260, easing = NxEase), label = "slider")
-  var w by remember { mutableStateOf(1) }
-  fun at(x: Float) = range.start + (x / w).coerceIn(0f, 1f) * (range.endInclusive - range.start)
-  Box(modifier.height(34.dp).padding(vertical = 4.dp).clip(rs(20)).background(p.surface).onGloballyPositioned { w = it.size.width.coerceAtLeast(1) }
-    .pointerInput(Unit) { detectTapGestures { o -> onChange(at(o.x)); onFinish() } }
-    .pointerInput(Unit) { detectHorizontalDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false; onFinish() }, onDragCancel = { dragging = false }) { c, _ -> onChange(at(c.position.x)) } }) {
-    Box(Modifier.fillMaxHeight().fillMaxWidth(shown.coerceAtLeast(0.04f)).clip(rs(20)).background(p.accent))
-  }
-}
 
 /** Tab strip whose highlight slides from the old tab to the new one, squashing in the middle. */
 @Composable

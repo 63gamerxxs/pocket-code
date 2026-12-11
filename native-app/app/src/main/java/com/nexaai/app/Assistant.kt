@@ -143,7 +143,7 @@ class AssistActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     Engine.boot(applicationContext)
     val st = Holder.s ?: AppState(Store(applicationContext), applicationContext).also { Holder.s = it }
-    setContent { NexaTheme(st.accent, st.customAccent, st.customBg, st.themeMode, st.round, st.theme, st.font) { AssistUi(st) { finish() } } }
+    setContent { NexaTheme(st.themeMode) { AssistUi(st) { finish() } } }
   }
   override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); AssistBridge.seq++ }
   override fun onStop() { super.onStop(); if (isFinishing) Speaker.stop() }

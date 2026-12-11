@@ -38,12 +38,4 @@ object Media {
     }
   } catch (e: Exception) { null }
 
-  /** Blurs by shrinking and growing back in steps. Works on every Android version. */
-  fun blur(src: Bitmap, strength: Int): Bitmap {
-    if (strength <= 0) return src
-    val w = src.width; val h = src.height; val k = 1 + strength / 5
-    var b = Bitmap.createScaledBitmap(src, maxOf(1, w / k), maxOf(1, h / k), true)
-    while (b.width * 2 < w) b = Bitmap.createScaledBitmap(b, b.width * 2, b.height * 2, true)
-    return Bitmap.createScaledBitmap(b, w, h, true)
-  }
 }
