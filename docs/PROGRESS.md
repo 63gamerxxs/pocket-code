@@ -109,3 +109,8 @@ Build: run 48699536455 green.
 - Memory: facts auto-saved, recent notes in the prompt, recall across chats. Your data screen, language picker, run-location setting, GitHub moved to Settings.
 - Completion marks in chat lists, icon-only settings tabs, concentric radius helper, more marketplaces (MCP registry, GitHub topics).
 - Not done: parallel chats, faster parallel tool execution, full premium rebuild of every screen, responsive audit.
+
+## Dec 12 2026, later
+- Premium pass: spacing scale (Sp), SectionTitle/GroupCard/ActionRow components, Settings Theme/Models/Profile rebuilt as grouped cards, Discover cards on the 24/12 concentric rule, composer outer radius 32 with round 44dp buttons (32 - 10 = 22).
+- Parallel chats: one Run per chat (own job, trace, steer queue, activity). Messages in another chat start their own run. Dialogs are shown one at a time. Tool calls switch the workspace root under a lock, so shell and file tools from different chats take turns.
+- Compile-verified only. Not run on a device.
