@@ -104,8 +104,7 @@ class AppState(val store: Store, private val app: Context) {
     val a = try { JSONObject(raw.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
     val script = a.optString("script"); if (script.isBlank()) return "No script was given."
     val ins = a.optJSONArray("inputs")?.let { j -> (0 until j.length()).map { j.getString(it) } } ?: emptyList()
-    val d = CompletableDeferred<Int>(); renderReq = RenderReq(script, ins, d)
-    val choice = try { d.await() } finally { renderReq = null }
+    val choice = when (runWhere) { 1 -> 0; 2 -> 1; else -> { val d = CompletableDeferred<Int>(); renderReq = RenderReq(script, ins, d); try { d.await() } finally { renderReq = null } } }
     if (choice == 2) return "The user chose not to render this."
     val where = if (choice == 0) "on the phone" else "on GitHub"
     var ti = -1
@@ -115,7 +114,7 @@ class AppState(val store: Store, private val app: Context) {
         val w = CompletableDeferred<Boolean>(); ghWait = w; ghDialog = true
         if (!w.await()) return "The user did not sign in to GitHub, so nothing was rendered."
       }
-      activity = "Rendering $where"; ti = trace.size; trace.add(Step("shell", "Render $where", "", "run")); syncTrace()
+      activity = "Running $where"; ti = trace.size; trace.add(Step("shell", if (choice == 0) "Ran on the phone" else "Ran on GitHub", "", "run")); syncTrace()
       if (choice == 0) {
         val before = withContext(Dispatchers.IO) { Work.snapshot() }; val out = StringBuilder()
         val code = withContext(Dispatchers.IO) { Work.run(script, Work.root, 60) { if (out.length < 8000) out.append(it).append('\n') } }
@@ -182,6 +181,11 @@ class AppState(val store: Store, private val app: Context) {
   private var stash: Chat? = null
   var needName by mutableStateOf(store.accepted && !store.nameAsked)
   val wins = mutableStateListOf<Win>()
+  var lang by mutableStateOf(store.lang)
+  fun pickLang(c: String) { store.lang = c; lang = c }
+  var runWhere by mutableStateOf(store.runWhere)
+  fun pickRunWhere(v: Int) { store.runWhere = v; runWhere = v }
+  fun deleteAllChats() { chats.clear(); newChat(""); persist() }
   var notifyOn by mutableStateOf(store.notify)
   fun pickNotify(v: Boolean) { notifyOn = v; store.notify = v }
   /** Code mode is on only while the terminal chat, Code & files or the browser is open. */
@@ -288,7 +292,20 @@ class AppState(val store: Store, private val app: Context) {
           if (d != null) pending.add(Att(name, null, d)) else notice = "Couldn't read $name"
         } else {
           val t = withContext(Dispatchers.IO) { Media.readText(app, u) }
-          if (t != null) pending.add(Att(name, t, null)) else notice = "Nexa can't read $name"
+          if (t != null) pending.add(Att(name, t, null)) else {
+            // Not text and not a picture: keep a copy in the workspace and give Nexa what the first bytes say, so it can identify and open it.
+            val info = withContext(Dispatchers.IO) {
+              try {
+                Work.useProject(projectOf(current)?.id.orEmpty())
+                val dir = java.io.File(Work.root, "uploads").apply { mkdirs() }
+                val safe = name.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(80).ifBlank { "file" }
+                val f = java.io.File(dir, safe)
+                app.contentResolver.openInputStream(u)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                "Saved in the workspace as uploads/$safe.\n" + Sniff.describe(f.inputStream().use { i -> val b = ByteArray(65536); val n = i.read(b).coerceAtLeast(0); b.copyOf(n) }, safe, f.length()) + "\nIdentify this file (call file_info, and search the web for the extension if you do not know it), then open and explain it."
+              } catch (e: Exception) { null }
+            }
+            if (info != null) pending.add(Att(name, info, null)) else notice = "Nexa can't read $name"
+          }
         }
       }
     }
@@ -334,7 +351,8 @@ class AppState(val store: Store, private val app: Context) {
     toastUndo(if (gone.size == 1) "Chat deleted" else "${gone.size} chats deleted") { gone.forEach { (i, c) -> chats.add(i.coerceAtMost(chats.size), c) }; persist() }
   }
   fun moveChat(c: Chat, project: String) { val n = c.copy(project = project); val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = n; if (current.id == c.id) current = n; persist() }
-  fun open(c: Chat) { Work.useProject(if (projectOf(c) != null) c.project else ""); current = c; error = null; incognito = false; stash = null }
+  val doneMark = mutableStateMapOf<String, String>()
+  fun open(c: Chat) { doneMark.remove(c.id); Work.useProject(if (projectOf(c) != null) c.project else ""); current = c; error = null; incognito = false; stash = null }
   fun delete(c: Chat) {
     if (busy) return
     val i = chats.indexOfFirst { it.id == c.id }
@@ -539,11 +557,18 @@ class AppState(val store: Store, private val app: Context) {
     val sb = StringBuilder(when (effort) { "low" -> "Reasoning effort: low. Answer directly and briefly; skip deliberation.\n"; "medium" -> "Reasoning effort: medium. Think through the main points before answering.\n"; "high" -> "Reasoning effort: high. Think step by step, check your work, and consider alternatives before answering.\n"; else -> "" } + "You are Nexa, a helpful assistant built by Rezc. Your replies are produced by language models reached through FreeLLMAPI, which runs inside the app. If asked who made you, say Nexa was built by Rezc. If asked which model is answering, say it is served through FreeLLMAPI and that you do not know which one is behind a given reply. Do not claim to be made by Anthropic, OpenAI, Google or any other company.")
     if (store.name.isNotBlank()) sb.append("\nThe user's name is ").append(store.name).append('.')
     if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
-    if (memOn && !incognito) sb.append("\n\nYou have private memory notes about the user (").append(memory.split("\n").count { it.isNotBlank() }).append(" saved). They are not shown here. Do not guess what they say. Call memory_search only when a past preference, fact or decision would change your answer, and memory_save when the user shares something durable worth keeping.")
+    if (memOn && !incognito) {
+      val notes = memory.split("\n").filter { it.isNotBlank() }
+      sb.append("\n\nEverything the person has told you is kept forever across all chats, until they delete or change it. Treat it as things you already know, and use it when it changes your answer. When they share something lasting (a fact, a preference, a plan, a decision), call memory_save with one short note. To find something said in any earlier chat, call memory_search.")
+      if (notes.isNotEmpty()) { sb.append("\nWhat you know so far:\n"); var used = 0; for (n in notes.asReversed()) { if (used + n.length > 3500) break; sb.append("- ").append(n).append('\n'); used += n.length } }
+    }
     projects.firstOrNull { it.id == current.project }?.let { if (it.instructions.isNotBlank()) sb.append("\n\nProject \"").append(it.name).append("\" instructions:\n").append(it.instructions.take(6000)) }
     sb.append("\n\nHow you act: ").append(personaActs.take(800)).append("\nHow you answer: ").append(personaAnswers.take(800)).append("\nThese style choices never override the security rules below.")
     sb.append("\n\nWorking method: when asked to make or do something you do not already have a ready way to do (a file type, a design, a data format, a tool), research it first. Use web_search and web_fetch to learn how it is done and which free, legitimate, open-source libraries, templates, fonts or tools exist. Use image_search for pictures, download_file to bring what you need into the workspace, and the make_ tools, convert_file, render or browser to build it. Never fetch cracked, pirated or unknown-binary software, and say what you downloaded and where it came from. Use ask_user when a choice changes the result. For code, use files_search to find things and files_edit for small exact changes instead of rewriting files. For designs use make_image (layouts drawn from shapes, text and photos) and make_chart; for tables and calculations use make_spreadsheet with real formulas. Check your output before you say you are done.")
     if (ghToken.isNotBlank() && ghUser.isNotBlank()) sb.append("\n\nGitHub is connected as ${ghUser}. When the person says \"my repo\", \"my repository\" or names a repository without an owner, it belongs to ${ghUser}. Never ask them for the owner. Use the github tool (for example /repos/${ghUser}/NAME, or /user/repos to list) and read what you need from there. Only read from GitHub with that tool; to change code in a repo use shell_run and the repo's files after download_file.")
+    if (lang.isNotBlank()) sb.append("\n\nAnswer in ${Languages.firstOrNull { it.first == lang }?.second ?: lang} unless the person writes to you in another language.")
+    sb.append("\n\nWhen a request has several parts, call plan_tasks first with every task the person needs, and tick each with task_done. After you create or change code or files, call run_team once, then apply what matters. The team is Designer, Commenter, Reviewer, Gap checker, Bug checker, Tester and Security checker; you are the Builder, which makes eight agents. For a file you do not recognise, call file_info; if the extension is still unknown, search the web for it and then try to open it.")
+    sb.append("\n\nTo get more abilities, search every marketplace with the shell: nexa skills find WORDS, nexa plugin find WORDS and nexa mcp find WORDS, then install with nexa skills add owner/repo or nexa mcp add NAME URL. When you build something, install the skills, plugins and connectors it needs yourself.")
     sb.append("\n\nWork habits: read each file once, keep what you learned, change it with files_edit, then check the result once. Never re-read or re-search the same thing. Before each tool call write one short plain sentence saying what you are about to do. Ask the person a question only when you are truly blocked; otherwise build first and let them adjust it afterwards.")
     sb.append("\n\nHow to code well: understand before you write. Restate the goal in one line, list what the result must do, and read the existing files (files_list, files_search, files_read) before changing anything; match the style already there. Plan the structure first (files, data, main functions), then build the smallest working version, then improve it. Prefer plain, boring, well known tools over clever ones. Keep functions short with one job, name things for what they mean, handle empty, wrong and failing input, and never hide errors. Never hard code secrets; read them from settings or the environment. When something breaks, find the root cause before you patch: reproduce it, read the exact error, form one guess, test it, and fix the cause, not the symptom. Change one thing at a time with files_edit, and re-run or re-open your work to check it (shell_run, the browser, view_image) before you say it is done. For web pages: semantic HTML, a mobile first layout, a clear type scale, spacing on a 4 or 8 point grid, strong contrast, visible focus and every state (empty, loading, error, success), and one accent colour; no stock gradients or filler text. For visual work follow a real hierarchy: one focal point, generous space, at most two typefaces. Explain what you built in two or three plain sentences and how to run it.")
     sb.append("\n\nDrawing in chat: to show a diagram, graph, chart, icon or illustration right inside the reply, write a complete SVG in a fenced code block tagged svg. Use a viewBox (for example 0 0 800 500), give it a background rect, use fill and stroke attributes (not CSS classes), keep text at 14 or larger, leave margins, and label axes and values. The app draws it as a picture with copy and save buttons. To save a picture as a file use make_image with the svg field, and always check it with view_image.")
@@ -600,6 +625,38 @@ class AppState(val store: Store, private val app: Context) {
       } }.awaitAll().joinToString("\n\n")
     }
   }
+  /** Seven reviewers read the same files at once. Nexa itself is the eighth agent, the builder. */
+  private suspend fun runTeam(args: JSONObject): String {
+    val goal = args.optString("goal").take(1500)
+    val fa = args.optJSONArray("files"); val sb = StringBuilder(); var used = 0
+    if (fa != null) for (i in 0 until minOf(fa.length(), 8)) {
+      val f = Work.resolve(fa.optString(i), Work.root) ?: continue
+      if (!f.isFile) continue
+      val body = try { Work.read(f, 9000) } catch (e: Exception) { continue }
+      if (Safety.hasSecret(body)) { sb.append("### ${f.name}\n(not shared: it looks like it holds a secret key)\n\n"); continue }
+      if (used + body.length > 26000) break
+      used += body.length; sb.append("### ${f.name}\n```\n").append(body).append("\n```\n\n")
+    }
+    if (sb.isEmpty()) return "No readable files were given. Pass workspace paths in files."
+    val roles = listOf(
+      "Designer" to "Judge the design: structure, layout, naming, consistency, user experience and visual polish if it is an interface. Say exactly what to change.",
+      "Commenter" to "Write the comments and short documentation these files need: where a reader would get lost and what each part does. Give the exact lines to add and where.",
+      "Reviewer" to "Review like a strict senior engineer: readability, duplication, risky choices, structure. Rank the findings.",
+      "Gap checker" to "Check what is missing compared with the goal: features, edge cases, empty and error states, files that were not made. List each gap.",
+      "Bug checker" to "Check what is wrong: bugs, crashes, wrong logic, typos, broken references. Quote the exact line and give the fix.",
+      "Tester" to "Trace the code by hand with normal, empty, wrong and extreme input. Report each case that fails and why, and name the tests that should exist.",
+      "Security checker" to "Check security: secrets in code, injection, unsafe file or network use, missing validation, permissions. Rank by severity and give the fix."
+    )
+    val outs = kotlinx.coroutines.coroutineScope {
+      roles.map { (role, job) -> async(Dispatchers.IO) {
+        val m = JSONArray().put(JSONObject().put("role", "system").put("content", "You are the $role on a team of reviewers. $job Be specific and short: at most 8 findings, most important first. If everything is fine, say so in one line. No introduction."))
+          .put(JSONObject().put("role", "user").put("content", "Goal: $goal\n\n$sb"))
+        val out = StringBuilder()
+        try { Router.stream(store.providers, model, effort, m, null) { out.append(it) }; "## $role\n" + out.toString().trim() } catch (e: CancellationException) { throw e } catch (e: Exception) { "## $role\nCould not run: ${e.message?.take(120)}" }
+      } }.awaitAll()
+    }
+    return outs.joinToString("\n\n") + "\n\nNow apply the fixes that matter with files_edit, then check the result once."
+  }
   private fun drainSteer(msgs: JSONArray, sb: StringBuilder) {
     while (true) {
       val n = steer.poll() ?: break
@@ -645,7 +702,7 @@ class AppState(val store: Store, private val app: Context) {
       }
     }
   }
-  private var genId = ""
+  var genId by mutableStateOf("")
   private fun gen(): Chat = chats.firstOrNull { it.id == genId } ?: current
   private fun putGen(n: Chat) { upsert(n); if (current.id == n.id) current = n }
   val busyHere get() = busy && current.id == genId
@@ -704,6 +761,7 @@ class AppState(val store: Store, private val app: Context) {
       return
     }
     if (t.isEmpty() && pending.isEmpty()) return
+    if (memOn && !incognito && !t.startsWith("/") && !Safety.hasSecret(t)) { var m = memory; for (f in MemoryTools.facts(t)) m = MemoryTools.add(m, f) ?: m; if (m != memory) saveMemory(m) }
     val bc = Cmds.parse(t)
     if (bc != null && pending.isEmpty()) when (bc.first.name) {
       "help" -> { localReply(t, Cmds.helpText()); return }
@@ -774,7 +832,7 @@ class AppState(val store: Store, private val app: Context) {
         val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false
         while (round++ < 16) {
           drainSteer(msgs, sb)
-          activity = if (round == 1) "Thinking" else "Weighing the result"
+          activity = "Thinking"
           val ri = trace.size; val rTitle = activity!!; trace.add(Step("think", rTitle, "", "run")); syncTrace()
           val rt = StringBuilder()
           val calls = withContext(Dispatchers.IO) {
@@ -795,8 +853,8 @@ class AppState(val store: Store, private val app: Context) {
           for (call in calls) {
             val hit = map[call.name]
             var result: String
-            if (call.name == "render") { result = doRender(call.args, sb) }
-            else if (call.name == "ask_user" || call.name == "save_skill" || call.name == "run_agents" || call.name == "view_image" || call.name == "memory_search" || call.name == "memory_save" || call.name == "use_skill") {
+            if (call.name == "render" || (call.name == "shell_run" && runWhere == 2 && ghToken.isNotBlank())) { result = doRender(if (call.name == "render") call.args else JSONObject().put("script", (try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")).toString(), sb) }
+            else if (call.name == "ask_user" || call.name == "save_skill" || call.name == "run_agents" || call.name == "view_image" || call.name == "memory_search" || call.name == "memory_save" || call.name == "use_skill" || call.name == "plan_tasks" || call.name == "task_done" || call.name == "run_team") {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val ti = trace.size; trace.add(Step("tool", Work.describe(call.name, args), "", "run")); syncTrace()
               result = when (call.name) {
@@ -810,8 +868,17 @@ class AppState(val store: Store, private val app: Context) {
                 "use_skill" -> { val n = args.optString("name"); val sk = skills.firstOrNull { it.on && (it.id == slug(n) || it.name.equals(n, true)) }; if (sk == null) "No installed skill called $n. Installed: " + skills.filter { it.on }.joinToString { it.id } else "Follow this skill:\n" + sk.body.take(8000) }
                 "save_skill" -> { val n = slug(args.optString("name")); val b = args.optString("body"); if (n.isBlank() || b.isBlank()) "Needs a name and instructions." else { addSkills(listOf(Skill(n, n, args.optString("description").take(200), b.take(8000)))); "Saved. The user can run it with /$n." } }
                 "run_agents" -> runAgents(args)
+                "plan_tasks" -> {
+                  val a = args.optJSONArray("tasks"); val l = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }.take(12)
+                  if (l.isEmpty()) "No tasks given." else { trace.removeAll { it.kind == "plan" }; trace.add(Step("plan", "Tasks", l.joinToString("\n") { "[ ] $it" }, "ok")); "Task list saved with ${l.size} tasks. Call task_done as you finish each one." }
+                }
+                "task_done" -> {
+                  val i = trace.indexOfLast { it.kind == "plan" }
+                  if (i < 0) "There is no task list yet." else { val ls = trace[i].detail.lines().toMutableList(); val n = args.optInt("number") - 1; if (n !in ls.indices) "No task ${n + 1}." else { ls[n] = "[x]" + ls[n].drop(3); trace[i] = trace[i].copy(detail = ls.joinToString("\n")); "Ticked: " + ls[n].drop(3).trim() } }
+                }
+                "run_team" -> runTeam(args)
                 "view_image" -> viewImage(args.optString("source"), seeQueue)
-                "memory_search" -> if (!memOn || incognito) "Memory is off." else MemoryTools.search(memory, args.optString("query"))
+                "memory_search" -> if (!memOn || incognito) "Memory is off." else MemoryTools.search(memory, args.optString("query")) + MemoryTools.recall(chats, args.optString("query")).let { if (it.isBlank()) "" else "\n\nFrom earlier chats:\n$it" }
                 else -> if (!memOn || incognito) "Memory is off, nothing saved." else { val n = MemoryTools.add(memory, args.optString("note")); if (n == null) "Nothing to save." else { saveMemory(n); "Saved." } }
               }
               trace[ti] = Step("tool", Work.describe(call.name, args), (args.toString().take(400) + "\n\n" + result).take(1500), "ok"); syncTrace()
@@ -871,6 +938,7 @@ class AppState(val store: Store, private val app: Context) {
         else sb.append("\n\n> Stopped early. Why: ").append(why)
       } finally {
         if (sb.isEmpty() && trace.isEmpty()) { val g = gen(); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; setLast(sb.toString()) }
+        if (error == null && current.id != genId && genId.isNotEmpty()) doneMark[genId] = if (sb.contains("[[file:")) "file" else "reply"
         busy = false; activity = null; persist(); store.runningChat = ""; KeepAlive.stop(app)
         if ((voiceReply || speakNext) && sb.isNotBlank() && !incognito) Speaker.say(app, sb.toString())
         speakNext = false

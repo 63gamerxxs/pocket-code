@@ -88,6 +88,7 @@ Also understood: npx skills add owner/repo, npx pm-claude-skills add, and in cha
         }
         a == "mcp" -> when (b) {
           "add" -> mcpAdd(st, w.drop(3), say)
+          "find", "search" -> { val r = kotlinx.coroutines.runBlocking { Market.connectorsAll(w.drop(3).joinToString(" ")) }.take(12); say(if (r.isEmpty()) "Nothing found." else r.joinToString("\n") { "  ${it.name} - ${it.desc.take(80)}\n    nexa mcp add ${it.name.replace(" ", "-").lowercase()} ${it.a}" }) }
           "remove", "rm" -> { val n = w.getOrNull(3).orEmpty(); val c = st.connectors.firstOrNull { it.name.equals(n, true) || it.id == n }; if (c == null) say("No connector called $n") else { st.removeConn(c); say("Removed ${c.name}") } }
           else -> say(if (st.connectors.isEmpty()) "No connectors added" else st.connectors.joinToString("\n") { "  ${it.name}  (${it.tools.size} tools)" })
         }

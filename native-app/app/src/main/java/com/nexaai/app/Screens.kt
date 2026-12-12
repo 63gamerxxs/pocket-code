@@ -361,7 +361,7 @@ fun Home(st: AppState) {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 8.dp, start = 100.dp).shadow(20.dp, rs(28)).clip(rs(28)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.1f)).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) { Text("Tools", color = p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp)); IconButton({ tools = false }) { Lucide("x", p.text, 22.dp) } }
           Spacer(Modifier.height(8.dp))
-          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("github", "GitHub", 30), Triple("shield", "Link safety", 31))
+          val items = listOf(Triple("ghost", if (st.incognito) "Incognito on" else "Incognito", 1), Triple("puzzle", "Skills & plugins", 3), Triple("plug", "Connectors", 2), Triple("github", "GitHub", 30), Triple("shield", "Link safety", 31)).filter { it.third != 30 || st.ghToken.isBlank() }
           Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) { items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
               row.forEach { (ic, label, id) ->
@@ -562,7 +562,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
       Row(Modifier.align(Alignment.BottomEnd).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(rs(40)).pressable {
-          try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+          try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, Holder.s?.store?.lang?.ifBlank { null } ?: java.util.Locale.getDefault().toLanguageTag()))
           } catch (e: Exception) { st.notice = "Voice input isn't available on this phone" }
         }, contentAlignment = Alignment.Center) { Lucide("mic", p.text, 22.dp) }
         Spacer(Modifier.width(6.dp))
@@ -682,6 +682,16 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
       3 -> {
         Field("Your name", name) { name = it.filter { c -> c.isLetter() || c == ' ' }.take(40) }
         Text("Nexa uses your name in greetings and replies.", color = p.muted, fontSize = 13.sp)
+        Spacer(Modifier.height(24.dp))
+        LanguagePicker(st)
+        if (st.ghToken.isNotBlank()) {
+          Spacer(Modifier.height(24.dp))
+          Text("GitHub", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+          Text("Connected as ${st.ghUser}. Nexa can read your repositories and run code on GitHub.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+          TextButton({ st.ghSignOut() }, contentPadding = PaddingValues(0.dp)) { Text("Disconnect GitHub", color = p.text) }
+        }
+        Spacer(Modifier.height(24.dp))
+        YourData(st)
         Spacer(Modifier.height(28.dp))
         TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
         TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
@@ -1145,7 +1155,12 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
   val bg by androidx.compose.animation.animateColorAsState(when { selected -> androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.4f); c.id == st.current.id -> androidx.compose.ui.graphics.lerp(p.card, tone, 0.1f); else -> androidx.compose.ui.graphics.Color.Transparent }, tween(240, easing = NxEase), label = "rowbg")
   Row(Modifier.fillMaxWidth().padding(start = (indent + 4).dp, end = 4.dp).clip(rs(14)).background(bg).heightIn(min = 54.dp).pressableLong(onLong) { if (selecting) onToggle() else onOpen() }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     if (selecting) Box(Modifier.size(22.dp).clip(rs(7)).background(if (selected) p.accent else androidx.compose.ui.graphics.lerp(p.card, tone, 0.2f)), contentAlignment = Alignment.Center) { if (selected) Lucide("check", p.onAccent, 14.dp) }
-    else Lucide("message-square", p.muted, 18.dp)
+    else if (st.busy && st.genId == c.id) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
+    else when (st.doneMark[c.id]) {
+      "file" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 13.dp) }
+      "reply" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) { Lucide("check", p.accent, 13.dp) }
+      else -> Lucide("message-square", p.muted, 18.dp)
+    }
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
       Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -1176,8 +1191,7 @@ fun rememberVerb(a: String?): String {
   var i by remember { mutableStateOf(0) }
   LaunchedEffect(a) { i = 0; while (true) { kotlinx.coroutines.delay(2200); i++ } }
   val l = when (a) {
-    "Thinking" -> listOf("Thinking", "Checking", "Weighing options", "Putting it together")
-    "Weighing the result" -> listOf("Weighing the result", "Checking the output", "Fixing details", "Putting it together")
+    "Thinking" -> listOf("Thinking", "Working on it", "Looking into it", "Piecing it together", "Sorting it out")
     null -> listOf("Thinking")
     else -> listOf(a)
   }
@@ -1192,7 +1206,7 @@ fun TraceBlock(allSteps: List<Step>, live: Boolean) {
   val p = LocalPal.current
   var open by remember { mutableStateOf(false) }
   val verb = rememberVerb(Holder.s?.activity)
-  val n = steps.count { it.kind != "think" && it.kind != "note" }
+  val n = steps.count { it.kind != "think" && it.kind != "note" && it.kind != "plan" }
   Row(Modifier.padding(bottom = 10.dp).clip(rs(16)).pressable { open = true }.padding(vertical = 8.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
     if (live) PulseLogo(16.dp) else Lucide("activity", p.muted, 16.dp)
     Spacer(Modifier.width(10.dp))
@@ -1218,7 +1232,7 @@ private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close:
     val s = steps.getOrNull(pick)
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.size(48.dp).clip(rs(40)).pressable { if (s != null) pick = -1 else close() }, contentAlignment = Alignment.Center) { Lucide(if (s != null) "arrow-left" else "x", p.text, 24.dp) }
-      Text(s?.title ?: "Summary", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f).padding(end = 48.dp))
+      Text(s?.title ?: (if (live) "Working" else "Checked"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f).padding(end = 48.dp))
     }
     AnimatedContent(s != null, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + slideInHorizontally(tween(300, easing = NxEase)) { if (targetState) it / 6 else -it / 6 }) togetherWith (fadeOut(tween(140))) }, label = "sheet") { detail ->
       if (detail && s != null) {
@@ -1232,33 +1246,7 @@ private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close:
           Spacer(Modifier.height(30.dp))
         }
       } else {
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp)) {
-          itemsIndexed(steps) { i, st ->
-            val action = st.kind != "think" && st.kind != "note"
-            val last = i == steps.lastIndex
-            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-              Column(Modifier.width(36.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.padding(top = 4.dp).size(if (action) 34.dp else 34.dp), contentAlignment = Alignment.Center) {
-                  if (action) Box(Modifier.size(34.dp).clip(rs(11)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.1f)), contentAlignment = Alignment.Center) {
-                    Lucide(when (st.kind) { "shell" -> "terminal"; "web" -> "globe"; "tool" -> "plug"; else -> fileIcon(st.title.substringAfterLast(' ')) }, if (st.state == "err") DangerRed else p.text, 18.dp)
-                  } else Box(Modifier.size(10.dp).clip(rs(10)).background(if (live && last) p.accent else p.muted.copy(alpha = 0.5f)))
-                }
-                if (!last || live) Box(Modifier.width(2.dp).weight(1f).background(if (live && last) p.accent else p.muted.copy(alpha = 0.25f)))
-              }
-              Spacer(Modifier.width(14.dp))
-              Row(Modifier.weight(1f).padding(bottom = 18.dp).then(if (action) Modifier.clip(rs(12)).pressable { pick = i } else Modifier), verticalAlignment = Alignment.Top) {
-                val text = if (st.kind == "think") (splitDetail(st.detail).first.trim().take(700).ifBlank { st.title }) else st.title
-                Text(text, color = if (action) p.text else p.muted, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = if (action) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.weight(1f).padding(top = if (action) 5.dp else 0.dp))
-                if (action) { Spacer(Modifier.width(8.dp)); if (st.state == "run") androidx.compose.material3.CircularProgressIndicator(Modifier.padding(top = 8.dp).size(16.dp), color = p.accent, strokeWidth = 2.dp) else Lucide("chevron-right", p.muted, 18.dp, Modifier.padding(top = 8.dp)) }
-              }
-            }
-          }
-          if (live) item { Row(Modifier.fillMaxWidth().padding(start = 50.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text(verb, color = p.muted, fontSize = 17.sp) } }
-          if (hosts.isNotEmpty()) item {
-            Spacer(Modifier.height(8.dp)); Text("Sites used", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { hosts.forEach { h -> Text(h, color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.1f)).padding(horizontal = 14.dp, vertical = 8.dp)) } }
-          }
-        }
+        SummaryList(steps, live, hosts) { pick = it }
       }
     }
   }
@@ -1269,8 +1257,11 @@ private fun CodeBox(t: String) {
   val p = LocalPal.current
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
   androidx.compose.foundation.text.selection.SelectionContainer {
-    Text(t.take(6000), color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-      modifier = Modifier.fillMaxWidth().clip(rs(16)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.04f)).border(1.dp, p.muted.copy(alpha = 0.15f), rs(16)).padding(14.dp))
+    val body = t.take(6000); val n = body.count { it == '\n' } + 1
+    Row(Modifier.fillMaxWidth().clip(rs(16)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.04f)).border(1.dp, p.muted.copy(alpha = 0.15f), rs(16)).padding(14.dp)) {
+      if (n > 1) Text((1..n).joinToString("\n"), color = p.muted.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 19.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.padding(end = 12.dp))
+      Text(body, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, softWrap = n <= 1, modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()))
+    }
   }
 }
 

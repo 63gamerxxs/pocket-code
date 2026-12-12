@@ -56,12 +56,15 @@ fun SlidingTabs(tabs: List<Pair<String, String>>, selected: Int, onSelect: (Int)
   val squash = 1f - 0.16f * sin(PI.toFloat() * f.value)
   val d = LocalDensity.current
   Box(Modifier.horizontalScroll(rememberScrollState())) {
-    if (wd > 0f) Box(Modifier.offset { IntOffset(x.toInt(), 0) }.width(with(d) { (wd * squash).toDp() }).height(44.dp).graphicsLayer { translationX = (wd - wd * squash) / 2f; scaleY = 0.92f + 0.08f * squash }.clip(rs(40)).background(p.surface))
+    if (wd > 0f) Box(Modifier.offset { IntOffset(x.toInt(), 0) }.width(with(d) { (wd * squash).toDp() }).height(44.dp).graphicsLayer { translationX = (wd - wd * squash) / 2f; scaleY = 0.92f + 0.08f * squash }.clip(rs(40)).background(p.accent))
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       tabs.forEachIndexed { i, (l, ic) ->
         val on = selected == i
-        Row(Modifier.height(44.dp).onGloballyPositioned { xs[i] = it.positionInParent().x; ws[i] = it.size.width.toFloat() }.clip(rs(40)).pressable { onSelect(i) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-          Lucide(ic, if (on) p.text else p.muted, 18.dp); Spacer(Modifier.width(8.dp)); Text(l, color = if (on) p.text else p.muted, fontSize = 16.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
+        Row(Modifier.height(44.dp).onGloballyPositioned { xs[i] = it.positionInParent().x; ws[i] = it.size.width.toFloat() }.clip(rs(40)).pressable { onSelect(i) }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+          Lucide(ic, if (on) p.onAccent else p.muted, 20.dp)
+          androidx.compose.animation.AnimatedVisibility(on, enter = androidx.compose.animation.expandHorizontally(tween(320, easing = NxEase)) + androidx.compose.animation.fadeIn(tween(240)), exit = androidx.compose.animation.shrinkHorizontally(tween(260, easing = NxEase)) + androidx.compose.animation.fadeOut(tween(120))) {
+            Text(l, color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+          }
         }
       }
     }

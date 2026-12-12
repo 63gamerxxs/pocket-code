@@ -85,7 +85,7 @@ object Office {
 
   /** First bytes of an unknown binary file, shown as a hex dump with its size. */
   fun hex(bytes: ByteArray, name: String, total: Int): String {
-    val sb = StringBuilder("# $name\n\nNexa has no viewer for this file type. It is $total bytes. The first bytes:\n\n```\n")
+    val sb = StringBuilder("# $name\n\n" + Sniff.describe(bytes, name, total.toLong()).lines().joinToString("\n\n") + "\n\nThe first bytes:\n\n```\n")
     val n = minOf(bytes.size, 384)
     for (o in 0 until n step 16) {
       sb.append("%08x  ".format(o))

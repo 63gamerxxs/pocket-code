@@ -21,6 +21,8 @@ class Store(ctx: Context) {
   var skills: List<Skill> get() = skillsFromJson(p.getString("skills", null)); set(v) = p.edit().putString("skills", skillsToJson(v)).apply()
   var themeMode: Int get() = p.getInt("mode", 0); set(v) = p.edit().putInt("mode", v).apply()
   var flPass: String get() = Crypto.dec(p.getString("flPass", "")!!); set(v) = p.edit().putString("flPass", Crypto.enc(v)).apply()
+  var lang: String get() = p.getString("lang", "")!!; set(v) = p.edit().putString("lang", v).apply()
+  var runWhere: Int get() = p.getInt("runWhere", 0); set(v) = p.edit().putInt("runWhere", v).apply()
   var notify: Boolean get() = p.getBoolean("notify", false); set(v) = p.edit().putBoolean("notify", v).apply()
   var model: String get() = p.getString("model", "auto")!!; set(v) = p.edit().putString("model", v).apply()
   var effort: String get() = p.getString("effort", "auto")!!; set(v) = p.edit().putString("effort", v).apply()

@@ -51,11 +51,26 @@ object MemoryTools {
     val ranked = lines.map { l -> l to words.count { l.lowercase().contains(it) } }.filter { it.second > 0 || words.isEmpty() }.sortedByDescending { it.second }.take(8)
     return if (ranked.isEmpty()) "Nothing relevant in memory." else ranked.joinToString("\n") { "- " + it.first }
   }
+  /** Looks through every chat the person has had, newest first. */
+  fun recall(chats: List<Chat>, q: String): String {
+    val words = q.lowercase().split(Regex("[^\\p{L}0-9]+")).filter { it.length > 2 }
+    if (words.isEmpty()) return ""
+    val hits = mutableListOf<Pair<Int, String>>()
+    for (c in chats) for (m in c.msgs) {
+      val l = m.text.lowercase(); val sc = words.count { l.contains(it) }
+      if (sc > 0 && m.role == "user") hits.add(sc to "[" + c.title.take(30) + "] " + m.text.replace("\n", " ").take(220))
+    }
+    return hits.sortedByDescending { it.first }.take(6).joinToString("\n") { "- " + it.second }
+  }
+  private val factWords = Regex("(?i)\\b(my name is|i am|i'm|i live|i work|i like|i love|i hate|i prefer|i use|i have|i want|i need|my [a-z ]{2,24} is|remember|from now on|always|never|call me|i study|i speak)\\b")
+  /** Sentences in the person's own message that state something lasting about them. */
+  fun facts(text: String): List<String> =
+    text.split(Regex("(?<=[.!?\\n])\\s+")).map { it.trim() }.filter { it.length in 12..300 && !it.endsWith("?") && factWords.containsMatchIn(it) && !it.contains("http") }.take(4)
   fun add(memory: String, note: String): String? {
-    val n = note.trim().replace("\n", " ").take(300); if (n.isEmpty()) return null
+    val n = note.trim().replace("\n", " ").take(500); if (n.isEmpty()) return null
     val lines = memory.split("\n").filter { it.isNotBlank() }
     if (lines.any { it.equals(n, true) }) return memory
-    return (lines + n).takeLast(200).joinToString("\n")
+    return (lines + n).takeLast(2000).joinToString("\n")
   }
 }
 
@@ -99,6 +114,8 @@ fun BehaviorTab(st: AppState) {
   var acts by remember { mutableStateOf(st.personaActs) }
   var ans by remember { mutableStateOf(st.personaAnswers) }
   var sel by remember { mutableStateOf(st.personaPreset) }
+  RunWherePicker(st)
+  Spacer(Modifier.height(24.dp))
   Text("Who Nexa is", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("Shape how Nexa acts and how it answers. This changes style only; Nexa's safety rules always stay on.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
   val chipScroll = rememberScrollState()

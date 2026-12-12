@@ -171,9 +171,9 @@ fun CodeBlock(lang: String, code: String) {
   val isHtml = l in setOf("html", "htm", "svg")
   val ext = when (l) { "" -> "txt"; "javascript" -> "js"; "typescript" -> "ts"; "python" -> "py"; "kotlin" -> "kt"; "bash", "shell", "sh" -> "sh"; else -> l }
   val lines = code.trimEnd().lines().size
-  Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(rs(16)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.09f))
-    .pressable { open(Doc(if (isHtml) "Preview" else "code.$ext", if (isHtml) "html" else "text", code, null, null, ext)) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(40.dp).clip(rs(12)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.18f)), contentAlignment = Alignment.Center) { Lucide("file-code", p.text, 22.dp) }
+  Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(rs(22)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.09f))
+    .pressable { open(Doc(if (isHtml) "Preview" else "code.$ext", if (isHtml) "html" else "text", code, null, null, ext)) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(44.dp).clip(rsIn(22, 8)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.18f)), contentAlignment = Alignment.Center) { Lucide("file-code", p.text, 22.dp) }
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
       Text(lang.ifEmpty { "code" }, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)

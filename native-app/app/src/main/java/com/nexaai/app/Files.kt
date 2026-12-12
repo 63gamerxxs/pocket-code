@@ -65,7 +65,7 @@ object Docs {
     val bytes = ctx.contentResolver.openInputStream(uri)?.use { i -> val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536); var t = 0; while (t <= MAX) { val n = i.read(b); if (n < 0) break; o.write(b, 0, n); t += n }; o.toByteArray() } ?: ByteArray(0)
     if (bytes.size > MAX) return Doc(name, "other", "This file is larger than 6 MB, which is too big to show here.", null, ext = ext)
     val binary = bytes.take(4096).any { it == 0.toByte() }
-    if (binary && ext !in textExt) return Doc(name, "markdown", Office.hex(bytes, name, bytes.size), null, ext = "md")
+    if (binary && ext !in textExt) return Doc(name, "markdown", Office.hex(bytes, name, bytes.size), null, ext = "bin")
     var txt = String(bytes, Charsets.UTF_8)
     if (ext == "json") txt = try { if (txt.trimStart().startsWith("[")) JSONArray(txt).toString(2) else JSONObject(txt).toString(2) } catch (e: Exception) { txt }
     if (ext == "csv" || ext == "tsv") return Doc(name, "markdown", Office.csv(txt, if (ext == "tsv") '\t' else ','), null, ext = "md")
@@ -145,7 +145,15 @@ fun DocViewer(doc: Doc) {
     }
     when {
       doc.kind == "html" && tab == 0 -> WebPane("", Modifier.fillMaxSize(), html = doc.text ?: "")
-      doc.kind == "markdown" && tab == 0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) { MdText(doc.text ?: "") }
+      doc.kind == "markdown" && tab == 0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        MdText(doc.text ?: "")
+        if (doc.ext == "bin") {
+          Spacer(Modifier.height(16.dp))
+          Text("Ask Nexa to identify it", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
+            Holder.s?.let { a -> a.send("What is this file, and how do I open it? " + doc.title + "\n\n" + (doc.text ?: "").take(1500) + "\n\nResearch the extension on the web if you do not know it, then try to open it.") }
+          }.padding(horizontal = 18.dp, vertical = 12.dp))
+        }
+      }
       doc.kind == "image" -> {
         val bmp by produceState<Bitmap?>(null, doc) { value = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(doc.uri!!)?.use { BitmapFactory.decodeStream(it) } } }
         bmp?.let { Image(it.asImageBitmap(), doc.title, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
@@ -170,9 +178,15 @@ fun DocViewer(doc: Doc) {
         var copied by remember(doc) { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
           Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            androidx.compose.foundation.text.selection.SelectionContainer {
-              Text(shown, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
-                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 64.dp, top = 16.dp, bottom = 16.dp))
+            val count = remember(code) { code.count { it == '\n' } + 1 }
+            val nums = remember(count) { (1..count.coerceAtMost(50_000)).joinToString("\n") }
+            Row(Modifier.padding(top = 16.dp, bottom = 16.dp)) {
+              Text(nums, color = p.muted.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp).widthIn(min = 20.dp))
+              androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(shown, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
+                  modifier = Modifier.horizontalScroll(rememberScrollState()).padding(end = 64.dp))
+              }
             }
           }
           Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.16f)).pressable { clipM.setText(AnnotatedString(code)); copied = true }, contentAlignment = Alignment.Center) {

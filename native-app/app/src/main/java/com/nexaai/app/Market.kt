@@ -26,6 +26,45 @@ object Market {
 
   fun connectors(q: String): List<DItem> = Catalog.search(q)
 
+  /** Built-in list first, then the official MCP registry, so the person can find far more than the short list. */
+  suspend fun connectorsAll(q: String): List<DItem> {
+    val local = Catalog.search(q)
+    val net = try { registry(q) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    return local + net.filter { n -> local.none { it.a == n.a } }
+  }
+
+  /** Remote MCP servers listed in the official registry (registry.modelcontextprotocol.io). Only servers with an https address can be connected. */
+  suspend fun registry(q: String): List<DItem> = withContext(Dispatchers.IO) {
+    val url = "https://registry.modelcontextprotocol.io/v0/servers?limit=60" + (if (q.isNotBlank()) "&search=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") else "")
+    val t = Gh.get(url, "application/json") ?: return@withContext emptyList()
+    val arr = JSONObject(t).optJSONArray("servers") ?: return@withContext emptyList()
+    val out = ArrayList<DItem>()
+    for (i in 0 until arr.length()) {
+      val e = arr.optJSONObject(i) ?: continue
+      val srv = e.optJSONObject("server") ?: e
+      val remotes = srv.optJSONArray("remotes") ?: continue
+      var addr = ""
+      for (k in 0 until remotes.length()) { val u = remotes.optJSONObject(k)?.optString("url").orEmpty(); if (u.startsWith("https://")) { addr = u; break } }
+      if (addr.isEmpty()) continue
+      val name = srv.optString("title").ifBlank { srv.optString("name").substringAfterLast('/') }
+      out.add(DItem(0, name, srv.optString("description").take(300), addr, "", "MCP Registry"))
+    }
+    out.distinctBy { it.a }
+  }
+
+  /** Repositories on GitHub carrying a topic that skills and plugins are published under. Searched in parallel. */
+  suspend fun topics(q: String, kind: Int, known: List<DItem>): List<DItem> = coroutineScope {
+    val tops = if (kind == 1) listOf("claude-skills", "agent-skills", "claude-code-skills", "skill-md") else listOf("claude-code-plugin", "claude-plugins", "claude-code-plugins")
+    tops.map { tp -> async(Dispatchers.IO) {
+      try {
+        val qq = java.net.URLEncoder.encode("topic:$tp" + (if (q.isNotBlank()) " " + q.trim() else ""), "UTF-8")
+        val t = Gh.get("https://api.github.com/search/repositories?q=$qq&sort=stars&per_page=20", "application/vnd.github+json") ?: return@async emptyList<DItem>()
+        val arr = JSONObject(t).optJSONArray("items") ?: return@async emptyList<DItem>()
+        (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map { o -> DItem(kind, o.optString("name"), (o.optString("description").takeIf { d -> d.isNotBlank() && d != "null" } ?: "").take(300), o.optString("full_name"), "", "GitHub " + o.optInt("stargazers_count") + " stars") }
+      } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    } }.awaitAll().flatten().distinctBy { it.a }.filter { n -> known.none { it.a == n.a } }
+  }
+
   /** Skill repositories worth offering first. Each is read live from GitHub; nothing is bundled or assumed. */
   private val featuredRepos = listOf("obra/superpowers", "mattpocock/skills", "pbakaus/impeccable", "nextlevelbuilder/ui-ux-pro-max-skill", "leonxlnx/taste-skill", "meodai/skill.color-expert", "garrytan/gstack", "bmad-code-org/BMAD-METHOD", "tt-a1i/archify", "Egonex-AI/Understand-Anything", "kubai087/kubai-icons", "zhuyansen/awesome-claude-design-skills")
   private var featuredCache: List<DItem>? = null
@@ -54,7 +93,8 @@ object Market {
     }.also { skillCache = it }
     val ql = q.trim().lowercase()
     val pool = featured() + all
-    return pool.filter { ql.isEmpty() || (it.name + " " + it.desc).lowercase().contains(ql) } + web(q, 1, pool)
+    val base = pool.filter { ql.isEmpty() || (it.name + " " + it.desc).lowercase().contains(ql) }
+    return base + topics(q, 1, pool) + web(q, 1, pool + base)
   }
 
   /** Repositories found by searching the internet, for skills (kind 1) and plugins (kind 2). */
@@ -90,7 +130,8 @@ object Market {
       out.sortedBy { it.name.lowercase() }
     }.also { pluginCache = it }
     val ql = q.trim().lowercase()
-    return all.filter { ql.isEmpty() || (it.name + " " + it.desc + " " + it.tag).lowercase().contains(ql) } + web(q, 2, all)
+    val base = all.filter { ql.isEmpty() || (it.name + " " + it.desc + " " + it.tag).lowercase().contains(ql) }
+    return base + topics(q, 2, all) + web(q, 2, all)
   }
 }
 
@@ -106,7 +147,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
     if (q.isNotEmpty()) delay(400)
     loading = true; err = null
     try {
-      items = when (tab) { 0 -> withContext(Dispatchers.IO) { Market.connectors(q) }; 1 -> Market.skills(q); else -> Market.plugins(q) }
+      items = when (tab) { 0 -> Market.connectorsAll(q); 1 -> Market.skills(q); else -> Market.plugins(q) }
     } catch (e: CancellationException) { throw e } catch (e: Exception) { items = emptyList(); err = e.message ?: "Couldn't load this list." }
     loading = false
   }

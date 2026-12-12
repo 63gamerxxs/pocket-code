@@ -89,3 +89,6 @@ fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier) {
     capsule(w * 0.36f, w * 0.52f); capsule(w * 0.60f, w * 0.43f)
   }
 }
+
+/** Concentric corners: the radius of something nested inside a rounded box is the outer radius minus the padding between them. */
+fun rsIn(outer: Int, padding: Int): androidx.compose.foundation.shape.RoundedCornerShape = androidx.compose.foundation.shape.RoundedCornerShape((outer - padding).coerceAtLeast(2).dp)

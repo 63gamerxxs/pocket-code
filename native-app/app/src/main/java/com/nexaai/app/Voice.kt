@@ -57,7 +57,7 @@ fun VoiceCall(st: AppState) {
   var ttsReady by remember { mutableStateOf(false) }
   val tts = remember { arrayOfNulls<TextToSpeech>(1) }
   DisposableEffect(Unit) {
-    tts[0] = TextToSpeech(ctx) { s -> if (s == TextToSpeech.SUCCESS) { tts[0]?.language = Locale.getDefault(); ttsReady = true } }
+    tts[0] = TextToSpeech(ctx) { s -> if (s == TextToSpeech.SUCCESS) { tts[0]?.language = Holder.s?.store?.lang?.ifBlank { null }?.let { Locale.forLanguageTag(it) } ?: Locale.getDefault(); ttsReady = true } }
     onDispose { tts[0]?.stop(); tts[0]?.shutdown() }
   }
   val speaking = remember { mutableStateOf(false) }
