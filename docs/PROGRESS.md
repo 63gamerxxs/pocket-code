@@ -99,3 +99,13 @@
 - Undo toasts for deleting chats; tabular numbers on counters; balanced headline; Ctrl+Enter sends; predictive back enabled; browser tap targets 44 dp.
 - Not done: blurred icon swaps (blur removed on request), multiply blending, pre-rendering, OTP autofill (no OTP flow), safe triangle (touch only), image blur placeholders, per-screen Soft UI rebuild, release signing.
 Build: run 48699536455 green.
+
+## Dec 11-12 2026 (compile-verified in CI only, never run on a device)
+- Modern single palette, plain rounded corners, 3D sphere icon, SVG drawing in chat, related links, true error text, static quota numbers.
+- Read-once cache, forced final reply, provider key validation, github tool plus owner identity, mcp add parsing, live seconds countdown.
+- Summary sheet as a grouped checklist, filler rows removed, plan_tasks and task_done, line numbers in code previews.
+- run_team: 7 reviewers (Designer, Commenter, Reviewer, Gap checker, Bug checker, Tester, Security checker) plus Nexa as Builder.
+- file_info and Sniff for unknown file types, binary attachments saved to workspace, Ask Nexa to identify.
+- Memory: facts auto-saved, recent notes in the prompt, recall across chats. Your data screen, language picker, run-location setting, GitHub moved to Settings.
+- Completion marks in chat lists, icon-only settings tabs, concentric radius helper, more marketplaces (MCP registry, GitHub topics).
+- Not done: parallel chats, faster parallel tool execution, full premium rebuild of every screen, responsive audit.
