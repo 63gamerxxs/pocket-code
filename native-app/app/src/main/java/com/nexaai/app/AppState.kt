@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -29,12 +30,10 @@ class Att(val name: String, val text: String?, val dataUrl: String?)
 
 class AppState(val store: Store, private val app: Context) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-  private var job: Job? = null
   val chats = mutableStateListOf<Chat>().also { it.addAll(store.loadChats()) }
   val connectors = mutableStateListOf<Connector>().also { it.addAll(store.connectors) }
   val skills = mutableStateListOf<Skill>().also { it.addAll(store.skills) }
   val steps = mutableStateListOf<String>()
-  val trace = mutableStateListOf<Step>()
   var starter by mutableStateOf<String?>(null)
   var assistDialog by mutableStateOf(false)
   var assistScreen by mutableStateOf(store.assistScreen)
@@ -100,11 +99,11 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
 
-  private suspend fun doRender(raw: String, sb: StringBuilder): String {
+  private suspend fun doRender(rn: Run, raw: String, sb: StringBuilder): String {
     val a = try { JSONObject(raw.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
     val script = a.optString("script"); if (script.isBlank()) return "No script was given."
     val ins = a.optJSONArray("inputs")?.let { j -> (0 until j.length()).map { j.getString(it) } } ?: emptyList()
-    val choice = when (runWhere) { 1 -> 0; 2 -> 1; else -> { val d = CompletableDeferred<Int>(); renderReq = RenderReq(script, ins, d); try { d.await() } finally { renderReq = null } } }
+    val choice = when (runWhere) { 1 -> 0; 2 -> 1; else -> dialogLock.withLock { val d = CompletableDeferred<Int>(); renderReq = RenderReq(script, ins, d); try { d.await() } finally { renderReq = null } } }
     if (choice == 2) return "The user chose not to render this."
     val where = if (choice == 0) "on the phone" else "on GitHub"
     var ti = -1
@@ -114,13 +113,13 @@ class AppState(val store: Store, private val app: Context) {
         val w = CompletableDeferred<Boolean>(); ghWait = w; ghDialog = true
         if (!w.await()) return "The user did not sign in to GitHub, so nothing was rendered."
       }
-      activity = "Running $where"; ti = trace.size; trace.add(Step("shell", if (choice == 0) "Ran on the phone" else "Ran on GitHub", "", "run")); syncTrace()
+      rn.activity = "Running $where"; ti = rn.trace.size; rn.trace.add(Step("shell", if (choice == 0) "Ran on the phone" else "Ran on GitHub", "", "run")); syncTrace(rn)
       if (choice == 0) {
-        val before = withContext(Dispatchers.IO) { Work.snapshot() }; val out = StringBuilder()
-        val code = withContext(Dispatchers.IO) { Work.run(script, Work.root, 60) { if (out.length < 8000) out.append(it).append('\n') } }
-        val after = withContext(Dispatchers.IO) { Work.snapshot() }
+        val before = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }; val out = StringBuilder()
+        val code = withContext(Dispatchers.IO) { Work.run(script, synchronized(Work) { Work.useProject(pidOf(rn)); Work.root }, 60) { if (out.length < 8000) out.append(it).append('\n') } }
+        val after = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }
         val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5)
-        made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; if (made.isNotEmpty()) setLast(sb.toString())
+        made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; if (made.isNotEmpty()) setLast(rn, sb.toString())
         res = "Exit code $code\n$out"
       } else {
         val files = HashMap<String, ByteArray>()
@@ -131,23 +130,29 @@ class AppState(val store: Store, private val app: Context) {
           files[Work.rel(f)] = f.readBytes()
         }
         val id = java.lang.Long.toString(System.currentTimeMillis(), 36)
-        val r = withContext(Dispatchers.IO) { Remote.run(ghToken, id, files, script) { activity = it } }
-        r.files.take(5).forEach { sb.append("\n\n[[file:" + Work.rel(it) + "]]\n") }; if (r.files.isNotEmpty()) setLast(sb.toString())
+        val r = withContext(Dispatchers.IO) { Remote.run(ghToken, id, files, script) { rn.activity = it } }
+        r.files.take(5).forEach { sb.append("\n\n[[file:" + Work.rel(it) + "]]\n") }; if (r.files.isNotEmpty()) setLast(rn, sb.toString())
         res = "Finished on GitHub: ${r.conclusion}. ${r.files.size} output file(s) are in ${Work.rel(r.dir)}.\n" + r.log.takeLast(3000)
       }
     } catch (e: CancellationException) { throw e } catch (e: Exception) { res = "Render failed: ${e.message}" }
-    if (ti >= 0) { trace[ti] = Step("shell", "Render $where", ("$ " + script + "\n\n" + res).take(3500), if (res.startsWith("Render failed")) "err" else "ok"); syncTrace() }
+    if (ti >= 0) { rn.trace[ti] = Step("shell", "Render $where", ("$ " + script + "\n\n" + res).take(3500), if (res.startsWith("Render failed")) "err" else "ok"); syncTrace(rn) }
     return res
   }
   val pending = mutableStateListOf<Att>()
   var current by mutableStateOf(Chat())
   val projects = mutableStateListOf<Project>().also { it.addAll(store.loadProjects()) }
-  var busy by mutableStateOf(false)
+  /** Dialogs are shown one at a time, even when several chats ask at once. */
+  private val dialogLock = kotlinx.coroutines.sync.Mutex()
+  /** One running reply per chat, so several chats can work at the same time. */
+  val runs = mutableStateMapOf<String, Run>()
+  val curRun: Run? get() = runs[current.id]
+  val busy: Boolean get() = curRun?.busy == true
+  val anyBusy: Boolean get() = runs.values.any { it.busy }
   var callOn by mutableStateOf(false)
   fun draftFor(id: String): String = store.draft(id)
   fun setDraft(id: String, t: String) { store.setDraft(id, t) }
   var error by mutableStateOf<String?>(null)
-  var activity by mutableStateOf<String?>(null)
+  val activity: String? get() = curRun?.activity
   var ask by mutableStateOf<AskReq?>(null)
   var choice by mutableStateOf<ChoiceReq?>(null)
   var quota by mutableStateOf<Quota?>(null)
@@ -364,9 +369,9 @@ class AppState(val store: Store, private val app: Context) {
     try { android.webkit.CookieManager.getInstance().removeAllCookies(null); android.webkit.CookieManager.getInstance().flush(); android.webkit.WebStorage.getInstance().deleteAllData() } catch (e: Exception) { }
     try { app.getSharedPreferences("nexa_browser", android.content.Context.MODE_PRIVATE).edit().clear().apply(); java.io.File(app.filesDir, "chatimg").deleteRecursively(); app.cacheDir.deleteRecursively() } catch (e: Exception) { }
     Safety.clearCache()
-    job?.cancel(); busy = false; store.wipe(); wins.clear(); incognito = false; viewing = null; projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; personaPreset = "balanced"; personaActs = Personas[0].acts; personaAnswers = Personas[0].answers; voiceReply = false; slash = null; themeMode = 0; error = null
+    runs.values.forEach { it.job?.cancel(); it.busy = false }; runs.clear(); store.wipe(); wins.clear(); incognito = false; viewing = null; projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; personaPreset = "balanced"; personaActs = Personas[0].acts; personaAnswers = Personas[0].answers; voiceReply = false; slash = null; themeMode = 0; error = null
   }
-  fun stop() { job?.cancel() }
+  fun stop() { curRun?.job?.cancel() }
 
   /** Asks the same question again and replaces the last reply. */
   fun regenerate() {
@@ -587,7 +592,6 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   // ---- chat
-  private val steer = java.util.concurrent.ConcurrentLinkedQueue<String>()
   private var lastSave = 0L
   /** Saves the chat at most every 1.5 s while a reply is being written, so a force close loses almost nothing. */
   private fun saveSoon(force: Boolean = false) { val n = System.currentTimeMillis(); if (force || n - lastSave > 1500) { lastSave = n; persist() } }
@@ -657,16 +661,16 @@ class AppState(val store: Store, private val app: Context) {
     }
     return outs.joinToString("\n\n") + "\n\nNow apply the fixes that matter with files_edit, then check the result once."
   }
-  private fun drainSteer(msgs: JSONArray, sb: StringBuilder) {
+  private fun drainSteer(rn: Run, msgs: JSONArray, sb: StringBuilder) {
     while (true) {
-      val n = steer.poll() ?: break
+      val n = rn.steer.poll() ?: break
       msgs.put(JSONObject().put("role", "user").put("content", "[The user sent this while you were working. Answer it briefly in your next message, then carry on with the task unless they changed it.]\n" + n))
-      sb.append(if (sb.isEmpty()) "" else "\n\n").append("> You: ").append(n.take(300)).append("\n\n"); setLast(sb.toString())
-      trace.add(Step("note", "You: " + n.take(80), "", "ok")); syncTrace()
+      sb.append(if (sb.isEmpty()) "" else "\n\n").append("> You: ").append(n.take(300)).append("\n\n"); setLast(rn, sb.toString())
+      rn.trace.add(Step("note", "You: " + n.take(80), "", "ok")); syncTrace(rn)
     }
   }
-  private fun setLast(t: String) {
-    val g = gen(); putGen(g.copy(msgs = g.msgs.dropLast(1) + Msg("assistant", t, trace.toList()))); saveSoon()
+  private fun setLast(rn: Run, t: String) {
+    val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1) + Msg("assistant", t, rn.trace.toList()))); saveSoon()
   }
   private fun whyFailed(e: Exception): String {
     val local = store.providers.firstOrNull()?.base?.contains("127.0.0.1") == true
@@ -683,12 +687,12 @@ class AppState(val store: Store, private val app: Context) {
     }.trim()
   }
   /** After a reply, looks up real pages about what the person asked, unless Nexa already searched, so there are links to read further. */
-  private fun relatedLinks(userText: String) {
+  private fun relatedLinks(rn: Run, userText: String) {
     if (!relatedOn || incognito || error != null) return
-    if (trace.any { it.kind == "web" && it.detail.startsWith("Query:") }) return
+    if (rn.trace.any { it.kind == "web" && it.detail.startsWith("Query:") }) return
     val q = userText.replace(Regex("https?://\\S+"), " ").replace(Regex("\\s+"), " ").trim().take(100)
     if (q.length < 12 || q.startsWith("/") || Safety.hasSecret(userText)) return
-    val id = genId; val size = gen().msgs.size
+    val id = rn.chatId; val size = gen(rn).msgs.size
     scope.launch(Dispatchers.IO) {
       val res = try { Browse.webResults(q) } catch (e: Exception) { emptyList() }
       val ok = res.filter { Safety.privateBlock(it.second) == null }.take(5)
@@ -702,13 +706,13 @@ class AppState(val store: Store, private val app: Context) {
       }
     }
   }
-  var genId by mutableStateOf("")
-  private fun gen(): Chat = chats.firstOrNull { it.id == genId } ?: current
+  private fun gen(rn: Run): Chat = chats.firstOrNull { it.id == rn.chatId } ?: current
+  private fun pidOf(rn: Run): String { val c = chats.firstOrNull { it.id == rn.chatId } ?: current; return if (projectOf(c) != null) c.project else "" }
   private fun putGen(n: Chat) { upsert(n); if (current.id == n.id) current = n }
-  val busyHere get() = busy && current.id == genId
-  private fun syncTrace() {
-    val g = gen(); val l = g.msgs.lastOrNull() ?: return
-    putGen(g.copy(msgs = g.msgs.dropLast(1) + l.copy(trace = trace.toList()))); saveSoon()
+  val busyHere get() = busy
+  private fun syncTrace(rn: Run) {
+    val g = gen(rn); val l = g.msgs.lastOrNull() ?: return
+    putGen(g.copy(msgs = g.msgs.dropLast(1) + l.copy(trace = rn.trace.toList()))); saveSoon()
   }
   private fun kindOf(n: String) = when { n == "shell_run" -> "shell"; n.startsWith("web_") || n == "github" || n == "browser" || n == "download_file" -> "web"; n == "phone" || n == "ask_user" || n == "use_skill" || n == "view_image" || n == "save_skill" || n == "run_agents" || n.startsWith("memory_") -> "tool"; n == "image_search" -> "web"; else -> "file" }
   private fun detailFor(n: String, a: JSONObject, res: String): String = when (n) {
@@ -721,12 +725,11 @@ class AppState(val store: Store, private val app: Context) {
 
   private fun runChatCommand(cmd: String) {
     val first = current.msgs.isEmpty()
-    current = current.copy(title = if (first) cmd.take(40) else current.title, msgs = current.msgs + Msg("user", cmd) + Msg("assistant", "")); upsert(current); genId = current.id
-    busy = true
+    current = current.copy(title = if (first) cmd.take(40) else current.title, msgs = current.msgs + Msg("user", cmd) + Msg("assistant", "")); upsert(current); val rn = Run(current.id); runs[current.id] = rn
     scope.launch(Dispatchers.IO) {
       val sb = StringBuilder()
       try { NexaCli.run(cmd) { sb.appendLine(it) } } catch (e: Exception) { sb.appendLine("Couldn't do that: " + e.message) }
-      withContext(Dispatchers.Main) { setLast("```\n" + sb.toString().trim() + "\n```"); busy = false; persist() }
+      withContext(Dispatchers.Main) { setLast(rn, "```\n" + sb.toString().trim() + "\n```"); rn.busy = false; runs.remove(rn.chatId); persist() }
     }
   }
 
@@ -740,24 +743,25 @@ class AppState(val store: Store, private val app: Context) {
   private fun compact() {
     val msgs = current.msgs
     if (msgs.size < 4) { notice = "This chat is already short"; return }
-    val id = current.id; busy = true; genId = id; activity = "Summarizing the chat"
-    job = scope.launch {
+    val id = current.id; val rn = Run(id); runs[id] = rn; rn.activity = "Summarizing the chat"
+    rn.job = scope.launch {
       try {
         val body = msgs.joinToString("\n") { (if (it.role == "user") "User: " else "Nexa: ") + it.text.replace(Regex("\\[\\[(img|file):.+?]]"), "").take(1500) }.takeLast(24000)
         val m = JSONArray().put(JSONObject().put("role", "system").put("content", "Summarize this conversation so work can continue from the summary alone. Keep goals, decisions, facts, names, file names, open tasks and the user's preferences. Plain text, under 400 words."))
           .put(JSONObject().put("role", "user").put("content", body))
         val out = StringBuilder(); withContext(Dispatchers.IO) { Router.stream(store.providers, model, effort, m, null) { out.append(it) } }
-        if (out.isNotBlank()) { putGen(gen().copy(msgs = listOf(Msg("assistant", "Summary of the earlier conversation:\n\n" + out.toString().trim())))); persist(); notice = "Chat compacted" }
+        if (out.isNotBlank()) { putGen(gen(rn).copy(msgs = listOf(Msg("assistant", "Summary of the earlier conversation:\n\n" + out.toString().trim())))); persist(); notice = "Chat compacted" }
       } catch (e: CancellationException) { } catch (e: Exception) { error = "Couldn't summarize the chat right now." }
-      finally { busy = false; activity = null }
+      finally { rn.busy = false; rn.activity = null; runs.remove(id) }
     }
   }
 
   fun send(text: String) {
     val t = text.trim()
-    if (busy) {
-      // A message sent while Nexa is working is passed to it on the next step so it can answer or change course.
-      if (t.isNotEmpty() && current.id == genId) { steer.add(t.removePrefix("/btw").trim().ifEmpty { t }); notice = "Sent to Nexa while it works" } else if (t.isNotEmpty()) notice = "Nexa is still working in another chat"
+    val live = curRun
+    if (live != null && live.busy) {
+      // A message sent while Nexa is working in this chat is passed to it on the next step so it can answer or change course. Other chats are free to start their own work.
+      if (t.isNotEmpty()) { live.steer.add(t.removePrefix("/btw").trim().ifEmpty { t }); notice = "Sent to Nexa while it works" }
       return
     }
     if (t.isEmpty() && pending.isEmpty()) return
@@ -798,9 +802,9 @@ class AppState(val store: Store, private val app: Context) {
     shown = shown.trim()
     val first = current.msgs.isEmpty()
     val asked = current.copy(title = if (first) t.ifEmpty { files.first().name }.take(40) else current.title, msgs = current.msgs + Msg("user", shown))
-    current = asked.copy(msgs = asked.msgs + Msg("assistant", "")); upsert(current); genId = current.id
+    current = asked.copy(msgs = asked.msgs + Msg("assistant", "")); upsert(current); val rn = Run(current.id); runs[current.id] = rn
     if (!incognito) store.runningChat = current.id
-    busy = true; trace.clear(); KeepAlive.start(app); val logStart = Browse.log.size
+    KeepAlive.start(app); val logStart = Browse.log.size
     Work.useProject(if (projectOf(current) != null) current.project else "")
 
     val map = HashMap<String, Pair<Connector, Tool>>(); val tools = JSONArray()
@@ -814,7 +818,7 @@ class AppState(val store: Store, private val app: Context) {
     }
 
     run { val lt = Work.tools(codeMode); for (i in 0 until lt.length()) tools.put(lt.get(i)) }
-    job = scope.launch {
+    rn.job = scope.launch {
       val sb = StringBuilder()
       try {
         val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt(forced, matched)))
@@ -831,38 +835,37 @@ class AppState(val store: Store, private val app: Context) {
         val seeQueue = mutableListOf<String>()
         val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false
         while (round++ < 16) {
-          drainSteer(msgs, sb)
-          activity = "Thinking"
-          val ri = trace.size; val rTitle = activity!!; trace.add(Step("think", rTitle, "", "run")); syncTrace()
+          drainSteer(rn, msgs, sb)
+          rn.activity = "Thinking"
+          val ri = rn.trace.size; val rTitle = rn.activity!!; rn.trace.add(Step("think", rTitle, "", "run")); syncTrace(rn)
           val rt = StringBuilder()
           val calls = withContext(Dispatchers.IO) {
             Router.stream(store.providers, model, effort, msgs, tools) { d ->
-              rt.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) }
+              rt.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s) }
             }
           }
           if (calls.isEmpty()) {
-            trace.removeAt(ri); syncTrace()
-            if (rt.isBlank() && steer.isEmpty() && sb.isBlank()) { if (emptyTries++ < 2) { round--; kotlinx.coroutines.delay(800L * emptyTries); continue } else throw java.io.IOException("The model sent back an empty reply three times in a row.") }
-            if (steer.isNotEmpty() && round < 16) { msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString())); if (sb.isNotEmpty()) sb.append("\n\n"); continue }
+            rn.trace.removeAt(ri); syncTrace(rn)
+            if (rt.isBlank() && rn.steer.isEmpty() && sb.isBlank()) { if (emptyTries++ < 2) { round--; kotlinx.coroutines.delay(800L * emptyTries); continue } else throw java.io.IOException("The model sent back an empty reply three times in a row.") }
+            if (rn.steer.isNotEmpty() && round < 16) { msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString())); if (sb.isNotEmpty()) sb.append("\n\n"); continue }
             finished = true; if (!incognito) store.replies = store.replies + 1; break
           }
-          trace[ri] = Step("think", rTitle, rt.toString().trim().take(3000), "ok"); syncTrace()
+          rn.trace[ri] = Step("think", rTitle, rt.toString().trim().take(3000), "ok"); syncTrace(rn)
           val tc = JSONArray()
           calls.forEach { tc.put(JSONObject().put("id", it.id).put("type", "function").put("function", JSONObject().put("name", it.name).put("arguments", it.args.ifBlank { "{}" }))) }
           msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString()).put("tool_calls", tc))
           for (call in calls) {
             val hit = map[call.name]
             var result: String
-            if (call.name == "render" || (call.name == "shell_run" && runWhere == 2 && ghToken.isNotBlank())) { result = doRender(if (call.name == "render") call.args else JSONObject().put("script", (try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")).toString(), sb) }
+            if (call.name == "render" || (call.name == "shell_run" && runWhere == 2 && ghToken.isNotBlank())) { result = doRender(rn, if (call.name == "render") call.args else JSONObject().put("script", (try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")).toString(), sb) }
             else if (call.name == "ask_user" || call.name == "save_skill" || call.name == "run_agents" || call.name == "view_image" || call.name == "memory_search" || call.name == "memory_save" || call.name == "use_skill" || call.name == "plan_tasks" || call.name == "task_done" || call.name == "run_team") {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
-              val ti = trace.size; trace.add(Step("tool", Work.describe(call.name, args), "", "run")); syncTrace()
+              val ti = rn.trace.size; rn.trace.add(Step("tool", Work.describe(call.name, args), "", "run")); syncTrace(rn)
               result = when (call.name) {
                 "ask_user" -> {
                   val oa = args.optJSONArray("options"); val opts = if (oa == null) emptyList() else (0 until oa.length()).map { oa.optString(it) }.filter { it.isNotBlank() }.take(6)
-                  val d = CompletableDeferred<String?>(); choice = ChoiceReq(args.optString("question"), opts, args.optBoolean("multiple"), d)
-                  activity = "Waiting for your answer"; if (!AppFlags.fg) Notify.done(app, "Nexa has a question", args.optString("question"))
-                  val r = try { d.await() } finally { choice = null }
+                  rn.activity = "Waiting for your answer"; if (!AppFlags.fg) Notify.done(app, "Nexa has a question", args.optString("question"))
+                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(args.optString("question"), opts, args.optBoolean("multiple"), d); try { d.await() } finally { choice = null } }
                   if (r == null) "The user skipped the question. Choose a sensible default and say which." else "The user answered: $r"
                 }
                 "use_skill" -> { val n = args.optString("name"); val sk = skills.firstOrNull { it.on && (it.id == slug(n) || it.name.equals(n, true)) }; if (sk == null) "No installed skill called $n. Installed: " + skills.filter { it.on }.joinToString { it.id } else "Follow this skill:\n" + sk.body.take(8000) }
@@ -870,41 +873,41 @@ class AppState(val store: Store, private val app: Context) {
                 "run_agents" -> runAgents(args)
                 "plan_tasks" -> {
                   val a = args.optJSONArray("tasks"); val l = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }.take(12)
-                  if (l.isEmpty()) "No tasks given." else { trace.removeAll { it.kind == "plan" }; trace.add(Step("plan", "Tasks", l.joinToString("\n") { "[ ] $it" }, "ok")); "Task list saved with ${l.size} tasks. Call task_done as you finish each one." }
+                  if (l.isEmpty()) "No tasks given." else { rn.trace.removeAll { it.kind == "plan" }; rn.trace.add(Step("plan", "Tasks", l.joinToString("\n") { "[ ] $it" }, "ok")); "Task list saved with ${l.size} tasks. Call task_done as you finish each one." }
                 }
                 "task_done" -> {
-                  val i = trace.indexOfLast { it.kind == "plan" }
-                  if (i < 0) "There is no task list yet." else { val ls = trace[i].detail.lines().toMutableList(); val n = args.optInt("number") - 1; if (n !in ls.indices) "No task ${n + 1}." else { ls[n] = "[x]" + ls[n].drop(3); trace[i] = trace[i].copy(detail = ls.joinToString("\n")); "Ticked: " + ls[n].drop(3).trim() } }
+                  val i = rn.trace.indexOfLast { it.kind == "plan" }
+                  if (i < 0) "There is no task list yet." else { val ls = rn.trace[i].detail.lines().toMutableList(); val n = args.optInt("number") - 1; if (n !in ls.indices) "No task ${n + 1}." else { ls[n] = "[x]" + ls[n].drop(3); rn.trace[i] = rn.trace[i].copy(detail = ls.joinToString("\n")); "Ticked: " + ls[n].drop(3).trim() } }
                 }
                 "run_team" -> runTeam(args)
                 "view_image" -> viewImage(args.optString("source"), seeQueue)
                 "memory_search" -> if (!memOn || incognito) "Memory is off." else MemoryTools.search(memory, args.optString("query")) + MemoryTools.recall(chats, args.optString("query")).let { if (it.isBlank()) "" else "\n\nFrom earlier chats:\n$it" }
                 else -> if (!memOn || incognito) "Memory is off, nothing saved." else { val n = MemoryTools.add(memory, args.optString("note")); if (n == null) "Nothing to save." else { saveMemory(n); "Saved." } }
               }
-              trace[ti] = Step("tool", Work.describe(call.name, args), (args.toString().take(400) + "\n\n" + result).take(1500), "ok"); syncTrace()
+              rn.trace[ti] = Step("tool", Work.describe(call.name, args), (args.toString().take(400) + "\n\n" + result).take(1500), "ok"); syncTrace(rn)
             }
             else if (call.name in Work.toolNames) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               var ok = !askOn || !Work.needsApproval(call.name) || call.name in localAllowed
-              if (!ok) { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
+              if (!ok) dialogLock.withLock { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
               if (!ok) result = "The user did not allow this action."
-              else { activity = Work.describe(call.name, args); val ti = trace.size; trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { Work.snapshot() } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
-              result = if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { Work.call(call.name, args) }
-              if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { Work.snapshot() }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(sb.toString()) } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(s2) }; trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
+              else { rn.activity = Work.describe(call.name, args); val ti = rn.trace.size; rn.trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(rn); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
+              result = if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.call(call.name, args) } }
+              if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(rn, sb.toString()) } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(rn, s2) }; rn.trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(rn); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
             } else if (hit == null) result = "That tool isn't available."
             else {
               val (c0, tl) = hit
               val c = conn(c0.id) ?: c0
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               var ok = c.permFor(tl.name) == "always" || !askOn
-              if (!ok) when (askUser(c, tl.name, args)) { 0 -> ok = true; 1 -> { ok = true; setToolPerm(c, tl.name, "always") } }
+              if (!ok) when (dialogLock.withLock { askUser(c, tl.name, args) }) { 0 -> ok = true; 1 -> { ok = true; setToolPerm(c, tl.name, "always") } }
               if (!ok) result = "The user did not allow this action."
               else {
-                activity = "Using ${c.name}: ${tl.name}"; val ti2 = trace.size; trace.add(Step("tool", "${c.name} · ${tl.name}", "", "run")); syncTrace()
+                rn.activity = "Using ${c.name}: ${tl.name}"; val ti2 = rn.trace.size; rn.trace.add(Step("tool", "${c.name} · ${tl.name}", "", "run")); syncTrace(rn)
                 result = try { withContext(Dispatchers.IO) { withAuth(c.id) { Mcp.callTool(it, tl.name, args) } } }
                 catch (e: CancellationException) { throw e }
                 catch (e: Exception) { "The tool failed: ${e.message}" }
-                trace[ti2] = Step("tool", "${c.name} · ${tl.name}", (args.toString().take(600) + "\n\n" + result).take(3500), if (result.startsWith("The tool failed")) "err" else "ok"); syncTrace(); steps.add("${c.name} · ${tl.name}"); Log.add("Used ${c.name}: ${tl.name}")
+                rn.trace[ti2] = Step("tool", "${c.name} · ${tl.name}", (args.toString().take(600) + "\n\n" + result).take(3500), if (result.startsWith("The tool failed")) "err" else "ok"); syncTrace(rn); steps.add("${c.name} · ${tl.name}"); Log.add("Used ${c.name}: ${tl.name}")
               }
             }
             if (seeQueue.isNotEmpty() && call === calls.last()) { /* images are added after all tool results below */ }
@@ -918,10 +921,10 @@ class AppState(val store: Store, private val app: Context) {
         }
         if (!finished) {
           // The loop ended on tool use without a closing message. Ask once more, with no tools, so the reply never just stops.
-          activity = "Writing the answer"
+          rn.activity = "Writing the answer"
           msgs.put(JSONObject().put("role", "user").put("content", "Stop using tools now. In plain words, tell me what you did, what changed, and anything still left. Do not call any tool."))
           val fin = StringBuilder()
-          withContext(Dispatchers.IO) { Router.stream(store.providers, model, effort, msgs, JSONArray()) { d -> fin.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(s) } } }
+          withContext(Dispatchers.IO) { Router.stream(store.providers, model, effort, msgs, JSONArray()) { d -> fin.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s) } } }
           if (!incognito) store.replies = store.replies + 1
         }
       } catch (e: CancellationException) {
@@ -937,17 +940,17 @@ class AppState(val store: Store, private val app: Context) {
         if (sb.isBlank()) sb.append("Nexa couldn't reply.\n\nWhy: ").append(why)
         else sb.append("\n\n> Stopped early. Why: ").append(why)
       } finally {
-        if (sb.isEmpty() && trace.isEmpty()) { val g = gen(); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; setLast(sb.toString()) }
-        if (error == null && current.id != genId && genId.isNotEmpty()) doneMark[genId] = if (sb.contains("[[file:")) "file" else "reply"
-        busy = false; activity = null; persist(); store.runningChat = ""; KeepAlive.stop(app)
+        if (sb.isEmpty() && rn.trace.isEmpty()) { val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { rn.trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; setLast(rn, sb.toString()) }
+        if (error == null && current.id != rn.chatId) doneMark[rn.chatId] = if (sb.contains("[[file:")) "file" else "reply"
+        rn.busy = false; rn.activity = null; runs.remove(rn.chatId); persist(); if (!anyBusy) { store.runningChat = ""; KeepAlive.stop(app) }
         if ((voiceReply || speakNext) && sb.isNotBlank() && !incognito) Speaker.say(app, sb.toString())
         speakNext = false
-        relatedLinks(t)
+        relatedLinks(rn, t)
         if (researchWin && !incognito && error == null && Browse.log.size >= logStart) {
           val urls = Browse.log.drop(logStart).filter { it.kind == "Visit" }.map { it.target }.distinct().filter { Safety.privateBlock(it) == null }.take(4)
           if (urls.isNotEmpty()) { if (AppFlags.fg) { Browse.requests.add(urls.first()); Browse.openBrowser?.invoke() } else { Browse.requests.add(urls.first()); Notify.done(app, "Nexa finished researching", "Read " + urls.size + " page(s). Open Nexa to see them.") } }
         }
-        if (notifyOn && !AppFlags.fg) Notify.done(app, "Nexa finished", gen().msgs.lastOrNull()?.text.orEmpty().ifBlank { "Your reply is ready" })
+        if (notifyOn && !AppFlags.fg) Notify.done(app, "Nexa finished", gen(rn).msgs.lastOrNull()?.text.orEmpty().ifBlank { "Your reply is ready" })
       }
     }
   }
@@ -956,3 +959,13 @@ class AppState(val store: Store, private val app: Context) {
 private val readOnlyTools = setOf("files_read", "files_list", "files_search")
 
 object Holder { var s: AppState? = null }
+
+
+/** The work one chat has going right now. Each chat gets its own, so chats do not wait for each other. */
+class Run(val chatId: String) {
+  var job: Job? = null
+  val trace = mutableStateListOf<Step>()
+  val steer = java.util.concurrent.ConcurrentLinkedQueue<String>()
+  var busy by mutableStateOf(true)
+  var activity by mutableStateOf<String?>(null)
+}

@@ -56,7 +56,7 @@ fun YourData(st: AppState) {
       if (has) Lucide("trash", DangerRed, 18.dp)
     }
   }
-  item("key", "Provider keys", "The API keys you added for AI providers.", true) {
+  item("key-round", "Provider keys", "The API keys you added for AI providers.", true) {
     scope.launch { withContext(Dispatchers.IO) { try { FlApi.keys(st.store).forEach { FlApi.deleteKey(st.store, it.id) } } catch (e: Exception) {} } }
   }
   item("github", "GitHub sign-in", "Your GitHub token on this phone.", st.ghToken.isNotBlank()) { st.ghSignOut() }

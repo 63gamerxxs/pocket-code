@@ -168,12 +168,15 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
       else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
         items(items, key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
           val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> false }
-          val shape = rs(16)
-          Column(Modifier.fillMaxWidth().animateItem().clip(shape).background(p.surface).padding(14.dp)) {
+          val shape = rs(24)
+          Column(Modifier.fillMaxWidth().animateItem().clip(shape).background(p.surface).padding(Sp.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               if (d.kind == 0) BrandTile(d.name, d.tag, 40.dp) else IconTile(if (d.kind == 1) "sparkles" else "puzzle", 40.dp)
               Spacer(Modifier.width(12.dp))
-              Text(d.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+              Column(Modifier.weight(1f)) {
+                Text(d.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                if (d.tag.isNotBlank() && d.kind != 0) Text(d.tag, color = p.muted, fontSize = 12.sp, maxLines = 1)
+              }
               Spacer(Modifier.width(10.dp))
               if (added) Text("Added", color = p.muted, fontSize = 14.sp)
               else Text("Add", color = p.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {

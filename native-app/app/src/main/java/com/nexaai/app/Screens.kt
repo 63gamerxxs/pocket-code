@@ -528,7 +528,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 104.dp, spring(0.8f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 58.dp else 0.dp, spring(0.8f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).shadow(if (p.dark) 0.dp else 8.dp, rs(28), ambientColor = p.accent.copy(alpha = 0.25f), spotColor = p.accent.copy(alpha = 0.25f)).clip(rs(28)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).shadow(if (p.dark) 0.dp else 8.dp, rs(32), ambientColor = p.accent.copy(alpha = 0.25f), spotColor = p.accent.copy(alpha = 0.25f)).clip(rs(32)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = 10.dp, bottom = 10.dp), contentAlignment = Alignment.CenterStart) {
           if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 10.dp))
@@ -654,13 +654,14 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
     Spacer(Modifier.height(20.dp))
     AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { tab -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (tab) {
       0 -> {
-        Text("Appearance", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m) { st.pickMode(m) } } }
-        Spacer(Modifier.height(22.dp))
+        SectionTitle("Appearance")
+        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m) { st.pickMode(m) } } }
+        SectionTitle("Notifications")
         val permNotif = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Column(Modifier.weight(1f)) { Text("Tell me when work is done", color = p.text, fontSize = 16.sp); Text("Sends a notification if Nexa finishes while the app is in the background.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
-          Switch(st.notifyOn, { v -> st.pickNotify(v); if (v && android.os.Build.VERSION.SDK_INT >= 33) permNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+        GroupCard {
+          ActionRow("activity", "Tell me when work is done", "Sends a notification if Nexa finishes while the app is in the background.", trailing = {
+            Switch(st.notifyOn, { v -> st.pickNotify(v); if (v && android.os.Build.VERSION.SDK_INT >= 33) permNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+          })
         }
       }
       1 -> {
@@ -674,9 +675,12 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
           Field("API key", fl.key, secret = true) { v -> ps = listOf(fl.copy(key = v)) }
         }
         Text("Engine: ${Engine.message}", color = p.muted, fontSize = 13.sp)
-        TextButton({ save(); openKeys() }, contentPadding = PaddingValues(0.dp)) { Text("Provider keys", color = p.text) }
-        TextButton({ save(); openDash() }, contentPadding = PaddingValues(0.dp)) { Text("Open FreeLLMAPI dashboard", color = p.text) }
-        TextButton({ save(); openLog() }, contentPadding = PaddingValues(0.dp)) { Text("Engine log", color = p.text) }
+        Spacer(Modifier.height(8.dp))
+        GroupCard {
+          ActionRow("key-round", "Provider keys", "Add or remove keys for AI providers") { save(); openKeys() }
+          ActionRow("gauge", "FreeLLMAPI dashboard") { save(); openDash() }
+          ActionRow("terminal", "Engine log") { save(); openLog() }
+        }
       }
       2 -> MemoryTab(st)
       3 -> {
@@ -693,10 +697,13 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         Spacer(Modifier.height(24.dp))
         YourData(st)
         Spacer(Modifier.height(28.dp))
-        TextButton({ doc = "Privacy Policy" }, contentPadding = PaddingValues(0.dp)) { Text("Privacy Policy", color = p.text) }
-        TextButton({ doc = "Terms of Use" }, contentPadding = PaddingValues(0.dp)) { Text("Terms of Use", color = p.text) }
-        TextButton({ doc = "Consumer Terms" }, contentPadding = PaddingValues(0.dp)) { Text("Consumer Terms", color = p.text) }
-        TextButton({ doc = "Credits and licences" }, contentPadding = PaddingValues(0.dp)) { Text("Credits and licences", color = p.text) }
+        SectionTitle("Legal")
+        GroupCard {
+          ActionRow("shield", "Privacy Policy") { doc = "Privacy Policy" }
+          ActionRow("file-text", "Terms of Use") { doc = "Terms of Use" }
+          ActionRow("file-text", "Consumer Terms") { doc = "Consumer Terms" }
+          ActionRow("star", "Credits and licences") { doc = "Credits and licences" }
+        }
         TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
       5 -> BehaviorTab(st)
@@ -1155,7 +1162,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
   val bg by androidx.compose.animation.animateColorAsState(when { selected -> androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.4f); c.id == st.current.id -> androidx.compose.ui.graphics.lerp(p.card, tone, 0.1f); else -> androidx.compose.ui.graphics.Color.Transparent }, tween(240, easing = NxEase), label = "rowbg")
   Row(Modifier.fillMaxWidth().padding(start = (indent + 4).dp, end = 4.dp).clip(rs(14)).background(bg).heightIn(min = 54.dp).pressableLong(onLong) { if (selecting) onToggle() else onOpen() }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     if (selecting) Box(Modifier.size(22.dp).clip(rs(7)).background(if (selected) p.accent else androidx.compose.ui.graphics.lerp(p.card, tone, 0.2f)), contentAlignment = Alignment.Center) { if (selected) Lucide("check", p.onAccent, 14.dp) }
-    else if (st.busy && st.genId == c.id) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
+    else if (st.runs[c.id]?.busy == true) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
     else when (st.doneMark[c.id]) {
       "file" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 13.dp) }
       "reply" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) { Lucide("check", p.accent, 13.dp) }
