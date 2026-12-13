@@ -56,7 +56,7 @@ object Docs {
       ext in Viewer3D.ext -> "model3d"
       ext in setOf("html", "htm", "xhtml", "svg") -> "html"
       ext in setOf("md", "markdown") -> "markdown"
-      mime.startsWith("image/") && ext != "svg" -> "image"
+      (mime.startsWith("image/") || ext in setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "heif", "avif")) && ext != "svg" -> "image"
       ext == "pdf" || mime == "application/pdf" -> "pdf"
       else -> "text"
     }
@@ -174,8 +174,6 @@ fun DocViewer(doc: Doc) {
         val ext = if (doc.kind == "html") "html" else doc.ext
         val code = doc.text ?: ""
         val shown = remember(code, ext, p.dark) { if (code.length > 200_000) AnnotatedString(code) else highlightCode(code, ext, p.dark) }
-        val clipM = androidx.compose.ui.platform.LocalClipboardManager.current
-        var copied by remember(doc) { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
           Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             val count = remember(code) { code.count { it == '\n' } + 1 }
@@ -188,9 +186,6 @@ fun DocViewer(doc: Doc) {
                   modifier = Modifier.horizontalScroll(rememberScrollState()).padding(end = 64.dp))
               }
             }
-          }
-          Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.16f)).pressable { clipM.setText(AnnotatedString(code)); copied = true }, contentAlignment = Alignment.Center) {
-            Lucide(if (copied) "check" else "copy", p.text, 20.dp)
           }
         }
       }

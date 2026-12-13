@@ -24,13 +24,14 @@ object QuotaInfo {
 
   /** When the service says how long to wait ("retry in 34s", "try again in 2 minutes"), that is the real reset. Otherwise the daily UTC midnight. */
   fun resetFor(msg: String?, now: Long = System.currentTimeMillis()): Long {
-    val m = Regex("(?i)(?:retry|try again|reset)[^0-9]{0,24}(\\d+(?:\\.\\d+)?)\\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)?").find(msg.orEmpty())
+    val m = Regex("(?i)(?:retry|try again|reset|comes? back|back in|available again|resum\\w*|again in|wait)[^0-9]{0,24}(\\d+(?:\\.\\d+)?|an?)\\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)?").find(msg.orEmpty())
     if (m != null) {
-      val n = m.groupValues[1].toDoubleOrNull() ?: 0.0
+      val n = m.groupValues[1].toDoubleOrNull() ?: 1.0
       val u = m.groupValues[2].lowercase()
       val ms = when { u.startsWith("ms") || u.startsWith("milli") -> n; u.startsWith("h") -> n * 3_600_000; u.startsWith("m") -> n * 60_000; else -> n * 1000 }
       if (ms in 500.0..86_400_000.0) return now + ms.toLong() + 500
     }
+    if (Regex("(?i)paused|cooling|temporarily").containsMatchIn(msg.orEmpty())) return now + 60_000L
     return nextReset(now)
   }
 

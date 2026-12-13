@@ -332,7 +332,8 @@ class AppState(val store: Store, private val app: Context) {
     persist()
   }
 
-  private fun upsert(c: Chat) { if (incognito) return; val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = c else chats.add(0, c) }
+  private val deletedIds = mutableSetOf<String>()
+  private fun upsert(c: Chat) { if (incognito || c.id in deletedIds) return; val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = c else chats.add(0, c) }
   private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
   /** Saving runs off the main thread so typing and scrolling never stall while a reply streams in. */
   private fun persist() { if (incognito) return; val snap = chats.toList(); saver.execute { try { store.saveChats(snap) } catch (e: Exception) { } } }
@@ -360,19 +361,21 @@ class AppState(val store: Store, private val app: Context) {
     if (current.project == pr.id) current = current.copy(project = ""); persist()
   }
   fun deleteMany(ids: List<String>) {
+    deletedIds.addAll(ids)
+    ids.forEach { id -> runs[id]?.let { it.job?.cancel(); it.busy = false; runs.remove(id) } }
     val cur = current.id; val gone = chats.withIndex().filter { it.value.id in ids }.map { it.index to it.value }
     chats.removeAll { it.id in ids }; if (cur in ids) newChat(""); persist()
-    toastUndo(if (gone.size == 1) "Chat deleted" else "${gone.size} chats deleted") { gone.forEach { (i, c) -> chats.add(i.coerceAtMost(chats.size), c) }; persist() }
+    toastUndo(if (gone.size == 1) "Chat deleted" else "${gone.size} chats deleted") { gone.forEach { (i, c) -> deletedIds.remove(c.id); chats.add(i.coerceAtMost(chats.size), c) }; persist() }
   }
   fun moveChat(c: Chat, project: String) { val n = c.copy(project = project); val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = n; if (current.id == c.id) current = n; persist() }
   val doneMark = mutableStateMapOf<String, String>()
   fun open(c: Chat) { doneMark.remove(c.id); Work.useProject(if (projectOf(c) != null) c.project else ""); current = c; error = null; incognito = false; stash = null }
   fun delete(c: Chat) {
-    if (busy) return
+    deletedIds.add(c.id); runs[c.id]?.let { it.job?.cancel(); it.busy = false; runs.remove(c.id) }
     val i = chats.indexOfFirst { it.id == c.id }
     chats.removeAll { it.id == c.id }; persist()
     if (current.id == c.id) current = Chat()
-    toastUndo("Chat deleted") { chats.add(i.coerceIn(0, chats.size), c); persist() }
+    toastUndo("Chat deleted") { deletedIds.remove(c.id); chats.add(i.coerceIn(0, chats.size), c); persist() }
   }
   fun wipe() {
     try { android.webkit.CookieManager.getInstance().removeAllCookies(null); android.webkit.CookieManager.getInstance().flush(); android.webkit.WebStorage.getInstance().deleteAllData() } catch (e: Exception) { }
@@ -398,9 +401,12 @@ class AppState(val store: Store, private val app: Context) {
     var i = l.indexOfFirst { it === m }
     if (i < 0) i = l.indexOfLast { it.role == "user" && it.text == m.text }
     if (i < 0) return
+    editBackup = current
     current = current.copy(msgs = l.take(i)); upsert(current)
     starter = body
   }
+  var editBackup by mutableStateOf<Chat?>(null)
+  fun cancelEdit() { editBackup?.let { b -> if (b.id == current.id) { current = b; upsert(b) } }; editBackup = null }
   fun answer(r: Int) { ask?.answer?.complete(r) }
 
   // ---- connectors
@@ -807,6 +813,7 @@ class AppState(val store: Store, private val app: Context) {
         else -> ""
       }
     }
+    editBackup = null
     if (!incognito) store.sent = store.sent + 1
     val imgs = files.filter { it.dataUrl != null }
     var shown = t
@@ -973,7 +980,7 @@ class AppState(val store: Store, private val app: Context) {
         relatedLinks(rn, t)
         if (researchWin && !incognito && error == null && Browse.log.size >= logStart) {
           val urls = Browse.log.drop(logStart).filter { it.kind == "Visit" }.map { it.target }.distinct().filter { Safety.privateBlock(it) == null }.take(4)
-          if (urls.isNotEmpty()) { if (AppFlags.fg) { Browse.requests.add(urls.first()); Browse.openBrowser?.invoke() } else { Browse.requests.add(urls.first()); Notify.done(app, "Nexa finished researching", "Read " + urls.size + " page(s). Open Nexa to see them.") } }
+          if (urls.isNotEmpty() && !AppFlags.fg) Notify.done(app, "Nexa finished researching", "Read " + urls.size + " page(s).")
         }
         if (notifyOn && !AppFlags.fg) Notify.done(app, "Nexa finished", gen(rn).msgs.lastOrNull()?.text.orEmpty().ifBlank { "Your reply is ready" })
       }

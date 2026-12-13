@@ -6,6 +6,7 @@ val LucideSvg: Map<String, String> = mapOf(
   "ghost" to "M5 21V10a7 7 0 0 1 14 0v11l-3-2-2 2-2-2-2 2-2-2z|M9.5 11h.01|M14.5 11h.01",
   "grip" to "M9 6h.01|M15 6h.01|M9 12h.01|M15 12h.01|M9 18h.01|M15 18h.01",
   "minus" to "M5 12h14",
+  "bell" to "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9|M10.3 21a1.94 1.94 0 0 0 3.4 0",
   "maximize" to "M4 9V4h5|M20 9V4h-5|M4 15v5h5|M20 15v5h-5",
   "shrink" to "M9 4v5H4|M15 4v5h5|M9 20v-5H4|M15 20v-5h5",
   "file" to "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z|M14 3v5h5",

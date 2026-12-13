@@ -167,19 +167,25 @@ private fun TableBlock(t: Table, p: Pal) {
 fun CodeBlock(lang: String, code: String) {
   val p = LocalPal.current
   val open = LocalOpenDoc.current
+  val clip = androidx.compose.ui.platform.LocalClipboardManager.current
   val l = lang.lowercase()
   val isHtml = l in setOf("html", "htm", "svg")
   val ext = when (l) { "" -> "txt"; "javascript" -> "js"; "typescript" -> "ts"; "python" -> "py"; "kotlin" -> "kt"; "bash", "shell", "sh" -> "sh"; else -> l }
-  val lines = code.trimEnd().lines().size
-  Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(rs(22)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.09f))
-    .pressable { open(Doc(if (isHtml) "Preview" else "code.$ext", if (isHtml) "html" else "text", code, null, null, ext)) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(44.dp).clip(rsIn(22, 8)).background(androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.18f)), contentAlignment = Alignment.Center) { Lucide("file-code", p.text, 22.dp) }
-    Spacer(Modifier.width(12.dp))
-    Column(Modifier.weight(1f)) {
-      Text(lang.ifEmpty { "code" }, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-      Text("$lines lines  ·  tap to open", color = p.muted, fontSize = 12.sp)
+  val all = code.trimEnd().lines()
+  val cut = all.size > 50
+  val shown = if (cut) all.take(50).joinToString("\n") else code.trimEnd()
+  val tone = if (p.dark) Color.White else Color.Black
+  val maximize = { open(Doc(if (isHtml) "Preview" else "code.$ext", if (isHtml) "html" else "text", code, null, null, ext)) }
+  Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(rs(20)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.07f))) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text(lang.ifEmpty { "code" } + "  ·  " + all.size + (if (all.size == 1) " line" else " lines"), color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+      Box(Modifier.size(40.dp).clip(rs(40)).pressable { clip.setText(AnnotatedString(code)); Holder.s?.notice = "Code copied" }, contentAlignment = Alignment.Center) { Lucide("copy", p.muted, 18.dp) }
+      Box(Modifier.size(40.dp).clip(rs(40)).pressable(maximize), contentAlignment = Alignment.Center) { Lucide("maximize", p.muted, 18.dp) }
     }
-    Lucide("chevron-right", p.muted, 18.dp)
+    Column(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+      Text(highlightCode(shown, l, p.dark), fontSize = 13.sp, lineHeight = 19.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = p.text, softWrap = false)
+    }
+    if (cut) Text("${all.size - 50} more lines. Open to see everything.", color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().pressable(maximize).padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
   }
 }
 

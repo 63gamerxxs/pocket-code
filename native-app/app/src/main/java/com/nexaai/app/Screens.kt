@@ -1,5 +1,7 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.nexaai.app
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.Image
@@ -118,7 +120,7 @@ fun Pill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
   val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   val sc = pressScale(src)
   Button(onClick, modifier.fillMaxWidth().height(52.dp).graphicsLayer { scaleX = sc; scaleY = sc }, shape = rs(40), interactionSource = src,
-    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200)) }
 }
 
 /** A legal or help document, opened full screen like a real app's own page: numbered sections, readable type, back arrow. */
@@ -491,6 +493,13 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     var picker by remember { mutableStateOf(false) }
     var effMenu by remember { mutableStateOf(false) }
     if (picker) AlertDialog(onDismissRequest = { picker = false }, title = { Text("Model") }, text = { ModelPicker(st) }, confirmButton = { TextButton({ picker = false }) { Text("Done") } })
+    AnimatedVisibility(st.editBackup != null, enter = expandVertically(spring(0.85f, 420f)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(140))) {
+      Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Lucide("pencil", p.muted, 16.dp); Spacer(Modifier.width(8.dp))
+        Text("Editing a message", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text("Cancel", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { st.cancelEdit(); text = "" }.padding(horizontal = 14.dp, vertical = 7.dp))
+      }
+    }
     if (st.pending.isNotEmpty() || st.slashes.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       st.slashes.toList().forEach { s -> Row(Modifier.clip(rs(40)).background(p.accent).pressable { st.slashes.remove(s) }.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("/" + s.id, color = p.onAccent, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("x", p.onAccent, 14.dp) } }
       st.pending.toList().forEach { f ->
@@ -507,13 +516,14 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     var focused by remember { mutableStateOf(false) }
     val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
     val expanded = focused
+    androidx.activity.compose.BackHandler(enabled = focused) { focusMgr.clearFocus() }
     val startPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 54.dp, spring(0.8f, 420f), label = "sp")
     val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 104.dp, spring(0.8f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 58.dp else 0.dp, spring(0.8f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).shadow(if (p.dark) 0.dp else 8.dp, rs(32), ambientColor = p.accent.copy(alpha = 0.25f), spotColor = p.accent.copy(alpha = 0.25f)).clip(rs(32)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = 10.dp, bottom = 10.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = 16.dp, bottom = 16.dp), contentAlignment = Alignment.CenterStart) {
           if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 10.dp))
           BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 10.dp).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
@@ -574,6 +584,26 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
   }
 }
 
+/** A file the person sent, shown as a small square under their message. Tap to look at it; the viewer has download, share and copy. */
+@Composable
+fun AttachmentCard(name: String, text: String) {
+  val p = LocalPal.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val open = LocalOpenDoc.current
+  val ext = name.substringAfterLast('.', "").lowercase()
+  Column(Modifier.size(104.dp).clip(rs(20)).background(p.surface).pressable {
+    val saved = Regex("Saved in the workspace as (uploads/[^\n]+?)\\.\\n").find(text)?.groupValues?.get(1)
+    val f = saved?.let { Work.resolve(it) }
+    if (f != null && f.exists()) open(Docs.fromFile(ctx, f)) else open(Doc(name, if (ext in setOf("md", "markdown")) "markdown" else if (ext in setOf("html", "htm")) "html" else "text", text, null, ext = ext))
+  }.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    Lucide(fileIcon(name), p.text, 26.dp)
+    Column {
+      Text(name, color = p.text, fontSize = 13.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = 17.sp)
+      Text(ext.uppercase().ifEmpty { "FILE" }, color = p.muted, fontSize = 11.sp)
+    }
+  }
+}
+
 @Composable
 fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
   val p = LocalPal.current
@@ -583,7 +613,9 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
     var exp by remember { mutableStateOf(false) }
     val imgRe = remember { Regex("\\[\\[img:(.+?)]]") }
     val imgs = remember(m.text) { imgRe.findAll(m.text).map { it.groupValues[1] }.toList() }
-    val body = remember(m.text) { m.text.replace(imgRe, "").trim() }
+    val attRe = remember { Regex("(?s)\n*File: ([^\n]+)\n```\n(.*?)\n```") }
+    val atts = remember(m.text) { attRe.findAll(m.text).map { it.groupValues[1] to it.groupValues[2] }.toList() }
+    val body = remember(m.text) { m.text.replace(imgRe, "").replace(attRe, "").trim() }
     val ctxI = androidx.compose.ui.platform.LocalContext.current
     val openI = LocalOpenDoc.current
     val long = body.length > 400 || body.count { it == '\n' } > 7
@@ -594,6 +626,9 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
           val bm = remember(n) { try { android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() } catch (e: Exception) { null } }
           if (bm != null) Image(bm, null, Modifier.size(120.dp).clip(rs(18)).pressable { openI(Docs.fromFile(ctxI, f)) }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
+      }
+      if (atts.isNotEmpty()) Row(Modifier.padding(bottom = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        atts.forEach { (n, t) -> AttachmentCard(n, t) }
       }
       var umenu by remember { mutableStateOf(false) }
       if (body.isNotEmpty()) Box { Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.surface).pressableLong({ umenu = true }) { }.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -645,7 +680,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
       IconButton({ save(); back() }) { Lucide("x", p.text, 24.dp) }
     }
     Spacer(Modifier.height(12.dp))
-    SlidingTabs(listOf("Theme" to "palette", "Models" to "cpu", "Memory" to "folder", "Profile" to "user", "Usage" to "activity", "Nexa" to "sparkles", "Extend" to "puzzle", "Alerts" to "bell-ring"), tab) { tab = it }
+    SlidingTabs(listOf("Theme" to "palette", "Models" to "cpu", "Memory" to "folder", "Profile" to "user", "Usage" to "activity", "Nexa" to "sparkles", "Extend" to "puzzle", "Alerts" to "bell"), tab) { tab = it }
     Spacer(Modifier.height(20.dp))
     AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { tab -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (tab) {
       0 -> {
@@ -817,7 +852,7 @@ fun Chip(label: String, sel: Boolean, onClick: () -> Unit) {
   val fg by androidx.compose.animation.animateColorAsState(if (sel) p.onAccent else p.text, spec, label = "chipfg")
   val bd by androidx.compose.animation.animateColorAsState(if (sel) p.accent else p.line, spec, label = "chipbd")
   Text(label, color = fg, fontSize = 14.sp, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.clip(rs(40)).background(bg)
-    .pressable(onClick).padding(horizontal = 18.dp, vertical = 9.dp))
+    .pressable(onClick).padding(horizontal = 18.dp, vertical = 9.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200))
 }
 
 @Composable
@@ -1026,7 +1061,7 @@ fun MemoryTab(st: AppState) {
   if (lines.isEmpty()) Text("Nothing saved yet. Tell Nexa something about you and it is kept here.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = Sp.s))
   val shown = lines.withIndex().filter { find.isBlank() || it.value.contains(find, true) }.toList().asReversed()
   val cap = 60
-  GroupCard {
+  if (shown.isNotEmpty()) GroupCard {
     shown.take(cap).forEach { (i, line) ->
       key(i, line) {
         var v by remember(line) { mutableStateOf(line) }
@@ -1077,10 +1112,10 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, slot: Int =
     var bubble by remember { mutableStateOf(Offset(sw - 76 * d, top + (96 + slot * 70) * d)) }
     var w by remember { mutableStateOf(sw - 24 * d) }
     var h by remember { mutableStateOf(sh * 0.64f) }
-    val tx = when (mode) { 1 -> 8 * d; 2 -> bubble.x; else -> 12 * d + off.x }
-    val ty = when (mode) { 1 -> top + 8 * d; 2 -> bubble.y; else -> top + 66 * d + off.y }
-    val tw = when (mode) { 1 -> sw - 16 * d; 2 -> 60 * d; else -> w }
-    val th = when (mode) { 1 -> sh - top - bottom - 16 * d; 2 -> 60 * d; else -> h }
+    val tx = when (mode) { 1 -> 0f; 2 -> bubble.x; else -> 12 * d + off.x }
+    val ty = when (mode) { 1 -> 0f; 2 -> bubble.y; else -> top + 66 * d + off.y }
+    val tw = when (mode) { 1 -> sw; 2 -> 60 * d; else -> w }
+    val th = when (mode) { 1 -> sh; 2 -> 60 * d; else -> h }
     // Springs with a little overshoot make the window stretch and settle instead of snapping.
     fun <T> spec(): androidx.compose.animation.core.AnimationSpec<T> = if (dragging) snap() else spring(dampingRatio = 0.74f, stiffness = 330f)
     val ax by animateFloatAsState(tx, spec(), label = "wx"); val ay by animateFloatAsState(ty, spec(), label = "wy")
@@ -1088,9 +1123,9 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, slot: Int =
     val mp by animateFloatAsState(if (mode == 2) 1f else 0f, tween(320, easing = NxEase), label = "mini")
     val ap by animateFloatAsState(if (shown) 1f else 0f, if (shown) spring(0.68f, 300f) else tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, 0.2f, 1f)), label = "winpop")
     val origin = remember { LastTap.rect }
-    val radius = (28f + 2f * mp).dp
+    val radius by androidx.compose.animation.core.animateDpAsState(if (mode == 1) 0.dp else (28f + 2f * mp).dp, tween(320, easing = NxEase), label = "rad")
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(radius)
-    val cw = if (mode == 1) sw - 16 * d else w; val ch = if (mode == 1) sh - top - bottom - 16 * d else h
+    val cw = if (mode == 1) sw else w; val ch = if (mode == 1) sh else h
     val fx = if (origin != null) androidx.compose.ui.util.lerp(origin.left, ax, ap) else ax
     val fy = if (origin != null) androidx.compose.ui.util.lerp(origin.top, ay, ap) else ay
     val fw = if (origin != null) androidx.compose.ui.util.lerp(origin.width, aw, ap) else aw
@@ -1101,14 +1136,14 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, slot: Int =
       .then(if (mode == 2) Modifier.pointerInput(Unit) { detectDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { c, dd -> c.consume(); bubble = Offset((bubble.x + dd.x).coerceIn(0f, sw - 60 * d), (bubble.y + dd.y).coerceIn(0f, sh - 60 * d - bottom)) } }.clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { mode = 0 } else Modifier)) {
       Box(Modifier.align(Alignment.Center).graphicsLayer { alpha = mp; val s = 0.6f + 0.4f * mp; scaleX = s; scaleY = s }) { Lucide(icon, p.text, 26.dp) }
       Column(Modifier.align(Alignment.TopStart).layout { m, c -> val pl = m.measure(c); if (mode == 2) layout(0, 0) { } else layout(pl.width, pl.height) { pl.place(0, 0) } }.requiredSize((cw / d).dp, (ch / d).dp).graphicsLayer { alpha = ((1f - mp * 2f) * ((ap - 0.45f) / 0.55f)).coerceIn(0f, 1f) }.consumeWindowInsets(WindowInsets.systemBars)) {
-        Row(Modifier.fillMaxWidth().pointerInput(mode) { if (mode == 0) detectDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { c, dd -> c.consume(); val nx = off.x + dd.x; val ny = off.y + dd.y; val loX = -12 * d; val hiX = maxOf(loX, sw - w - 12 * d); val loY = -66 * d; val hiY = maxOf(loY, sh - h - top - bottom - 66 * d); off = Offset(nx.coerceIn(loX, hiX), ny.coerceIn(loY, hiY)) } }.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().pointerInput(mode) { if (mode == 0) detectDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { c, dd -> c.consume(); val nx = off.x + dd.x; val ny = off.y + dd.y; val loX = -12 * d; val hiX = maxOf(loX, sw - w - 12 * d); val loY = -66 * d; val hiY = maxOf(loY, sh - h - top - bottom - 66 * d); off = Offset(nx.coerceIn(loX, hiX), ny.coerceIn(loY, hiY)) } }.padding(start = 14.dp, end = 6.dp, top = 6.dp + (if (mode == 1) with(dens) { top.toDp() } else 0.dp), bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
           Lucide("grip", p.muted, 22.dp, stroke = 3f); Spacer(Modifier.width(12.dp))
           Text(title, color = p.text, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
           IconButton({ mode = 2 }) { Lucide("minus", p.text, 22.dp) }
           IconButton({ mode = if (mode == 1) 0 else 1 }) { Lucide(if (mode == 1) "shrink" else "maximize", p.text, 22.dp) }
           IconButton(close) { Lucide("x", p.text, 22.dp) }
         }
-        Box(Modifier.fillMaxSize()) { content() }
+        Box(Modifier.fillMaxSize().padding(bottom = if (mode == 1) with(dens) { bottom.toDp() } else 0.dp)) { content() }
       }
       if (mode == 0) Box(Modifier.align(Alignment.BottomEnd).size(44.dp).pointerInput(Unit) {
         detectDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { c, dd -> c.consume(); w = (w + dd.x).coerceIn(240 * d, sw - 12 * d); h = (h + dd.y).coerceIn(260 * d, sh - 120 * d) }

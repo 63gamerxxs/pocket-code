@@ -37,8 +37,8 @@ fun RunWherePicker(st: AppState) {
   val p = LocalPal.current
   Text("Where code runs", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("Shell commands and scripts. On GitHub needs your GitHub account connected and uploads the script to your private nexa-render repository.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    listOf(0 to "Ask me", 1 to "On the phone", 2 to "Ran on GitHub").forEach { (v, l) -> Chip(l, st.runWhere == v) { st.pickRunWhere(v) } }
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    listOf(0 to "Ask me", 1 to "On the phone", 2 to "On GitHub").forEach { (v, l) -> Box(Modifier.weight(1f)) { Chip(l, st.runWhere == v) { st.pickRunWhere(v) } } }
   }
 }
 
