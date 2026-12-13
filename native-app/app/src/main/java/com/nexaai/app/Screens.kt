@@ -383,7 +383,7 @@ fun Home(st: AppState) {
         enter = fadeIn(tween(220, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(320, easing = NxEase)) { it / 5 },
         exit = fadeOut(tween(160)) + androidx.compose.animation.slideOutHorizontally(tween(260, easing = NxEase)) { it / 5 }) {
         androidx.activity.compose.BackHandler(win != 0) { win = 0 }
-        Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { } }) {
+        Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { } }) {
           when (lastWin) {
             3 -> ExtensionsScreen(st) { win = 0 }
             5 -> DiscoverScreen(st) { win = 0 }
@@ -1044,7 +1044,7 @@ fun MemoryTab(st: AppState) {
 @Composable
 fun SearchBox(hint: String, value: String, onChange: (String) -> Unit) {
   val p = LocalPal.current
-  Row(Modifier.fillMaxWidth().height(48.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)).padding(horizontal = 16.dp, vertical = 02.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().height(48.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)).padding(horizontal = 16.dp, vertical = 0.dp), verticalAlignment = Alignment.CenterVertically) {
     Lucide("search", p.muted, 18.dp); Spacer(Modifier.width(10.dp))
     Box(Modifier.weight(1f)) {
       if (value.isEmpty()) Text(hint, color = p.muted, fontSize = 15.sp)
