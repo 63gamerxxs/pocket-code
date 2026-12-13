@@ -75,7 +75,7 @@ object Router {
    * it refreshes from the engine, waits a moment and goes round again (up to 4 passes) instead of giving up, so a provider that
    * ran dry never shows the "add a key" message while others still work.
    */
-  suspend fun stream(list: List<Provider>, model: String, effort: String, msgs: org.json.JSONArray, tools: org.json.JSONArray?, onDelta: (String) -> Unit): List<Api.ToolCall> {
+  suspend fun stream(list: List<Provider>, model: String, effort: String, msgs: org.json.JSONArray, tools: org.json.JSONArray?, onReset: () -> Unit = {}, onDelta: (String) -> Unit): List<Api.ToolCall> {
     val usable = list.filter { it.on && (it.key.isNotEmpty() || it.id == "freellm") }
     if (usable.isEmpty()) throw NoProvider()
     var last: Exception? = null
@@ -92,7 +92,7 @@ object Router {
         catch (e: CancellationException) { throw e }
         catch (e: Exception) {
           Log.add("${p.name} failed: ${e.message}")
-          if (started) throw e
+          if (started) { if (e !is Api.Http || !transient(e)) { if (e !is java.io.IOException) throw e }; try { onReset() } catch (x: Exception) { }; started = false }
           last = e
           rest[p.id] = System.currentTimeMillis() + (if ((e as? Api.Http)?.code == 429) 120_000L else 30_000L)
           if (!transient(e)) throw e

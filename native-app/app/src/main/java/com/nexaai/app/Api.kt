@@ -16,7 +16,7 @@ object Api {
   class Http(val code: Int, val body: String = "") : IOException("HTTP $code" + (if (body.isNotBlank()) ": $body" else "")) {
     companion object { fun clean(raw: String): String = try { val o = JSONObject(raw); (o.optJSONObject("error")?.optString("message") ?: o.optString("message").ifBlank { o.optString("error") }).ifBlank { raw }.take(300) } catch (e: Exception) { raw.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim().take(300) } }
   }
-  private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build()
+  private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
 
   class ToolCall(val id: String, val name: String, val args: String)
   private class Acc(var id: String = "", var name: String = "", val args: StringBuilder = StringBuilder())

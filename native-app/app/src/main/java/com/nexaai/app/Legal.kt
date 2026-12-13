@@ -1,6 +1,6 @@
 package com.nexaai.app
 
-const val POLICY_DATE = "11 December 2026"
+const val POLICY_DATE = "12 December 2026"
 
 const val PRIVACY = """Summary
 Nexa keeps your chats, notes, settings, files and keys on your phone. The developer runs no server for Nexa, has no accounts, shows no ads and uses no analytics or tracking. The developer receives none of your data. Some features send data to other services when you use them, and this policy lists every one.
@@ -56,7 +56,7 @@ If this policy changes, the new version appears in the app and you are asked to 
 Contact
 Questions or requests: 63gamerxd@gmail.com
 
-Last updated: 11 December 2026"""
+Last updated: 12 December 2026"""
 
 const val TERMS = """Agreement
 By using Nexa you agree to these terms and to the Privacy Policy. If you do not agree, do not use Nexa.
@@ -100,6 +100,24 @@ Nexa is provided AS IS and as available, without warranties of any kind, includi
 Limit of liability
 To the extent the law allows, the developer is not liable for indirect or consequential loss, lost data, lost profit, or harm from AI output, downloads, third-party services or actions you allowed. Where liability cannot be excluded, it is limited to the amount you paid for Nexa, which is nothing for the free app.
 
+Your responsibility for what you do with Nexa
+You alone are responsible for the requests you make, the actions you approve, the files you create and share, and what you do with the results. Nexa is a tool that runs on your phone with your keys and your approvals. The developer does not watch, control or take part in what you do with it, and does not review your chats, files or actions, because the developer receives none of them. Do not use Nexa to harm people, systems, companies, countries or their property, or to break any law. If you do, that is your act and your liability.
+
+No identification and no monitoring
+Nexa does not create accounts, does not collect your Wi-Fi name, IP address, device identifiers or location for the developer, and does not track users. Because of this, the developer cannot identify users or tell who did what, and cannot stop or investigate a particular person's use. Safety limits inside Nexa (refusals, approval prompts, secret and link checks, rate limits) are best-effort protections for you, not a guarantee, and they can fail or be bypassed.
+
+Bypassing safeguards
+Do not try to remove, disable, trick or work around Nexa's safety rules, approvals or limits, including by prompt injection, jailbreaks, modified builds or crafted files. Anything that results from doing so is your responsibility alone, and the developer gives no support for it.
+
+Indemnity
+To the extent the law allows, you agree to defend and hold the developer harmless from claims, losses and costs that come from your use of Nexa, your content, your actions or your breach of these terms or of anyone's rights.
+
+Copyright and takedown
+Do not use Nexa to copy, reproduce or distribute material you have no right to use. See the Copyright and Takedown policy. The developer respects intellectual property and will act on valid notices sent to 63gamerxd@gmail.com.
+
+Acceptable Use Policy
+The Acceptable Use Policy is part of these terms.
+
 Ending
 You can stop using Nexa and delete your data at any time. The developer may suspend or end the app or a feature, for example for misuse or legal reasons.
 
@@ -109,7 +127,7 @@ These terms may change. Important changes appear in the app and you will be aske
 Contact
 Questions: 63gamerxd@gmail.com
 
-Last updated: 11 December 2026"""
+Last updated: 12 December 2026"""
 
 const val CONSUMER = """Who these terms are for
 This page adds to the Terms of Use for people using Nexa as a consumer, meaning for personal, non-business use. If a law in your country gives consumers rights that cannot be waived, those rights stay in force and nothing here limits them.
@@ -144,7 +162,55 @@ If these consumer terms change in a way that matters to you, the app shows the n
 Contact
 Questions: 63gamerxd@gmail.com
 
-Last updated: 11 December 2026"""
+Last updated: 12 December 2026"""
+
+const val AUP = """What this covers
+This Acceptable Use Policy is part of the Terms of Use. It applies to everything you do with Nexa, including what you ask, what you approve and what you share.
+
+You may not use Nexa to
+Create, run or spread malware, ransomware, spyware or exploits, or to attack, scan, overload, break into or damage any system, network, account or service you do not own or have written permission to test.
+Harm or threaten people, or to stalk, harass, dox, defraud, scam, impersonate or deceive anyone, including with fake reviews, fake identities or fake records.
+Make weapons, explosives, dangerous substances, or give detailed help to hurt people.
+Produce sexual content involving minors, or content that sexualises or endangers children, in any form.
+Take part in hate, violence, terrorism or the harassment of any group.
+Collect or expose other people's private data without a lawful reason.
+Break copyright, trademark, licence or other rights, including copying paid or protected works, removing licences or credits, or passing off others' work as yours.
+Get around the limits, safety rules or terms of AI providers, websites and services you connect.
+Attempt to bypass, disable or trick Nexa's own safeguards.
+
+What Nexa does
+Nexa will refuse or stop requests that clearly fall into these groups. It asks before actions that change things outside its own workspace. It keeps no copy of your activity for the developer, so it cannot report on or identify users.
+
+If you break this policy
+It is your responsibility, not the developer's. The developer may end or change the app, a feature or a release at any time. Serious misuse may be reported to the proper authorities if the law requires it and the developer has the information to do so, which is normally not the case.
+
+Report a problem
+Write to 63gamerxd@gmail.com.
+
+Last updated: 12 December 2026"""
+
+const val COPYRIGHT = """Our approach
+Nexa is built to help you make original work and to learn from sources without copying them. The developer respects the rights of creators and expects you to do the same.
+
+What Nexa will not do
+Nexa will not reproduce full books, articles, song lyrics, paid courses, paid software or other protected works. It summarises, explains and quotes only short parts with credit. It will not help remove licences, watermarks, copy protection or credits, and it will not help pass others' work off as yours.
+
+Where material comes from
+Pictures, fonts, tools, code and text that Nexa finds are shown with their source and licence where one is known. Check the licence before you publish or sell anything. Free to look at is not the same as free to reuse.
+
+Your content and AI output
+You are responsible for having the right to use what you add. AI output can resemble existing work by chance. Check it before you publish it, and do not claim it is guaranteed to be free of anyone's rights.
+
+Open-source and licences
+When Nexa uses open-source code or assets, follow their licence terms: keep the notices, give credit and share changes where the licence asks for it.
+
+Reporting a copyright problem (takedown)
+If you believe something made available through Nexa infringes your rights, write to 63gamerxd@gmail.com with: your name and contact details; what work is yours and where it is; where the problem appears; a statement that you act in good faith and that the information is accurate; and your signature. The developer holds no copy of user chats or files, so the notice will be answered with what can be done, for example removing a listed source, fixing a credit or stopping a feature, and repeat misuse may lead to ending the feature. This follows the spirit of the Philippine Intellectual Property Code (Republic Act 8293) and, where it applies, the US DMCA.
+
+Counter-notice
+If a notice was sent by mistake, reply with the details and the developer will review it.
+
+Last updated: 12 December 2026"""
 
 const val CREDITS = """Nexa runs on open-source software
 Nexa is built with the work of many people. Thank you to everyone who makes this software and shares it.

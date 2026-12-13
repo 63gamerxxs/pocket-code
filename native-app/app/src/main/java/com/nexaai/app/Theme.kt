@@ -1,5 +1,8 @@
 package com.nexaai.app
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
@@ -73,22 +76,60 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
     if (w != null) { val c = androidx.core.view.WindowCompat.getInsetsController(w, view); c.isAppearanceLightStatusBars = !p.dark; c.isAppearanceLightNavigationBars = !p.dark }
   }
   val shapes = Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
-  CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = cs, shapes = shapes, content = content) }
+  CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = NexaTypography, content = content) }
 }
 
-/** The one Nexa logo: a glossy white sphere with two slanted eyes, the same as the app icon. */
+/** The one Nexa logo: a glossy white sphere with two dot eyes. With roam = true the eyes look around, like Nexa is searching. */
 @Composable
-fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier) {
+fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier, roam: Boolean = false) {
+  val lx = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+  val ly = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+  if (roam) androidx.compose.runtime.LaunchedEffect(Unit) {
+    val r = java.util.Random()
+    while (true) {
+      val tx = (r.nextFloat() * 2f - 1f); val ty = (r.nextFloat() * 2f - 1f)
+      kotlinx.coroutines.coroutineScope {
+        launch { lx.animateTo(tx, androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        launch { ly.animateTo(ty, androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+      }
+      kotlinx.coroutines.delay(260L + r.nextInt(520))
+    }
+  }
   Canvas(modifier.size(size)) {
     val w = this.size.width
     drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE9E9F2), Color(0xFFB9B9C8)), center = Offset(w * 0.38f, w * 0.34f), radius = w * 0.75f), radius = w / 2f, center = Offset(w / 2f, w / 2f))
     val eye = Color(0xFF0E0E12)
-    fun capsule(cx: Float, cy: Float) = rotate(22f, Offset(cx, cy)) {
-      drawRoundRect(eye, topLeft = Offset(cx - w * 0.055f, cy - w * 0.16f), size = androidx.compose.ui.geometry.Size(w * 0.11f, w * 0.32f), cornerRadius = CornerRadius(w * 0.055f, w * 0.055f))
-    }
-    capsule(w * 0.36f, w * 0.52f); capsule(w * 0.60f, w * 0.43f)
+    val dx = lx.value * w * 0.10f; val dy = ly.value * w * 0.08f
+    drawCircle(eye, radius = w * 0.065f, center = Offset(w * 0.36f + dx, w * 0.50f + dy))
+    drawCircle(eye, radius = w * 0.065f, center = Offset(w * 0.64f + dx, w * 0.50f + dy))
   }
 }
 
 /** Concentric corners: the radius of something nested inside a rounded box is the outer radius minus the padding between them. */
 fun rsIn(outer: Int, padding: Int): androidx.compose.foundation.shape.RoundedCornerShape = androidx.compose.foundation.shape.RoundedCornerShape((outer - padding).coerceAtLeast(2).dp)
+
+
+/** One type scale for the whole app. Sizes step 12, 14, 16, 20, 32. Line height follows the size (em), so text never looks cramped or loose. */
+@Suppress("DEPRECATION")
+private fun tuned(s: androidx.compose.ui.text.TextStyle) = s.copy(
+  lineHeight = 1.4.em, letterSpacing = 0.sp,
+  lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+  platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
+
+val NexaTypography: androidx.compose.material3.Typography = androidx.compose.material3.Typography().let { b ->
+  androidx.compose.material3.Typography(
+    displayLarge = tuned(b.displayLarge), displayMedium = tuned(b.displayMedium), displaySmall = tuned(b.displaySmall),
+    headlineLarge = tuned(b.headlineLarge), headlineMedium = tuned(b.headlineMedium), headlineSmall = tuned(b.headlineSmall),
+    titleLarge = tuned(b.titleLarge), titleMedium = tuned(b.titleMedium), titleSmall = tuned(b.titleSmall),
+    bodyLarge = tuned(b.bodyLarge), bodyMedium = tuned(b.bodyMedium), bodySmall = tuned(b.bodySmall),
+    labelLarge = tuned(b.labelLarge), labelMedium = tuned(b.labelMedium), labelSmall = tuned(b.labelSmall))
+}
+
+object Type {
+  val display = androidx.compose.ui.text.TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = (-0.4).sp)
+  val title = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = (-0.1).sp)
+  val body = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 24.sp)
+  val secondary = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
+  val caption = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.2.sp)
+  val label = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = 1.sp)
+}

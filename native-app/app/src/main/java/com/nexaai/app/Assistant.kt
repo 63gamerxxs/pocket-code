@@ -1,5 +1,6 @@
 package com.nexaai.app
 
+import androidx.compose.animation.animateContentSize
 import android.content.Intent
 import android.os.Bundle
 import android.service.voice.VoiceInteractionService
@@ -243,7 +244,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
       }
       if (st.ask != null) {
         val a = st.ask!!
-        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(28)).background(p.surface).padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(32)).background(p.surface).animateContentSize(tween(260, easing = NxEase)).padding(20.dp)) {
           Text("Allow this?", color = p.muted, fontSize = 13.sp)
           Text(Work.describe(a.tool, org.json.JSONObject()).takeIf { a.conn != "Workspace" } ?: a.tool, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 4)
           Spacer(Modifier.height(10.dp))
@@ -254,7 +255,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
         }
       }
       if (answer.isNotEmpty() || st.busy || note.isNotEmpty()) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(28)).background(p.surface)) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(32)).background(p.surface).animateContentSize(tween(260, easing = NxEase))) {
           Box(Modifier.fillMaxWidth().then(dragMod).padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(38.dp).height(4.dp).clip(rs(4)).background(p.muted.copy(alpha = 0.5f))) }
           val sc = rememberScrollState()
           LaunchedEffect(answer.length) { if (st.busy) sc.animateScrollTo(sc.maxValue) }
@@ -274,8 +275,8 @@ fun AssistUi(st: AppState, close: () -> Unit) {
       } else if (heard.isNotBlank() && phase == "listening") {
         Text(heard, color = Color.White, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth())
       }
-      if (typing) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(30)).background(p.surface).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+      androidx.compose.animation.AnimatedVisibility(typing, enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(260, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(200))) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(32)).background(p.surface).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
           Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
             if (typed.isEmpty()) Text("Ask Nexa", color = p.muted, fontSize = 16.sp)
             BasicTextField(typed, { typed = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 4)
@@ -283,16 +284,19 @@ fun AssistUi(st: AppState, close: () -> Unit) {
           Box(Modifier.size(42.dp).clip(rs(40)).background(if (typed.isNotBlank()) p.accent else p.muted.copy(alpha = 0.35f)).pressable { go(typed, false) }, contentAlignment = Alignment.Center) { Lucide("arrow-up", p.onAccent, 20.dp) }
         }
       }
-      Row(Modifier.fillMaxWidth().then(dragMod), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(rs(40)).background(p.surface).pressable { typing = !typing; if (typing) stopListen() }, contentAlignment = Alignment.Center) { Lucide("message-square", p.text, 22.dp) }
+      androidx.compose.animation.AnimatedVisibility(mode != "idle", enter = androidx.compose.animation.fadeIn(tween(200)), exit = androidx.compose.animation.fadeOut(tween(160))) {
+        Text(when (mode) { "listening" -> "Listening"; "thinking" -> (st.activity ?: "Thinking"); else -> "Speaking" }, color = Color.White.copy(alpha = 0.85f), style = Type.secondary, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+      }
+      Row(Modifier.fillMaxWidth().clip(rs(40)).background(p.surface).then(dragMod).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).clip(rs(40)).background(p.card).pressable { typing = !typing; if (typing) stopListen() }, contentAlignment = Alignment.Center) { Lucide("message-square", p.text, 22.dp) }
         Spacer(Modifier.width(8.dp))
         if (AssistBridge.screen.isNotBlank()) Text(if (useScreen) "Screen on" else "Screen off", color = p.text, fontSize = 13.sp, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { useScreen = !useScreen }.padding(horizontal = 14.dp, vertical = 10.dp))
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(84.dp).pressable { tapOrb() }, contentAlignment = Alignment.Center) { Orb(mode, level, 84.dp) }
+        Box(Modifier.size(76.dp).pressable { tapOrb() }, contentAlignment = Alignment.Center) { Orb(mode, level, 76.dp) }
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(48.dp).clip(rs(40)).background(p.surface).pressable { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close() }, contentAlignment = Alignment.Center) { Lucide("external-link", p.text, 22.dp) }
+        Box(Modifier.size(48.dp).clip(rs(40)).background(p.card).pressable { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close() }, contentAlignment = Alignment.Center) { Lucide("external-link", p.text, 22.dp) }
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(48.dp).clip(rs(40)).background(p.surface).pressable { close() }, contentAlignment = Alignment.Center) { Lucide("x", p.text, 22.dp) }
+        Box(Modifier.size(48.dp).clip(rs(40)).background(p.card).pressable { close() }, contentAlignment = Alignment.Center) { Lucide("x", p.text, 22.dp) }
       }
     }
     ChoiceDialog(st)

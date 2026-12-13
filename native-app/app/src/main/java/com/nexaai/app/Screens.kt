@@ -131,16 +131,17 @@ fun Gate(st: AppState) {
   val p = LocalPal.current
   var doc by remember { mutableStateOf<String?>(null) }
   var ok by remember { mutableStateOf(false) }
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp)) {
+  val small = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 660
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().then(if (small) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(24.dp)) {
     Spacer(Modifier.weight(1f))
-    Logo(150.dp)
+    Logo(if (small) 84.dp else 150.dp)
     Spacer(Modifier.height(30.dp))
     Text("Welcome to Nexa", color = p.text, fontSize = 34.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(12.dp))
     Text("Please read how Nexa handles your data and how to use it. You need to accept both to continue.", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp)
     Spacer(Modifier.height(20.dp))
     Column(Modifier.fillMaxWidth().clip(rs(20)).background(p.surface)) {
-    listOf("Privacy Policy", "Terms of Use", "Consumer Terms").forEach { d ->
+    listOf("Privacy Policy", "Terms of Use", "Acceptable Use", "Copyright and Takedown", "Consumer Terms").forEach { d ->
       Row(Modifier.fillMaxWidth().pressable { doc = d }.padding(horizontal = 18.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(d, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Lucide("chevron-right", p.muted, 18.dp)
       }
@@ -157,7 +158,7 @@ fun Gate(st: AppState) {
       Text("Continue", color = if (ok) p.onAccent else p.card, fontSize = 17.sp, fontWeight = FontWeight.Medium)
     }
   }
-  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; else -> TERMS }) { doc = null } }
+  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use" -> AUP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
 }
 
 @Composable
@@ -166,7 +167,7 @@ fun NamePrompt(st: AppState) {
   var name by remember { mutableStateOf("") }
   var err by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(28.dp), verticalArrangement = Arrangement.Center) {
+  ScrollCenter(Modifier.statusBarsPadding().navigationBarsPadding().imePadding().padding(28.dp)) {
     Logo(48.dp)
     Spacer(Modifier.height(24.dp))
     Text("What should Nexa call you?", color = p.text, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 34.sp, modifier = Modifier.enter(0))
@@ -239,7 +240,7 @@ fun Home(st: AppState) {
     }
   }
   ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = screen == 0, drawerContent = {
-    ModalDrawerSheet(drawerContainerColor = p.surface, modifier = Modifier.width(310.dp)) {
+    ModalDrawerSheet(drawerContainerColor = p.surface, drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp), modifier = Modifier.width(310.dp)) {
       Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Logo(36.dp); Spacer(Modifier.width(12.dp)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); IconButton({ scope.launch { drawer.close() } }) { Lucide("x", p.text, 22.dp) } }
         Spacer(Modifier.height(16.dp))
@@ -608,6 +609,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
         if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = 8.dp))
       }
         DropdownMenu(umenu, { umenu = false }, shape = rs(18), containerColor = androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)) {
+          MenuRow("pencil", "Edit", false) { umenu = false; Holder.s?.editFrom(m, body) }
           MenuRow("refresh-cw", "Resend", false) { umenu = false; Holder.s?.let { if (!it.busy) it.send(body) } }
           MenuRow("copy", "Copy", false) { umenu = false; clip.setText(androidx.compose.ui.text.AnnotatedString(body)) }
           MenuRow("share", "Share", false) { umenu = false; ctxI.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, body) }, "Share")) }
@@ -616,7 +618,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
     }
     return
   }
-  if (m.text.isEmpty() && m.trace.isEmpty() && live) { Row(verticalAlignment = Alignment.CenterVertically) { TypingDots(); Spacer(Modifier.width(8.dp)); Text(rememberVerb(Holder.s?.activity), color = p.muted, fontSize = 14.sp) }; return }
+  if (m.text.isEmpty() && m.trace.isEmpty() && live) { Row(verticalAlignment = Alignment.CenterVertically) { Logo(28.dp, roam = true); Spacer(Modifier.width(10.dp)); Text(rememberVerb(Holder.s?.activity), color = p.muted, fontSize = 14.sp) }; return }
   Column {
     if (m.trace.any { it.kind != "links" }) TraceBlock(m.trace, live)
     val fileRe = remember { Regex("\\[\\[file:(.+?)]]") }
@@ -702,6 +704,8 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
           ActionRow("shield", "Privacy Policy") { doc = "Privacy Policy" }
           ActionRow("file-text", "Terms of Use") { doc = "Terms of Use" }
           ActionRow("file-text", "Consumer Terms") { doc = "Consumer Terms" }
+          ActionRow("shield", "Acceptable Use") { doc = "Acceptable Use" }
+          ActionRow("file-text", "Copyright and Takedown") { doc = "Copyright and Takedown" }
           ActionRow("star", "Credits and licences") { doc = "Credits and licences" }
         }
         TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
@@ -711,7 +715,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
     } } }
     Spacer(Modifier.height(24.dp))
   }
-  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; else -> TERMS }) { doc = null } }
+  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use" -> AUP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
 }
 
 @Composable
@@ -724,7 +728,7 @@ fun Field(label: String, value: String, secret: Boolean = false, onChange: (Stri
 @Composable
 fun PulseLogo(size: androidx.compose.ui.unit.Dp) {
   val a by rememberInfiniteTransition(label = "t").animateFloat(0.35f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
-  Logo(size, Modifier.graphicsLayer { alpha = a })
+  Logo(size, Modifier.graphicsLayer { alpha = 0.55f + 0.45f * a }, roam = true)
 }
 
 @Composable
@@ -911,8 +915,17 @@ fun ModelPicker(st: AppState) {
   val p = LocalPal.current
   var list by remember { mutableStateOf<List<String>?>(null) }
   var err by remember { mutableStateOf(false) }
-  LaunchedEffect(Engine.state) {
-    try { list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.models(st.store) }; err = false } catch (e: Exception) { err = true }
+  var tick by remember { mutableStateOf(0) }
+  // Re-read the engine every time the picker opens, every 20 seconds while it stays open, and on demand, so only models that work right now are listed.
+  LaunchedEffect(Engine.state, tick) {
+    while (true) {
+      try {
+        val l = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.models(st.store) }
+        list = l; err = false
+        if (st.model != "auto" && st.model !in l) st.pickModel("auto")
+      } catch (e: Exception) { err = true }
+      kotlinx.coroutines.delay(20_000)
+    }
   }
   Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
     Text("Effort", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
@@ -920,7 +933,11 @@ fun ModelPicker(st: AppState) {
       listOf("auto", "low", "medium", "high").forEach { e -> Chip(e.replaceFirstChar { it.uppercase() }, st.effort == e) { st.pickEffort(e) } }
     }
     Spacer(Modifier.height(16.dp))
-    Text("Model", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text("Models available now", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+      Box(Modifier.clip(CircleShape).pressable { list = null; tick++ }.padding(6.dp)) { Lucide("refresh-cw", p.muted, 18.dp) }
+    }
+    Spacer(Modifier.height(8.dp))
     val rows = listOf("auto") + (list ?: emptyList())
     rows.forEach { m ->
       val sel = st.model == m
@@ -937,19 +954,25 @@ fun ModelPicker(st: AppState) {
 @Composable
 fun UsageTab(st: AppState) {
   val p = LocalPal.current
+  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
   var rows by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
   var err by remember { mutableStateOf(false) }
   LaunchedEffect(Engine.state) {
     try { rows = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.usage(st.store) }; err = false } catch (e: Exception) { err = true }
   }
-  Text("On this phone", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-  Spacer(Modifier.height(8.dp))
-  UsageRow("Chats", st.chats.size.toString()); UsageRow("Messages you sent", st.store.sent.toString()); UsageRow("Replies received", st.store.replies.toString())
-  Spacer(Modifier.height(20.dp))
-  Text("FreeLLMAPI engine", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-  Spacer(Modifier.height(8.dp))
-  rows?.forEach { UsageRow(it.first, it.second) }
-  if (rows == null) Text(if (err) "The engine isn't answering yet. Open Terminal to see why." else "Loading", color = p.muted, fontSize = 14.sp)
+  SectionTitle("On this phone")
+  Row(horizontalArrangement = Arrangement.spacedBy(Sp.s)) {
+    listOf("Chats" to st.chats.size.toString(), "Sent" to st.store.sent.toString(), "Replies" to st.store.replies.toString()).forEach { (k, v) ->
+      Column(Modifier.weight(1f).clip(rs(24)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.06f)).padding(Sp.l)) {
+        Text(v, color = p.text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Text(k, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = Sp.xs))
+      }
+    }
+  }
+  SectionTitle("FreeLLMAPI engine")
+  val r = rows
+  if (r != null) GroupCard { r.forEach { ActionRow("activity", it.first, trailing = { Text(it.second, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }) } }
+  else Text(if (err) "The engine isn't answering yet. Open Terminal to see why." else "Loading", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = Sp.s))
 }
 
 @Composable
@@ -963,43 +986,49 @@ fun MemoryTab(st: AppState) {
   val p = LocalPal.current
   var about by remember { mutableStateOf(st.about) }
   var mem by remember { mutableStateOf(st.memory) }
-  Text("About you", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-  Text("Nexa reads this at the start of every chat.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-  TextField(about, { about = it; st.saveAbout(it) }, Modifier.fillMaxWidth().heightIn(min = 90.dp), label = { Text("For example: I'm a nurse who likes short answers") }, shape = rs(14),
+  SectionTitle("About you")
+  TextField(about, { about = it; st.saveAbout(it) }, Modifier.fillMaxWidth().heightIn(min = 96.dp), label = { Text("For example: I'm a nurse who likes short answers") }, shape = rs(24),
     colors = flatTextColors(p))
-  Spacer(Modifier.height(22.dp))
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) { Text("Related links", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Text("After a reply, search the web for pages about your question and list them. Your question is sent to DuckDuckGo.", color = p.muted, fontSize = 13.sp) }
-    Switch(st.relatedOn, { st.pickRelated(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+  Text("Nexa reads this at the start of every chat.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(start = Sp.s, top = Sp.s))
+  SectionTitle("Behaviour")
+  GroupCard {
+    ActionRow("globe", "Related links", "After a reply, search the web for pages about your question and list them. Your question is sent to DuckDuckGo.", trailing = {
+      Switch(st.relatedOn, { st.pickRelated(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+    })
+    ActionRow("folder", "Memory", "Nexa keeps what you tell it, in every chat, until you delete or change it.", trailing = {
+      Switch(st.memOn, { st.pickMemOn(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+    })
   }
-  Spacer(Modifier.height(22.dp))
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) { Text("Memory", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Text("Notes Nexa keeps in mind. One per line.", color = p.muted, fontSize = 13.sp) }
-    Switch(st.memOn, { st.pickMemOn(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
-  }
-  Spacer(Modifier.height(10.dp))
+  SectionTitle("Notes")
   var newMem by remember { mutableStateOf("") }
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.weight(1f)) { Field("Add a memory", newMem) { newMem = it } }
-    Spacer(Modifier.width(10.dp))
-    Text("Add", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
-      if (newMem.isNotBlank()) { mem = (mem.trimEnd() + "\n" + newMem.trim()).trim(); st.saveMemory(mem); newMem = ""; st.notice = "Memory added" }
+    Box(Modifier.weight(1f)) { Field("Add a note", newMem) { newMem = it } }
+    Spacer(Modifier.width(Sp.m))
+    Text("Add", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(bottom = Sp.m).clip(rs(40)).background(p.accent).pressable {
+      if (newMem.isNotBlank()) { mem = (mem.trimEnd() + "\n" + newMem.trim()).trim(); st.saveMemory(mem); newMem = ""; st.notice = "Note added" }
     }.padding(horizontal = 20.dp, vertical = 14.dp))
   }
-  Spacer(Modifier.height(10.dp))
+  var find by remember { mutableStateOf("") }
   val lines = mem.split("\n").filter { it.isNotBlank() }
   fun commit(l: List<String>) { mem = l.joinToString("\n"); st.saveMemory(mem) }
-  if (lines.isEmpty()) Text("No memories yet.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
-  lines.forEachIndexed { i, line ->
-    key(i) {
-      var v by remember(line) { mutableStateOf(line) }
-      Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).depth(4, rs(16)).clip(rs(16)).background(p.card).padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicTextField(v, { n -> v = n.replace("\n", " "); commit(lines.toMutableList().also { it[i] = v.trim() }) }, Modifier.weight(1f).padding(vertical = 10.dp), textStyle = TextStyle(color = p.text, fontSize = 15.sp, lineHeight = 21.sp), cursorBrush = SolidColor(p.accent))
-        IconButton({ commit(lines.toMutableList().also { it.removeAt(i) }) }) { Lucide("trash", p.muted, 20.dp) }
+  if (lines.size > 8) SearchBox("Search notes", find) { find = it }
+  Spacer(Modifier.height(Sp.m))
+  if (lines.isEmpty()) Text("Nothing saved yet. Tell Nexa something about you and it is kept here.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = Sp.s))
+  val shown = lines.withIndex().filter { find.isBlank() || it.value.contains(find, true) }.toList().asReversed()
+  val cap = 60
+  GroupCard {
+    shown.take(cap).forEach { (i, line) ->
+      key(i, line) {
+        var v by remember(line) { mutableStateOf(line) }
+        Row(Modifier.fillMaxWidth().clip(rsIn(24, 8)).padding(start = Sp.m, top = 2.dp, bottom = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+          BasicTextField(v, { n -> v = n.replace("\n", " "); commit(lines.toMutableList().also { it[i] = v.trim() }) }, Modifier.weight(1f).padding(vertical = Sp.m), textStyle = TextStyle(color = p.text, fontSize = 15.sp, lineHeight = 21.sp), cursorBrush = SolidColor(p.accent))
+          IconButton({ commit(lines.toMutableList().also { it.removeAt(i) }) }) { Lucide("trash", p.muted, 20.dp) }
+        }
       }
     }
   }
-  Text("Stored only on this phone. Nexa looks notes up only when they help, and saves new ones when you share something worth keeping.", color = p.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+  if (shown.size > cap) Text("Showing the newest $cap of ${shown.size}. Search to find older notes.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(start = Sp.s, top = Sp.s))
+  Text("Stored only on this phone.", color = p.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = Sp.s, top = Sp.s))
 }
 
 

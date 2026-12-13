@@ -49,7 +49,7 @@ object Work {
   }
 
   // ---- tools the AI can use in code mode
-  val toolNames = setOf("file_info", "files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image", "github")
+  val toolNames = setOf("learn", "preview_page", "audio_info", "publish_site", "file_info", "files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image", "github")
 
   /** Tools that produce a file; the person gets a card for each. */
   val writers = setOf("make_image", "make_chart", "make_spreadsheet", "files_edit", "files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
@@ -64,6 +64,10 @@ object Work {
       .put(fn("plan_tasks", "Write down everything the person asked for as a short checklist (3 to 8 items, plain words). Call it first when a request has several parts or needs several steps. Then call task_done as each item is finished.", JSONObject().put("tasks", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "The tasks, in order")), listOf("tasks")))
       .put(fn("task_done", "Tick off one task on the checklist you wrote with plan_tasks.", JSONObject().put("number", JSONObject().put("type", "integer").put("description", "Task number, starting at 1")), listOf("number")))
       .put(fn("run_team", "Send the finished work to a team of 7 reviewers who work at the same time: Designer, Commenter, Reviewer, Gap checker (what is missing), Bug checker (what is wrong), Tester and Security checker. Use it after you create or change code or files, then apply the fixes that matter. Give the goal and the workspace files to check.", JSONObject().put("goal", s("What the work is supposed to do")).put("files", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "Workspace file paths to check, at most 8")), listOf("goal", "files")))
+      .put(fn("learn", "Learn a topic from real sources before you answer or build. Give the topic (and the language if it is about code). It opens the best matching page from sites such as programiz.com, geeksforgeeks.org, learnxinyminutes.com, w3schools.com, devdocs.io, developer.mozilla.org, roadmap.sh and official docs, and lists more pages to open with web_fetch. Works for hardware and other tech too.", JSONObject().put("topic", s("What to learn, for example flexbox, pointers, motherboard VRM, SQL joins")).put("language", s("Programming language or field, optional")), listOf("topic")))
+      .put(fn("preview_page", "Look at a web page you made: opens an HTML file from the workspace in a hidden browser, waits for it to run, saves a screenshot to screenshots/preview.jpg and returns every console error and failed script. Then call view_image on the screenshot. Use it after building any page, game or web app, and fix what you see.", JSONObject().put("path", s("Path of the .html file in the workspace")), listOf("path")))
+      .put(fn("audio_info", "Listen to a sound or video file you made: returns its length, type, loudness, how much of it is silent, and warns about clipping, silence or a broken file. Exact for WAV; other formats return length and type.", JSONObject().put("path", s("Path of the audio or video file in the workspace")), listOf("path")))
+      .put(fn("publish_site", "Publish a finished website folder on the person's own GitHub account with GitHub Pages and return its address. The folder needs an index.html. Test it with preview_page first. The person is always asked before it publishes. Files that look like secrets are refused.", JSONObject().put("folder", s("Folder in the workspace that holds index.html")).put("name", s("Repository name, lowercase letters, numbers and dashes")).put("description", s("One line about the site")), listOf("folder", "name")))
       .put(fn("file_info", "Find out what a file is: its size, what its extension means, what its first bytes say, and readable strings inside. Use it for any file you do not recognise (for example .sparkprofile, .nbt, .dat). If it is still unknown, search the web for the extension, then try to open it with shell_run.", JSONObject().put("path", s("Workspace path of the file")), listOf("path")))
       .put(fn("make_presentation", "Create a designed PowerPoint (.pptx). Themes: midnight, light, ocean, sunset, forest, paper. Slide layouts: title (first slide, optional image on the right), section, bullets (optional image beside text), image (full-bleed photo with caption), quote, cards (2-4 columns). Keep bullets short (max about 5 per slide). Images can be workspace paths or http(s) URLs (use image_search or download_file first to get real pictures).", JSONObject().put("path", s("Output path ending in .pptx")).put("title", s("Deck title")).put("theme", s("Theme name, default midnight")).put("slides", JSONObject().put("type", "array").put("description", "Slides in order").put("items", JSONObject().put("type", "object").put("properties", JSONObject().put("layout", s("title, section, bullets, image, quote or cards; omit to pick automatically")).put("title", s("Slide title")).put("subtitle", s("Subtitle or caption")).put("text", s("Short paragraph above the bullets")).put("bullets", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string"))).put("image", s("Workspace path or URL of a picture")).put("quote", s("Quote text for the quote layout")).put("author", s("Quote author")).put("cards", JSONObject().put("type", "array").put("items", JSONObject().put("type", "object").put("properties", JSONObject().put("title", s("Card heading")).put("text", s("Card text")))))))), listOf("path", "title", "slides")))
       .put(fn("image_search", "Search the internet for free-licence pictures (photos, illustrations). Returns direct image URLs with author and licence. Then call download_file to save one to the workspace, and use it in slides or documents.", JSONObject().put("query", s("What the picture should show, in a few words")), listOf("query")))
@@ -102,6 +106,10 @@ object Work {
 
   /** What the person will be asked to approve, in plain words. */
   fun describe(name: String, a: JSONObject) = when (name) {
+    "learn" -> "Learn: ${a.optString("topic").take(60)}"
+    "preview_page" -> "Preview ${a.optString("path").takeLast(60)}"
+    "audio_info" -> "Listen to ${a.optString("path").takeLast(60)}"
+    "publish_site" -> "Publish ${a.optString("folder")} as a public website at ${Holder.s?.ghUser.orEmpty()}.github.io/${a.optString("name")}"
     "file_info" -> "Identify ${a.optString("path")}"
     "plan_tasks" -> "Write the task list"
     "task_done" -> "Finish task ${a.optInt("number")}"
@@ -130,10 +138,14 @@ object Work {
     else -> "List ${a.optString("path", ".")}"
   }
 
-  fun needsApproval(name: String) = name == "shell_run"
+  fun needsApproval(name: String) = name == "shell_run" || name == "publish_site"
 
   fun call(name: String, a: JSONObject): String = try {
     when (name) {
+      "learn" -> Mind.learn(a.optString("topic"), a.optString("language"))
+      "preview_page" -> { val f = resolve(a.optString("path"), root); if (f == null || !f.isFile) "No such file in the workspace." else AgentBrowser.testPage(f) }
+      "audio_info" -> { val f = resolve(a.optString("path"), root); if (f == null) "That path is outside the workspace." else Hear.inspect(f) }
+      "publish_site" -> Publish.run(a)
       "github" -> Gh.api(a.optString("path"))
       "web_search" -> Browse.search(a.optString("query"), a.optString("reason"))
       "web_fetch" -> Browse.fetch(a.optString("url"), a.optString("reason"))

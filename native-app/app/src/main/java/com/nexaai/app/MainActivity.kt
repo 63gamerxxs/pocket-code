@@ -23,6 +23,17 @@ class MainActivity : ComponentActivity() {
     if (crash.exists()) { val tx = crash.readText().take(2500); Log.add("Last time the app closed unexpectedly:\n" + tx); CrashInfo.text = tx; crash.delete() }
     val old = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { t, e -> try { crash.writeText(android.util.Log.getStackTraceString(e)) } catch (_: Exception) {}; old?.uncaughtException(t, e) }
+    // Compose can throw "ActiveParent with no focused child" when a text field is tapped while the focus tree is being rebuilt.
+    // It is harmless (the tap is just dropped), so that one error is swallowed and the app keeps running. Anything else still crashes normally.
+    android.os.Handler(android.os.Looper.getMainLooper()).post {
+      while (true) {
+        try { android.os.Looper.loop() }
+        catch (e: Throwable) {
+          val focus = e is IllegalArgumentException && (e.message ?: "").contains("ActiveParent with no focused child")
+          if (focus) { Log.add("Ignored a focus glitch: ${e.message}"); continue } else throw e
+        }
+      }
+    }
     Engine.boot(applicationContext)
     st = Holder.s ?: AppState(Store(applicationContext), applicationContext).also { Holder.s = it }
     setContent { NexaTheme(st.themeMode) { Root(st); LoadingScreen() } }

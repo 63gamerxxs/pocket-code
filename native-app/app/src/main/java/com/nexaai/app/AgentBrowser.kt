@@ -57,6 +57,37 @@ object AgentBrowser {
     return Safety.redact("Page: $title\n$url\n\n$text")
   }
 
+  private val consoleErrors = java.util.Collections.synchronizedList(ArrayList<String>())
+
+  /** Runs an HTML file from the workspace, collects what the page complains about and saves a screenshot. */
+  fun testPage(f: java.io.File): String = try {
+    val html = f.readText()
+    consoleErrors.clear(); blocked = null; loaded = CountDownLatch(1)
+    onMain {
+      val w = view()
+      w.webChromeClient = object : android.webkit.WebChromeClient() {
+        override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+          if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR || m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.WARNING) consoleErrors.add(m.messageLevel().name + ": " + m.message() + " (line " + m.lineNumber() + ")")
+          return true
+        }
+      }
+      w.loadDataWithBaseURL("https://nexa.local/", html, "text/html", "utf-8", null)
+    }
+    loaded.await(20, TimeUnit.SECONDS)
+    Thread.sleep(1500)
+    val out = java.io.File(Work.root, "screenshots").also { it.mkdirs() }.resolve("preview.jpg")
+    onMain {
+      val w = view(); val bmp = android.graphics.Bitmap.createBitmap(1080, 1920, android.graphics.Bitmap.Config.ARGB_8888)
+      bmp.eraseColor(android.graphics.Color.WHITE); w.draw(android.graphics.Canvas(bmp))
+      val small = android.graphics.Bitmap.createScaledBitmap(bmp, 540, 960, true)
+      out.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }
+    }
+    val title = onMain { view().title ?: "" }
+    val text = js("(document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').slice(0, 600)")
+    val errs = synchronized(consoleErrors) { consoleErrors.toList() }.distinct().take(15)
+    Safety.redact("Ran ${f.name}. Title: \"$title\". Visible text: $text\n" + (if (errs.isEmpty()) "No console errors." else "Console problems:\n" + errs.joinToString("\n")) + "\nScreenshot saved to screenshots/preview.jpg. Call view_image with that path and check the layout, colours, text and anything that looks broken or empty.")
+  } catch (e: Exception) { "Preview failed: ${e.message}" }
+
   fun run(a: JSONObject): String = try {
     when (val act = a.optString("action")) {
       "open" -> {
