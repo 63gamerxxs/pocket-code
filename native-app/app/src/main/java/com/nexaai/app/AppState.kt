@@ -378,7 +378,7 @@ class AppState(val store: Store, private val app: Context) {
     try { android.webkit.CookieManager.getInstance().removeAllCookies(null); android.webkit.CookieManager.getInstance().flush(); android.webkit.WebStorage.getInstance().deleteAllData() } catch (e: Exception) { }
     try { app.getSharedPreferences("nexa_browser", android.content.Context.MODE_PRIVATE).edit().clear().apply(); java.io.File(app.filesDir, "chatimg").deleteRecursively(); app.cacheDir.deleteRecursively() } catch (e: Exception) { }
     Safety.clearCache()
-    runs.values.forEach { it.job?.cancel(); it.busy = false }; runs.clear(); store.wipe(); wins.clear(); incognito = false; viewing = null; projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; personaPreset = "balanced"; personaActs = Personas[0].acts; personaAnswers = Personas[0].answers; voiceReply = false; slash = null; themeMode = 0; error = null
+    runs.values.forEach { it.job?.cancel(); it.busy = false }; runs.clear(); store.wipe(); wins.clear(); incognito = false; viewing = null; projects.clear(); chats.clear(); connectors.clear(); skills.clear(); pending.clear(); current = Chat(); accepted = false; model = "auto"; effort = "auto"; about = ""; memory = ""; memOn = true; personaPreset = "balanced"; personaActs = Personas[0].acts; personaAnswers = Personas[0].answers; voiceReply = false; slashes.clear(); themeMode = 0; error = null
   }
   fun stop() { curRun?.job?.cancel() }
 

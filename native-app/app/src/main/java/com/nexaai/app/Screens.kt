@@ -41,6 +41,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -383,7 +384,7 @@ fun Home(st: AppState) {
         enter = fadeIn(tween(220, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(320, easing = NxEase)) { it / 5 },
         exit = fadeOut(tween(160)) + androidx.compose.animation.slideOutHorizontally(tween(260, easing = NxEase)) { it / 5 }) {
         androidx.activity.compose.BackHandler(win != 0) { win = 0 }
-        Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { } }) {
+        Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { } }) {
           when (lastWin) {
             3 -> ExtensionsScreen(st) { win = 0 }
             5 -> DiscoverScreen(st) { win = 0 }
@@ -497,7 +498,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         if (bmp != null) Box(Modifier.size(76.dp).clip(rs(16))) {
           Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
           Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp).clip(rs(24)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).pressable { st.pending.remove(f) }, contentAlignment = Alignment.Center) { Lucide("x", androidx.compose.ui.graphics.Color.White, 14.dp) }
-        } else Row(Modifier.clip(rs(40)).background(p.surface).pressable { st.pending.remove(f) }.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text(f.name.take(22), color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("x", p.muted, 14.dp) })
+        } else Row(Modifier.clip(rs(40)).background(p.surface).pressable { st.pending.remove(f) }.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text(f.name.take(22), color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("x", p.muted, 14.dp) }
       }
     }
     val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
