@@ -44,7 +44,10 @@ class Store(ctx: Context) {
   var personaActs: String get() = p.getString("pActs", Personas[0].acts)!!; set(v) = p.edit().putString("pActs", v).apply()
   var personaAnswers: String get() = p.getString("pAns", Personas[0].answers)!!; set(v) = p.edit().putString("pAns", v).apply()
   var voiceReply: Boolean get() = p.getBoolean("voiceReply", false); set(v) = p.edit().putBoolean("voiceReply", v).apply()
-  var researchWin: Boolean get() = p.getBoolean("researchWin", true); set(v) = p.edit().putBoolean("researchWin", v).apply()
+  fun flag(k: String, d: Boolean): Boolean = p.getBoolean("f_$k", d)
+  fun setFlag(k: String, v: Boolean) { p.edit().putBoolean("f_$k", v).apply() }
+  var fontPick: String get() = p.getString("fontPick", "")!!; set(v) = p.edit().putString("fontPick", v).apply()
+  var researchWin: Boolean get() = p.getBoolean("researchWin", false); set(v) = p.edit().putBoolean("researchWin", v).apply()
   var assistScreen: Boolean get() = p.getBoolean("assistScreen", true); set(v) = p.edit().putBoolean("assistScreen", v).apply()
   var markets: String get() = p.getString("markets", "anthropics/skills\nmohitagw15856/pm-claude-skills")!!; set(v) = p.edit().putString("markets", v).apply()
   var wakeOn: Boolean get() = p.getBoolean("wakeOn", false); set(v) = p.edit().putBoolean("wakeOn", v).apply()

@@ -247,3 +247,21 @@ Skills, plugins and tools you install from GitHub or a marketplace belong to the
 
 Full licence texts
 The full licence text of each component is available from the project pages above."""
+
+
+const val RDP = """Why this page exists
+Nexa runs on your phone and keeps your data there. If you find a way to break that, to get around the safeguards, or to read something you should not be able to, we want to hear about it first so it can be fixed before it hurts anyone.
+
+How to report
+Write to 63gamerxd@gmail.com with a short title, what you found, the steps to repeat it, the app version and the phone model. Do not include other people's personal data. Do not send provider keys, tokens or passwords.
+
+What we ask of you
+Give a reasonable time to fix the problem before you tell anyone else. Test only on your own phone and your own accounts. Do not access, change or delete data that is not yours, do not disrupt other people, and do not use social engineering or physical attacks.
+
+What you can expect from us
+We will read your report, tell you if we can repeat it, and keep you updated while it is fixed. We will not take legal action against research that follows this page. This is a small independent project and does not run a paid bounty, but we are glad to credit you with your permission.
+
+Out of scope
+Problems in the AI providers, GitHub, or other services Nexa connects to. Report those to the service itself. Reports that only say the AI said something wrong are not security problems; use the thumbs feedback or write to the address above.
+
+Last updated: 12 December 2026"""

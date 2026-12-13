@@ -186,7 +186,7 @@ fun Gate(st: AppState) {
       Text("Continue", color = if (ok) p.onAccent else p.card, fontSize = 17.sp, fontWeight = FontWeight.Medium)
     }
   }
-  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use" -> AUP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
+  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use", "Usage Policy" -> AUP; "Responsible Disclosure Policy" -> RDP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
 }
 
 @Composable
@@ -449,14 +449,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
     }
     if (c.msgs.isEmpty()) {
-      val glow = if (p.dark) 0.16f else 0.3f
-      val drift by rememberInfiniteTransition(label = "glow").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift")
-      Column(Modifier.weight(1f).fillMaxWidth().drawBehind {
-        val w = size.width; val h = size.height
-        fun blob(cx: Float, cy: Float, col: Long, k: Float) { val r = w * 0.42f * (1f + 0.14f * k)
-          drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(col).copy(alpha = glow), androidx.compose.ui.graphics.Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy)) }
-        blob(w * (0.30f + 0.05f * drift), h * 0.55f, 0xFF9AD0FF, drift); blob(w * (0.52f - 0.04f * drift), h * (0.48f + 0.02f * drift), 0xFFFFB38A, 1f - drift); blob(w * (0.74f - 0.05f * drift), h * 0.56f, 0xFFC6A8FF, drift)
-      }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
+      Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
         Logo(56.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(26.dp))
         Text(hello, color = p.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium, style = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), modifier = Modifier.enter(90, dyDp = 14f))
       }
@@ -521,7 +514,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 104.dp, spring(0.8f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 58.dp else 0.dp, spring(0.8f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).shadow(if (p.dark) 0.dp else 8.dp, rs(32), ambientColor = p.accent.copy(alpha = 0.25f), spotColor = p.accent.copy(alpha = 0.25f)).clip(rs(32)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).shadow(if (p.dark) 0.dp else 8.dp, rs(32), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(rs(32)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = 16.dp, bottom = 16.dp), contentAlignment = Alignment.CenterStart) {
           if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 10.dp))
@@ -572,7 +565,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         val typed = text.isNotBlank() || st.pending.isNotEmpty()
         val ready = st.busyHere || typed
         val stopMode = st.busyHere && !typed
-        Box(Modifier.size(44.dp).clip(rs(48)).background(if (ready) oklabBrush(p.accent, oklabMix(p.accent, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.22f)) else androidx.compose.ui.graphics.SolidColor(p.muted.copy(alpha = 0.35f)).let { androidx.compose.ui.graphics.Brush.linearGradient(listOf(p.muted.copy(alpha = 0.35f), p.muted.copy(alpha = 0.35f))) }, rs(48)).pressable {
+        Box(Modifier.size(44.dp).clip(rs(48)).background(if (ready) p.accent else p.muted.copy(alpha = 0.35f), rs(48)).pressable {
           if (stopMode) st.stop() else if (st.busy && !st.busyHere) st.notice = "Nexa is still working in another chat" else if (typed) { st.send(text); text = ""; focusMgr.clearFocus() }
         }, contentAlignment = Alignment.Center) {
           AnimatedContent(stopMode, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(300, easing = NxEase), initialScale = 0.4f)) togetherWith (fadeOut(tween(110)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.4f)) }, label = "sendicon") { b ->
@@ -672,20 +665,77 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
   var ps by remember { mutableStateOf(st.store.providers) }
   var name by remember { mutableStateOf(st.store.name) }
   var doc by remember { mutableStateOf<String?>(null) }
-  var tab by remember { mutableStateOf(initialTab) }
+  var tab by remember { mutableStateOf(if (initialTab == 0) -1 else initialTab) }
   fun save() { st.store.providers = ps; if (name != st.store.name) st.saveName(name) { why -> if (why != null) st.notice = why } }
+  val pageTitle = mapOf(0 to "Appearance", 1 to "Models", 2 to "Memory", 3 to "Profile", 4 to "Usage", 5 to "Nexa", 6 to "Extensions", 7 to "Notifications", 8 to "Legal and policies", 9 to "Privacy and choices")
+  androidx.activity.compose.BackHandler(enabled = tab != -1) { save(); tab = -1 }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Text("Settings", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp))
+      if (tab != -1) IconButton({ save(); tab = -1 }) { Lucide("arrow-left", p.text, 24.dp) }
+      Text(if (tab == -1) "Settings" else pageTitle[tab] ?: "Settings", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f).padding(start = if (tab == -1) 6.dp else 2.dp))
+      if (tab != 8) IconButton({ save(); tab = 8 }) { Lucide("info", p.text, 24.dp) }
       IconButton({ save(); back() }) { Lucide("x", p.text, 24.dp) }
     }
     Spacer(Modifier.height(12.dp))
-    SlidingTabs(listOf("Theme" to "palette", "Models" to "cpu", "Memory" to "folder", "Profile" to "user", "Usage" to "activity", "Nexa" to "sparkles", "Extend" to "puzzle", "Alerts" to "bell"), tab) { tab = it }
-    Spacer(Modifier.height(20.dp))
     AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { tab -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (tab) {
+      -1 -> {
+        GroupCard {
+          ActionRow("palette", "Appearance", "Theme, text, haptics and full screen") { tab = 0 }
+          ActionRow("cpu", "Models", "Model, FreeLLMAPI and keys") { tab = 1 }
+          ActionRow("folder", "Memory", "What Nexa keeps about you") { tab = 2 }
+          ActionRow("user", "Profile", "Name, language and your data") { tab = 3 }
+          ActionRow("activity", "Usage", "Messages and limits") { tab = 4 }
+        }
+        Spacer(Modifier.height(Sp.l))
+        GroupCard {
+          ActionRow("sparkles", "Nexa", "How Nexa behaves and where code runs") { tab = 5 }
+          ActionRow("puzzle", "Extensions", "Discover, skills, plugins, GitHub") { tab = 6 }
+          ActionRow("bell", "Notifications", "When Nexa should tell you") { tab = 7 }
+        }
+        Spacer(Modifier.height(Sp.l))
+        GroupCard {
+          ActionRow("shield", "Privacy and choices", "What Nexa is allowed to do") { tab = 9 }
+          ActionRow("info", "Legal and policies", "Terms, privacy, usage, copyright") { tab = 8 }
+        }
+      }
+      8 -> {
+        GroupCard {
+          ActionRow("shield", "Privacy Policy") { doc = "Privacy Policy" }
+          ActionRow("file-text", "Terms of Use") { doc = "Terms of Use" }
+          ActionRow("file-text", "Consumer Terms") { doc = "Consumer Terms" }
+          ActionRow("shield", "Usage Policy") { doc = "Usage Policy" }
+          ActionRow("shield", "Responsible Disclosure Policy") { doc = "Responsible Disclosure Policy" }
+          ActionRow("file-text", "Copyright and Takedown") { doc = "Copyright and Takedown" }
+          ActionRow("star", "Credits and licences") { doc = "Credits and licences" }
+        }
+        Text("Questions: 63gamerxd@gmail.com", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(start = Sp.s, top = Sp.m))
+      }
+      9 -> {
+        SectionTitle("Allow Nexa to")
+        GroupCard {
+          ChoiceRow(st, "web", true, "globe", "Use the web", "Search and read web pages for you.")
+          ChoiceRow(st, "shell", true, "terminal", "Run commands and scripts", "Only inside Nexa's own workspace. It still asks before risky steps.")
+          ChoiceRow(st, "apps", true, "puzzle", "Use connected apps", "Connectors you added. Each can still be set to ask or never.")
+          ChoiceRow(st, "publish", true, "github", "Publish to GitHub", "Create repositories and pages. It always asks you first.")
+          ChoiceRow(st, "links", true, "shield", "Check links for safety", "Look links up before Nexa opens them.")
+        }
+        SectionTitle("Your data")
+        GroupCard {
+          SwitchRow(st.relatedOn, "globe", "Related links", "Your question is sent to DuckDuckGo to find pages.") { st.pickRelated(it) }
+          SwitchRow(st.memOn, "folder", "Memory", "Nexa keeps specifications and preferences you tell it.") { st.pickMemOn(it) }
+        }
+        Text("Turning something off takes effect on the next message. Nothing is sent to the developer.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(start = Sp.s, top = Sp.m))
+      }
       0 -> {
         SectionTitle("Appearance")
         Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m) { st.pickMode(m) } } }
+        SectionTitle("Text")
+        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Default" to "", "System" to "system", "Serif" to "serif").forEach { (l, v) -> Box(Modifier.weight(1f)) { Chip(l, st.fontPick == v) { st.pickFont(v) } } } }
+        SectionTitle("Feel")
+        GroupCard {
+          ChoiceRow(st, "haptics", true, "activity", "Haptic feedback", "A small vibration when you press things.")
+          ChoiceRow(st, "immersive", false, "maximize", "Full screen", "Hide the status and navigation bars. Swipe from the edge to show them.")
+        }
       }
       1 -> {
         Text("Model", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(10.dp))
@@ -725,6 +775,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
           ActionRow("activity", "Tell me when work is done", "Sends a notification if Nexa finishes while the app is in the background.", trailing = {
             Switch(st.notifyOn, { v -> st.pickNotify(v); if (v && android.os.Build.VERSION.SDK_INT >= 33) permNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
           })
+          ChoiceRow(st, "notifyAsk", true, "bell", "Tell me when Nexa needs my answer", "Sends a notification when Nexa asks you a question while the app is in the background.")
         }
       }
       2 -> MemoryTab(st)
@@ -742,15 +793,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         Spacer(Modifier.height(24.dp))
         YourData(st)
         Spacer(Modifier.height(28.dp))
-        SectionTitle("Legal")
-        GroupCard {
-          ActionRow("shield", "Privacy Policy") { doc = "Privacy Policy" }
-          ActionRow("file-text", "Terms of Use") { doc = "Terms of Use" }
-          ActionRow("file-text", "Consumer Terms") { doc = "Consumer Terms" }
-          ActionRow("shield", "Acceptable Use") { doc = "Acceptable Use" }
-          ActionRow("file-text", "Copyright and Takedown") { doc = "Copyright and Takedown" }
-          ActionRow("star", "Credits and licences") { doc = "Credits and licences" }
-        }
+        GroupCard { ActionRow("info", "Legal and policies", "Terms, privacy, usage, copyright") { tab = 8 } }
         TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
       5 -> BehaviorTab(st)
@@ -758,7 +801,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
     } } }
     Spacer(Modifier.height(24.dp))
   }
-  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use" -> AUP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
+  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use", "Usage Policy" -> AUP; "Responsible Disclosure Policy" -> RDP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
 }
 
 @Composable

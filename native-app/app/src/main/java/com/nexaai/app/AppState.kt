@@ -191,6 +191,12 @@ class AppState(val store: Store, private val app: Context) {
   var runWhere by mutableStateOf(store.runWhere)
   fun pickRunWhere(v: Int) { store.runWhere = v; runWhere = v }
   fun deleteAllChats() { chats.clear(); newChat(""); persist() }
+  val flags = mutableStateMapOf<String, Boolean>()
+  fun flag(k: String, d: Boolean = true): Boolean = flags[k] ?: store.flag(k, d)
+  fun setFlag(k: String, v: Boolean) { flags[k] = v; store.setFlag(k, v); AppFlags.haptics = flag("haptics", true) }
+  var fontPick by mutableStateOf(store.fontPick)
+  fun pickFont(v: String) { store.fontPick = v; fontPick = v }
+  init { AppFlags.haptics = store.flag("haptics", true) }
   var notifyOn by mutableStateOf(store.notify)
   fun pickNotify(v: Boolean) { notifyOn = v; store.notify = v }
   /** Code mode is on only while the terminal chat, Code & files or the browser is open. */
@@ -835,7 +841,7 @@ class AppState(val store: Store, private val app: Context) {
     Work.useProject(if (projectOf(current) != null) current.project else "")
 
     val map = HashMap<String, Pair<Connector, Tool>>(); val tools = JSONArray()
-    connectors.filter { it.tools.isNotEmpty() }.forEach { c ->
+    (if (flag("apps")) connectors else emptyList()).filter { it.tools.isNotEmpty() }.forEach { c ->
       c.tools.filter { c.permFor(it.name) != "never" }.forEach { tl ->
         val fn = "${c.id}_${tl.name}".replace(Regex("[^A-Za-z0-9_-]"), "_").take(64)
         map[fn] = c to tl
@@ -844,7 +850,15 @@ class AppState(val store: Store, private val app: Context) {
       }
     }
 
-    run { val lt = Work.tools(codeMode); for (i in 0 until lt.length()) tools.put(lt.get(i)) }
+    run {
+      val lt = Work.tools(codeMode)
+      val off = buildSet<String> {
+        if (!flag("web")) addAll(listOf("web_search", "web_fetch", "browser", "download_file", "learn", "image_search"))
+        if (!flag("shell")) add("shell_run")
+        if (!flag("publish")) addAll(listOf("publish_site", "github"))
+      }
+      for (i in 0 until lt.length()) { val o = lt.get(i); val n = (o as? JSONObject)?.optJSONObject("function")?.optString("name").orEmpty(); if (n !in off) tools.put(o) }
+    }
     rn.job = scope.launch {
       val sb = StringBuilder()
       try {
@@ -894,7 +908,7 @@ class AppState(val store: Store, private val app: Context) {
               result = when (call.name) {
                 "ask_user" -> {
                   val oa = args.optJSONArray("options"); val opts = if (oa == null) emptyList() else (0 until oa.length()).map { oa.optString(it) }.filter { it.isNotBlank() }.take(6)
-                  rn.activity = "Waiting for your answer"; if (!AppFlags.fg) Notify.done(app, "Nexa has a question", args.optString("question"))
+                  rn.activity = "Waiting for your answer"; if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa has a question", args.optString("question"))
                   val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(args.optString("question"), opts, args.optBoolean("multiple"), d); try { d.await() } finally { choice = null } }
                   if (r == null) "The user skipped the question. Choose a sensible default and say which." else "The user answered: $r"
                 }

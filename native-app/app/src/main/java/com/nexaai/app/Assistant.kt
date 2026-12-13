@@ -159,13 +159,7 @@ private fun Orb(mode: String, level: Float, size: androidx.compose.ui.unit.Dp) {
   val amp by animateFloatAsState(if (mode == "listening") 1f + level * 0.5f else if (mode == "idle") 0.9f else pulse, tween(160), label = "amp")
   Canvas(Modifier.size(size)) {
     val c = Offset(this.size.width / 2, this.size.height / 2); val r = this.size.minDimension / 2 * 0.62f * amp
-    val cols = listOf(Color(0xFF7C5CFF), Color(0xFF22C3E6), Color(0xFFEF5DA8))
-    cols.forEachIndexed { i, col ->
-      val a = Math.toRadians((spin + i * 120).toDouble()); val o = r * 0.38f
-      val p = Offset(c.x + (Math.cos(a) * o).toFloat(), c.y + (Math.sin(a) * o).toFloat())
-      drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.95f), col.copy(alpha = 0f)), p, r * 1.5f), r * 1.5f, p)
-    }
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.92f), Color(0xFFB9A8FF).copy(alpha = 0.55f), Color.Transparent), c, r * 0.9f), r * 0.9f, c)
+    drawCircle(Color.White.copy(alpha = 0.92f), r * 0.9f, c)
   }
 }
 
@@ -233,7 +227,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
   var drag by remember { mutableFloatStateOf(0f) }
   val dragMod = Modifier.pointerInput(Unit) { detectVerticalDragGestures(onDragEnd = { if (drag > 140f) close(); drag = 0f }, onDragCancel = { drag = 0f }) { _, dy -> drag += dy } }
 
-  Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.58f)))).pointerInput(Unit) { detectTapGestures { close() } }) {
+  Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).pointerInput(Unit) { detectTapGestures { close() } }) {
     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 10.dp).pointerInput(Unit) { detectTapGestures { } }) {
       if (answer.isEmpty() && st.ask == null && !st.busy && mode == "idle" && !typing) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

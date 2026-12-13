@@ -154,3 +154,17 @@ fun WavyTitle(text: String) {
     }
   }
 }
+
+
+/** A row with a switch that is saved under [key] and read by the rest of the app. */
+@Composable
+fun ChoiceRow(st: AppState, key: String, def: Boolean, icon: String, title: String, sub: String) {
+  val p = LocalPal.current
+  ActionRow(icon, title, sub, trailing = { Switch(st.flag(key, def), { st.setFlag(key, it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent)) })
+}
+
+@Composable
+fun SwitchRow(on: Boolean, icon: String, title: String, sub: String, onChange: (Boolean) -> Unit) {
+  val p = LocalPal.current
+  ActionRow(icon, title, sub, trailing = { Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent)) })
+}

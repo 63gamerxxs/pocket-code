@@ -110,8 +110,10 @@ fun Modifier.pressableLong(onLong: (() -> Unit)?, onClick: () -> Unit): Modifier
   val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   val pressed by src.collectIsPressedAsState()
   var co by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+  val hf = androidx.compose.ui.platform.LocalHapticFeedback.current
   this.onPlaced { co = it }
     .combinedClickable(interactionSource = src, indication = null, onLongClick = onLong, onClick = {
+      if (AppFlags.haptics) hf.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
       co?.takeIf { it.isAttached }?.let { c -> val o = c.positionOnScreen(); LastTap.rect = androidx.compose.ui.geometry.Rect(o.x - RootOrigin.x, o.y - RootOrigin.y, o.x - RootOrigin.x + c.size.width, o.y - RootOrigin.y + c.size.height) }
       onClick()
     })
@@ -130,7 +132,7 @@ fun flatTextColors(p: Pal) = androidx.compose.material3.TextFieldDefaults.colors
   focusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.07f), unfocusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.05f),
   focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent)
 
-object AppFlags { @Volatile var fg = true }
+object AppFlags { @Volatile var fg = true; @Volatile var haptics = true }
 
 object Notify {
   private const val CH = "done"

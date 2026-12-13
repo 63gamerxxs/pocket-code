@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animateFloat
@@ -36,7 +37,7 @@ class MainActivity : ComponentActivity() {
     }
     Engine.boot(applicationContext)
     st = Holder.s ?: AppState(Store(applicationContext), applicationContext).also { Holder.s = it }
-    setContent { NexaTheme(st.themeMode) { Root(st); LoadingScreen() } }
+    setContent { NexaTheme(st.themeMode) { ImmersiveEffect(st.flag("immersive", false)); Root(st); LoadingScreen() } }
     handle(intent)
   }
 
@@ -51,17 +52,32 @@ class MainActivity : ComponentActivity() {
   }
 }
 
+@androidx.compose.runtime.Composable
+fun ImmersiveEffect(on: Boolean) {
+  val v = androidx.compose.ui.platform.LocalView.current
+  androidx.compose.runtime.SideEffect {
+    val w = (v.context as? android.app.Activity)?.window ?: return@SideEffect
+    val c = androidx.core.view.WindowCompat.getInsetsController(w, v)
+    if (on) { c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    else c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+  }
+}
+
 /** Shown for a moment at launch while the first screen is built, then fades away. */
 @androidx.compose.runtime.Composable
 fun LoadingScreen() {
   val p = LocalPal.current
   var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
-  androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(650); on = false }
+  androidx.compose.runtime.LaunchedEffect(Unit) { val t0 = System.currentTimeMillis(); while (Engine.state != "ready" && Engine.state != "error" && System.currentTimeMillis() - t0 < 15000) kotlinx.coroutines.delay(150); kotlinx.coroutines.delay(300); on = false }
   androidx.compose.animation.AnimatedVisibility(on, exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(320))) {
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "ld")
     val sc by t.animateFloat(0.94f, 1.06f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "s")
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(p.bg), contentAlignment = androidx.compose.ui.Alignment.Center) {
-      Logo(88.dp, androidx.compose.ui.Modifier.graphicsLayer { scaleX = sc; scaleY = sc })
+      androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+        Logo(88.dp, androidx.compose.ui.Modifier.graphicsLayer { scaleX = sc; scaleY = sc }, roam = true)
+        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(28.dp))
+        androidx.compose.material3.Text(Engine.message, color = p.muted, fontSize = 14.sp)
+      }
     }
   }
 }

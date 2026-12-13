@@ -119,7 +119,7 @@ fun VoiceCall(st: AppState) {
     Text("Call with Nexa", color = Color(0xFFEDEDF2), fontSize = 18.sp, fontWeight = FontWeight.Medium)
     Text(err ?: if (rec == null) "Speech recognition isn't available on this phone." else when (mode) { "thinking" -> st.activity ?: "Working"; "speaking" -> "Speaking, talk to interrupt"; "listening" -> if (muted) "Muted" else "Listening"; else -> "Connecting" }, color = Color(0xFF9A9AAD), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp), textAlign = TextAlign.Center)
     Spacer(Modifier.height(28.dp))
-    Box(Modifier.size(170.dp).graphicsLayer { scaleX = pulse; scaleY = pulse; rotationZ = spin }.clip(CircleShape).background(Brush.sweepGradient(listOf(Color(0xFF7C4DFF), Color(0xFFB388FF), Color(0xFF3D2A8C), Color(0xFF7C4DFF)))).pressable { tts[0]?.stop(); speaking.value = false; if (mode == "speaking") mode = "listening" })
+    Box(Modifier.size(170.dp).graphicsLayer { scaleX = pulse; scaleY = pulse; rotationZ = spin }.clip(CircleShape).background(Color(0xFFEDEDF2)).pressable { tts[0]?.stop(); speaking.value = false; if (mode == "speaking") mode = "listening" })
     Spacer(Modifier.height(18.dp))
     if (heard.isNotBlank()) Text(heard, color = Color(0xFFEDEDF2), fontSize = 16.sp, textAlign = TextAlign.Center, maxLines = 3)
     Spacer(Modifier.height(18.dp))

@@ -60,8 +60,8 @@ fun Modifier.fadeEdges(size: Dp = 22.dp): Modifier = this
 /** One modern palette, light and dark. mode: 0 follows the phone, 1 light, 2 dark. No custom colours. */
 fun palFor(systemDark: Boolean, mode: Int): Pal {
   val dark = when (mode) { 1 -> false; 2 -> true; else -> systemDark }
-  return if (dark) Pal(bg = Color(0xFF0B0B0E), surface = Color(0xFF1A1A21), text = Color(0xFFF3F3F6), muted = Color(0xFF8D8D99), line = Color(0x14FFFFFF), accent = Color(0xFF8B7BFF), onAccent = Color(0xFF0B0720), dark = true, card = Color(0xFF121217))
-  else Pal(bg = Color(0xFFF5F5F7), surface = Color(0xFFEBEBEF), text = Color(0xFF0E0E12), muted = Color(0xFF6A6A75), line = Color(0x14000000), accent = Color(0xFF6C5CE7), onAccent = Color.White, dark = false, card = Color.White)
+  return if (dark) Pal(bg = Color(0xFF0B0B0E), surface = Color(0xFF1A1A21), text = Color(0xFFF3F3F6), muted = Color(0xFF8D8D99), line = Color(0x14FFFFFF), accent = Color(0xFFF2F2F4), onAccent = Color(0xFF0B0B0E), dark = true, card = Color(0xFF121217))
+  else Pal(bg = Color(0xFFF5F5F7), surface = Color(0xFFEBEBEF), text = Color(0xFF0E0E12), muted = Color(0xFF6A6A75), line = Color(0x14000000), accent = Color(0xFF131316), onAccent = Color(0xFFFFFFFF), dark = false, card = Color.White)
 }
 
 @Composable
@@ -83,7 +83,8 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
     if (w != null) { val c = androidx.core.view.WindowCompat.getInsetsController(w, view); c.isAppearanceLightStatusBars = !p.dark; c.isAppearanceLightNavigationBars = !p.dark }
   }
   val shapes = Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
-  CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = NexaTypography, content = content) }
+  val ff = when (Holder.s?.fontPick) { "system" -> androidx.compose.ui.text.font.FontFamily.SansSerif; "serif" -> androidx.compose.ui.text.font.FontFamily.Serif; else -> androidx.compose.ui.text.font.FontFamily.Default }
+  CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = NexaTypography) { androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontFamily = ff), content) } }
 }
 
 /** The one Nexa logo: a glossy white sphere with two dot eyes. With roam = true the eyes look around, like Nexa is searching. */
