@@ -34,7 +34,20 @@ object FlApi {
   private fun tokenOf(t: String) = try { JSONObject(t).optString("token") } catch (e: Exception) { "" }
 
   /** Creates the owner account on first run, otherwise signs in. */
+  @Volatile private var pausedUntil = 0L
+  @Volatile var fails = 0
   fun session(store: Store, address: String) {
+    val left = pausedUntil - System.currentTimeMillis()
+    if (left > 0) throw IOException("The engine's sign-in is paused for " + ((left + 59_999) / 60_000) + " more minute(s) after too many tries. Restarting the app clears it.")
+    try { sessionNow(store, address); fails = 0 } catch (e: IOException) {
+      fails++
+      val m = (e.message ?: "")
+      if (m.contains("Too many attempts", true)) pausedUntil = System.currentTimeMillis() + (Regex("(\\d+)\\s*minute").find(m)?.groupValues?.get(1)?.toLongOrNull() ?: 15L) * 60_000L + 5_000L
+      else if (fails >= 4) pausedUntil = System.currentTimeMillis() + minOf(300_000L, 15_000L * fails)
+      throw e
+    }
+  }
+  private fun sessionNow(store: Store, address: String) {
     root = address.removeSuffix("/").removeSuffix("/v1")
     var pw = store.flPass
     if (pw.isEmpty()) { pw = ByteArray(18).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }; store.flPass = pw }

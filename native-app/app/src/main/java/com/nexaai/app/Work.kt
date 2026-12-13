@@ -49,10 +49,11 @@ object Work {
   }
 
   // ---- tools the AI can use in code mode
-  val toolNames = setOf("learn", "preview_page", "audio_info", "publish_site", "file_info", "files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image", "github")
+  @Volatile var mediaStore: Store? = null
+  val toolNames = setOf("learn", "preview_page", "audio_info", "publish_site", "file_info", "files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_media", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image", "github")
 
   /** Tools that produce a file; the person gets a card for each. */
-  val writers = setOf("make_image", "make_chart", "make_spreadsheet", "files_edit", "files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
+  val writers = setOf("make_media", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
   fun outPath(a: JSONObject): String = a.optString("path").ifEmpty { a.optString("output") }
   val codeOnly = setOf("shell_run")
 
@@ -78,6 +79,7 @@ object Work {
       .put(fn("view_image", "Look at a picture: a web image address (https) or an image file in the workspace (for example a screenshot from the browser tool, a poster you made, or a photo the user sent). The picture is shown to you in the next message. Use it to check your own visual work, read a design, or understand an image on a website.", JSONObject().put("source", s("https address or workspace path of a .png, .jpg or .webp")), listOf("source")))
       .put(fn("memory_search", "Look through the person's saved private notes for something relevant (their preferences, facts about them, earlier decisions). Only call this when a past detail would change your answer.", JSONObject().put("query", s("Keywords to look for")), listOf("query")))
       .put(fn("memory_save", "Save one short durable note about the person (a preference, a fact they told you, a standing decision). Not for temporary things, secrets, passwords or sensitive identification.", JSONObject().put("note", s("One short sentence")), listOf("note")))
+      .put(fn("make_media", "Make a real picture or short video with an AI image or video model, if one has a key in Settings > Models > Provider keys. Use this for photos, realistic or painted pictures, characters and videos. It returns NO_MODEL if no such model exists; then fall back to image_search (free-licence pictures from the internet) or draw it with SVG or make_image. Never fake a photo with code.", JSONObject().put("kind", s("image or video")).put("prompt", s("A detailed description of the picture or video")).put("path", s("Output path such as art/hero.png or clips/intro.mp4")), listOf("kind", "prompt", "path")))
       .put(fn("make_image", "Design a picture (poster, banner, social post, thumbnail, diagram, logo sketch, cover) by drawing it from elements on a canvas, saved as .png or .jpg. Coordinates are pixels from the top left. Plan the layout first: margins of at least 5% of the width, a clear hierarchy, 2 or 3 colours, large readable text.", JSONObject().put("path", s("Output path ending in .png or .jpg")).put("width", JSONObject().put("type", "number").put("description", "Pixels, default 1280")).put("height", JSONObject().put("type", "number").put("description", "Pixels, default 720")).put("background", s("Hex colour like 0F1020, or an array of two hex colours for a gradient")).put("svg", s("Alternative to elements: a complete SVG document string (rect, circle, ellipse, line, polyline, polygon, path, text, g, linearGradient, radialGradient; use fill and stroke attributes, no CSS classes or scripts). Best for diagrams, logos, graphs and illustrations")).put("elements", JSONObject().put("type", "array").put("description", "Drawn in order. rect {x,y,w,h,fill,stroke,strokeWidth,radius,opacity}; circle {x,y,r,fill,stroke}; line {x1,y1,x2,y2,color,width}; text {x,y,w,text,size,color,bold,font sans|serif|mono,align left|center|right}; image {x,y,w,h,path,fit cover|contain,radius,opacity} using a workspace picture").put("items", JSONObject().put("type", "object"))), listOf("path")))
       .put(fn("make_chart", "Draw a bar, line or pie chart as a .png picture from real data.", JSONObject().put("path", s("Output path ending in .png")).put("type", s("bar, line or pie")).put("title", s("Chart title")).put("theme", s("dark or light")).put("labels", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "Category names along the bottom, or the slices of a pie")).put("series", JSONObject().put("type", "array").put("description", "One or more {name, values[]}; values line up with labels. A pie uses only the first series").put("items", JSONObject().put("type", "object"))), listOf("path", "type", "labels", "series")))
       .put(fn("make_spreadsheet", "Create an Excel (.xlsx) workbook. The first row of each sheet is styled as the header and frozen. Numbers become numeric cells. A cell that starts with = is a live formula (for example =SUM(B2:B9)).", JSONObject().put("path", s("Output path ending in .xlsx")).put("sheets", JSONObject().put("type", "array").put("description", "Each sheet: {name, rows: [[cell, cell], ...]}").put("items", JSONObject().put("type", "object"))), listOf("path", "sheets")))
@@ -125,6 +127,7 @@ object Work {
     "browser" -> "Browser: ${a.optString("action")} ${a.optString("url", a.optString("text")).take(70)}"
     "download_file" -> "Download ${a.optString("url").take(80)}"
     "phone" -> "Phone: ${a.optString("action")}"
+    "make_media" -> "Make ${a.optString("kind")}: ${a.optString("path")}"
     "make_image", "make_spreadsheet", "make_chart", "files_edit" -> "Create ${a.optString("path")}"
     "files_search" -> "Search files: ${a.optString("query").take(50)}"
     "image_search" -> "Find images: ${a.optString("query").take(60)}"
@@ -153,6 +156,7 @@ object Work {
       "download_file" -> Fetch.download(a)
       "phone" -> Phone.run(base, a)
       "image_search" -> ImageSearch.run(a.optString("query"))
+      "make_media" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Media.generate(mediaStore, a.optString("kind"), a.optString("prompt"), f) }
       "make_image" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.image(f, a) { r -> resolve(r, root) } }
       "make_chart" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.chart(f, a) }
       "make_spreadsheet" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.spreadsheet(f, a.optJSONArray("sheets") ?: JSONArray()) }

@@ -1276,7 +1276,9 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
   var moveMenu by remember { mutableStateOf(false) }
   val bg by androidx.compose.animation.animateColorAsState(when { selected -> androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.4f); c.id == st.current.id -> androidx.compose.ui.graphics.lerp(p.card, tone, 0.1f); else -> androidx.compose.ui.graphics.Color.Transparent }, tween(240, easing = NxEase), label = "rowbg")
   Row(Modifier.fillMaxWidth().padding(start = (indent + 4).dp, end = 4.dp).clip(rs(14)).background(bg).heightIn(min = 54.dp).pressableLong(onLong) { if (selecting) onToggle() else onOpen() }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    if (selecting) Box(Modifier.size(22.dp).clip(rs(7)).background(if (selected) p.accent else androidx.compose.ui.graphics.lerp(p.card, tone, 0.2f)), contentAlignment = Alignment.Center) { if (selected) Lucide("check", p.onAccent, 14.dp) }
+    if (selecting) Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+      if (selected) Box(Modifier.size(20.dp).clip(rs(6)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 14.dp) } else Lucide("square", p.muted, 20.dp)
+    }
     else if (st.runs[c.id]?.busy == true) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
     else when (st.doneMark[c.id]) {
       "file" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 13.dp) }
@@ -1288,6 +1290,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
       Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
       st.projectOf(c)?.let { if (indent == 0) Text(it.name, color = p.muted, fontSize = 12.sp, maxLines = 1) }
     }
+    if (selecting) Spacer(Modifier.size(48.dp))
     if (!selecting) Box {
       IconButton({ menu = true }) { Lucide("ellipsis", p.muted, 20.dp) }
       DropdownMenu(menu, { menu = false }, shape = rs(18), containerColor = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.12f)) {

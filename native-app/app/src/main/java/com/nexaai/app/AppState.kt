@@ -216,7 +216,7 @@ class AppState(val store: Store, private val app: Context) {
   fun setFlag(k: String, v: Boolean) { flags[k] = v; store.setFlag(k, v); AppFlags.haptics = flag("haptics", true) }
   var fontPick by mutableStateOf(store.fontPick)
   fun pickFont(v: String) { store.fontPick = v; fontPick = v }
-  init { AppFlags.haptics = store.flag("haptics", true) }
+  init { AppFlags.haptics = store.flag("haptics", true); Work.mediaStore = store }
   var notifyOn by mutableStateOf(store.notify)
   fun pickNotify(v: Boolean) { notifyOn = v; store.notify = v }
   /** Code mode is on only while the terminal chat, Code & files or the browser is open. */
@@ -312,7 +312,7 @@ class AppState(val store: Store, private val app: Context) {
           try {
             val k = withContext(Dispatchers.IO) { FlApi.session(store, store.providers.first().base); FlApi.apiKey(store) }
             if (k.isNotBlank()) { store.providers = listOf(store.providers.first().copy(key = k)); synced = true; Log.add("Connected to the built-in FreeLLMAPI"); notice = "Engine ready" }
-          } catch (e: Exception) { Log.add("engine setup: ${e.message}"); delay(4000) }
+          } catch (e: Exception) { Log.add("engine setup: ${e.message}"); delay(minOf(60_000L, 4000L * (1L shl minOf(FlApi.fails, 4)))) }
         }
         delay(1500)
       }
