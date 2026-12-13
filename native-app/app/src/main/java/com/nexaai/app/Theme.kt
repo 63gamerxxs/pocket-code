@@ -66,7 +66,14 @@ fun palFor(systemDark: Boolean, mode: Int): Pal {
 
 @Composable
 fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
-  val p = palFor(isSystemInDarkTheme(), mode)
+  val t0 = palFor(isSystemInDarkTheme(), mode)
+  // Colours glide to the new theme instead of snapping, so switching light and dark never flashes.
+  val sp = androidx.compose.animation.core.tween<Color>(520, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+  val p = Pal(
+    androidx.compose.animation.animateColorAsState(t0.bg, sp, label = "bg").value, androidx.compose.animation.animateColorAsState(t0.surface, sp, label = "sf").value,
+    androidx.compose.animation.animateColorAsState(t0.text, sp, label = "tx").value, androidx.compose.animation.animateColorAsState(t0.muted, sp, label = "mu").value,
+    androidx.compose.animation.animateColorAsState(t0.line, sp, label = "ln").value, androidx.compose.animation.animateColorAsState(t0.accent, sp, label = "ac").value,
+    androidx.compose.animation.animateColorAsState(t0.onAccent, sp, label = "oa").value, t0.dark, androidx.compose.animation.animateColorAsState(t0.card, sp, label = "cd").value)
   val hi = if (p.dark) p.surface else p.card
   val cs = if (p.dark) darkColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.card, onSurface = p.text, onBackground = p.text, surfaceContainerHigh = hi, surfaceContainer = hi, surfaceVariant = p.surface, outlineVariant = p.line)
   else lightColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.card, onSurface = p.text, onBackground = p.text, surfaceContainerHigh = hi, surfaceContainer = hi, surfaceVariant = p.surface, outlineVariant = p.line)

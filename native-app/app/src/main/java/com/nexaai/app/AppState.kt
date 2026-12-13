@@ -853,14 +853,14 @@ class AppState(val store: Store, private val app: Context) {
         }
         var round = 0; var emptyTries = 0
         val seeQueue = mutableListOf<String>()
-        val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false
+        val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false; val touched = LinkedHashSet<String>()
         while (round++ < 16) {
           drainSteer(rn, msgs, sb)
           rn.activity = "Thinking"
           val ri = rn.trace.size; val rTitle = rn.activity!!; rn.trace.add(Step("think", rTitle, "", "run")); syncTrace(rn)
           val rt = StringBuilder(); val sbLen = sb.length
           val calls = withContext(Dispatchers.IO) {
-            Router.stream(store.providers, model, effort, msgs, tools, { rt.setLength(0); sb.setLength(sbLen); val s0 = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s0) } }) { d ->
+            Router.stream(store.providers, model, effort, msgs, tools, { rt.setLength(0); sb.setLength(sbLen); val s0 = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s0) } }, { n, partial -> LiveWrite.feed(rn, n, partial) }) { d ->
               rt.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s) }
             }
           }
@@ -874,10 +874,13 @@ class AppState(val store: Store, private val app: Context) {
           val tc = JSONArray()
           calls.forEach { tc.put(JSONObject().put("id", it.id).put("type", "function").put("function", JSONObject().put("name", it.name).put("arguments", it.args.ifBlank { "{}" }))) }
           msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString()).put("tool_calls", tc))
+          rn.liveName = ""; rn.liveText = ""
           for (call in calls) {
             val hit = map[call.name]
             var result: String
-            if (call.name == "render" || (call.name == "shell_run" && runWhere == 2 && ghToken.isNotBlank())) { result = doRender(rn, if (call.name == "render") call.args else JSONObject().put("script", (try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")).toString(), sb) }
+            if (call.args.isNotBlank() && try { JSONObject(call.args); false } catch (e: Exception) { true }) {
+              result = "Your ${call.name} call was cut off before it finished, so nothing was changed. It was too long for one message. Do it in smaller steps: create the file with the first part, then add the next parts one at a time with files_edit or by appending. Keep each step short."
+            } else if (call.name == "render" || (call.name == "shell_run" && runWhere == 2 && ghToken.isNotBlank())) { result = doRender(rn, if (call.name == "render") call.args else JSONObject().put("script", (try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")).toString(), sb) }
             else if (call.name == "ask_user" || call.name == "save_skill" || call.name == "run_agents" || call.name == "view_image" || call.name == "memory_search" || call.name == "memory_save" || call.name == "use_skill" || call.name == "plan_tasks" || call.name == "task_done" || call.name == "run_team") {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val ti = rn.trace.size; rn.trace.add(Step("tool", Work.describe(call.name, args), "", "run")); syncTrace(rn)
@@ -913,7 +916,7 @@ class AppState(val store: Store, private val app: Context) {
               if (!ok) result = "The user did not allow this action."
               else { rn.activity = Work.describe(call.name, args); val ti = rn.trace.size; rn.trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(rn); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
               result = if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.call(call.name, args) } }
-              if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(rn, sb.toString()) } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(rn, s2) }; rn.trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(rn); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
+              if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(rn, sb.toString()) } }; if (call.name in Work.writers && !result.startsWith("That path") && !result.startsWith("Failed") && !result.startsWith("Error")) { try { val pf = Work.resolve(Work.outPath(args)); if (pf != null && pf.isFile) touched.add(Work.rel(pf)) } catch (e: Exception) { } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(rn, s2) }; rn.trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(rn); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
             } else if (hit == null) result = "That tool isn't available."
             else {
               val (c0, tl) = hit
@@ -939,6 +942,8 @@ class AppState(val store: Store, private val app: Context) {
             msgs.put(JSONObject().put("role", "user").put("content", parts)); seeQueue.clear()
           }
         }
+        // The person always gets the latest version of every file that was changed this turn, even when the model forgot to attach it.
+        run { val miss = touched.filter { !sb.contains("[[file:$it]]") }.take(5); if (miss.isNotEmpty()) { miss.forEach { sb.append("\n\n[[file:$it]]\n") }; val s3 = sb.toString(); withContext(Dispatchers.Main) { setLast(rn, s3) } } }
         if (!finished) {
           // The loop ended on tool use without a closing message. Ask once more, with no tools, so the reply never just stops.
           rn.activity = "Writing the answer"
@@ -988,4 +993,7 @@ class Run(val chatId: String) {
   val steer = java.util.concurrent.ConcurrentLinkedQueue<String>()
   var busy by mutableStateOf(true)
   var activity by mutableStateOf<String?>(null)
+  var liveName by mutableStateOf("")
+  var liveText by mutableStateOf("")
+  @Volatile var liveAt = 0L
 }

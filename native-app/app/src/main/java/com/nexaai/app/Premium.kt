@@ -1,5 +1,7 @@
 package com.nexaai.app
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
@@ -53,5 +55,102 @@ fun ActionRow(icon: String, title: String, sub: String = "", danger: Boolean = f
       if (sub.isNotBlank()) Text(sub, color = p.muted, style = Type.caption, modifier = Modifier.padding(top = 2.dp))
     }
     if (trailing != null) { Spacer(Modifier.width(Sp.s)); trailing() } else if (onClick != null) Lucide("chevron-right", p.muted, 18.dp)
+  }
+}
+
+/** Reads the file Nexa is writing out of a tool call that is still arriving, so the person can watch it appear. */
+object LiveWrite {
+  private fun unescape(s: String): String {
+    val o = StringBuilder(); var i = 0
+    while (i < s.length) {
+      val c = s[i]
+      if (c == '\\' && i + 1 < s.length) {
+        when (val n = s[i + 1]) {
+          'n' -> { o.append('\n'); i += 2 }; 't' -> { o.append('\t'); i += 2 }; 'r' -> { i += 2 }
+          'u' -> { if (i + 5 < s.length) { o.append(s.substring(i + 2, i + 6).toIntOrNull(16)?.toChar() ?: '?'); i += 6 } else i = s.length }
+          else -> { o.append(n); i += 2 }
+        }
+      } else if (c == '"') break else { o.append(c); i++ }
+    }
+    return o.toString()
+  }
+
+  fun feed(rn: Run, tool: String, partial: String) {
+    if (tool != "files_write" && tool != "files_edit") return
+    val now = System.currentTimeMillis()
+    if (now - rn.liveAt < 150) return
+    rn.liveAt = now
+    val path = Regex("\"path\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(partial)?.groupValues?.get(1).orEmpty()
+    val key = if (tool == "files_write") "\"content\"" else "\"replace\""
+    val at = partial.indexOf(key); if (at < 0) return
+    val q = partial.indexOf('"', partial.indexOf(':', at + key.length) + 1); if (q < 0) return
+    rn.liveName = path.ifBlank { "file" }
+    rn.liveText = unescape(partial.substring(q + 1))
+  }
+}
+
+/** The file being written right now, shown as it grows. */
+@Composable
+fun LiveWriteCard(rn: Run?) {
+  val p = LocalPal.current
+  if (rn == null || rn.liveText.isEmpty()) return
+  val lines = rn.liveText.lines()
+  val shown = lines.takeLast(14).joinToString("\n")
+  Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(rs(24)).background(lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.06f)).animateContentSize(androidx.compose.animation.core.tween(200, easing = NxEase)).padding(Sp.m)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Lucide("pencil", p.muted, 16.dp); Spacer(Modifier.width(8.dp))
+      Text("Writing " + rn.liveName.takeLast(40), color = p.text, style = Type.secondary, modifier = Modifier.weight(1f))
+      Text("${lines.size} lines", color = p.muted, style = Type.caption)
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(shown, color = p.muted, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 14)
+  }
+}
+
+/**
+ * The chat title. It appears letter by letter, left to right, in a wave. There are 30 different motions
+ * (6 ways to arrive times 5 kinds of wave) and a new one is picked at random each time a title shows up.
+ */
+@Composable
+fun WavyTitle(text: String) {
+  val p = LocalPal.current
+  val full = text.trim()
+  val shown = if (full.length > 30) full.take(29).trimEnd() + "…" else full
+  val variant = androidx.compose.runtime.remember(full) { java.util.Random().nextInt(30) }
+  val t = androidx.compose.runtime.remember(full) { androidx.compose.animation.core.Animatable(0f) }
+  val stagger = 0.045f; val dur = 0.5f
+  val total = (shown.length - 1).coerceAtLeast(0) * stagger + dur
+  androidx.compose.runtime.LaunchedEffect(full) { t.animateTo(total, androidx.compose.animation.core.tween((total * 1000f).toInt() + 200, easing = androidx.compose.animation.core.LinearEasing)) }
+  if (t.value >= total) {
+    Text(full, color = p.text, style = Type.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    return
+  }
+  val move = variant % 6; val wave = variant / 6
+  Row(Modifier.clipToBounds()) {
+    shown.forEachIndexed { i, ch ->
+      Text(ch.toString(), color = p.text, style = Type.title, maxLines = 1, softWrap = false, modifier = Modifier.graphicsLayer {
+        val raw = ((t.value - i * stagger) / dur).coerceIn(0f, 1f)
+        val e = 1f - (1f - raw) * (1f - raw) * (1f - raw)
+        val rest = 1f - e
+        val w = Math.sin((i * 0.9f + raw * 7f).toDouble()).toFloat()
+        var a = raw.coerceAtMost(1f) * 1.4f; var tx = 0f; var ty = 0f; var sc = 1f; var rot = 0f
+        when (move) {
+          0 -> ty = 16.dp.toPx() * rest
+          1 -> ty = -16.dp.toPx() * rest
+          2 -> tx = -22.dp.toPx() * rest
+          3 -> sc = 0.2f + 0.8f * e + 0.18f * Math.sin(raw * Math.PI).toFloat()
+          4 -> { rot = -40f * rest; ty = 6.dp.toPx() * rest }
+          else -> { a = raw * 1.6f }
+        }
+        when (wave) {
+          0 -> ty += w * 9.dp.toPx() * rest
+          1 -> { ty += w * 13.dp.toPx() * rest; tx += w * 4.dp.toPx() * rest }
+          2 -> sc *= 1f + w * 0.35f * rest
+          3 -> rot += w * 28f * rest
+          else -> { sc *= 1f + 0.25f * Math.sin(raw * Math.PI).toFloat() }
+        }
+        alpha = a.coerceIn(0f, 1f); translationX = tx; translationY = ty; scaleX = sc; scaleY = sc; rotationZ = rot
+      })
+    }
   }
 }

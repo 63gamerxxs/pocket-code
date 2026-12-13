@@ -75,7 +75,7 @@ object Router {
    * it refreshes from the engine, waits a moment and goes round again (up to 4 passes) instead of giving up, so a provider that
    * ran dry never shows the "add a key" message while others still work.
    */
-  suspend fun stream(list: List<Provider>, model: String, effort: String, msgs: org.json.JSONArray, tools: org.json.JSONArray?, onReset: () -> Unit = {}, onDelta: (String) -> Unit): List<Api.ToolCall> {
+  suspend fun stream(list: List<Provider>, model: String, effort: String, msgs: org.json.JSONArray, tools: org.json.JSONArray?, onReset: () -> Unit = {}, onTool: ((String, String) -> Unit)? = null, onDelta: (String) -> Unit): List<Api.ToolCall> {
     val usable = list.filter { it.on && (it.key.isNotEmpty() || it.id == "freellm") }
     if (usable.isEmpty()) throw NoProvider()
     var last: Exception? = null
@@ -86,8 +86,8 @@ object Router {
       for (p in cands) {
         var started = false
         try {
-          val r = try { Api.stream(p.base, p.key, model.ifBlank { p.model }, effort, msgs, tools) { started = true; onDelta(it) } }
-          catch (e: Api.Http) { if (!started && (e.code == 400 || e.code == 404) && model.isNotBlank() && model != "auto" && p.id == "freellm") Api.stream(p.base, p.key, "auto", effort, msgs, tools) { started = true; onDelta(it) } else throw e }
+          val r = try { Api.stream(p.base, p.key, model.ifBlank { p.model }, effort, msgs, tools, onTool) { started = true; onDelta(it) } }
+          catch (e: Api.Http) { if (!started && (e.code == 400 || e.code == 404) && model.isNotBlank() && model != "auto" && p.id == "freellm") Api.stream(p.base, p.key, "auto", effort, msgs, tools, onTool) { started = true; onDelta(it) } else throw e }
           rest.remove(p.id); return r }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) {

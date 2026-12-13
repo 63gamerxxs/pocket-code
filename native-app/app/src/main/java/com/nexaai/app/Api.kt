@@ -22,7 +22,7 @@ object Api {
   private class Acc(var id: String = "", var name: String = "", val args: StringBuilder = StringBuilder())
 
   /** Streams a chat completion. Text goes to onDelta as it arrives. Returns any tool calls the model asked for. */
-  suspend fun stream(base: String, key: String, model: String, effort: String, msgs: JSONArray, tools: JSONArray?, onDelta: (String) -> Unit) =
+  suspend fun stream(base: String, key: String, model: String, effort: String, msgs: JSONArray, tools: JSONArray?, onTool: ((String, String) -> Unit)? = null, onDelta: (String) -> Unit) =
     suspendCancellableCoroutine<List<ToolCall>> { cont ->
       val bj = JSONObject().put("model", model).put("stream", true).put("messages", msgs)
       if (effort != "auto") bj.put("reasoning_effort", effort)
@@ -56,6 +56,7 @@ object Api {
                   val fn = tc.optJSONObject("function") ?: continue
                   fn.optString("name").takeIf { it.isNotEmpty() }?.let { a.name = it }
                   a.args.append(fn.optString("arguments", ""))
+                  if (onTool != null && a.name.isNotEmpty()) try { onTool(a.name, a.args.toString()) } catch (e: Exception) { }
                 }
               }
               if (cont.isActive) cont.resume(acc.entries.filter { it.value.name.isNotEmpty() }.map { ToolCall(it.value.id.ifEmpty { "call_${it.key}" }, it.value.name, it.value.args.toString()) })
