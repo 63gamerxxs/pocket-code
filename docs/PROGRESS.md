@@ -114,3 +114,22 @@ Build: run 48699536455 green.
 - Premium pass: spacing scale (Sp), SectionTitle/GroupCard/ActionRow components, Settings Theme/Models/Profile rebuilt as grouped cards, Discover cards on the 24/12 concentric rule, composer outer radius 32 with round 44dp buttons (32 - 10 = 22).
 - Parallel chats: one Run per chat (own job, trace, steer queue, activity). Messages in another chat start their own run. Dialogs are shown one at a time. Tool calls switch the workspace root under a lock, so shell and file tools from different chats take turns.
 - Compile-verified only. Not run on a device.
+
+## Dec 12-13 evening batch (compile-verified only, never run on a device)
+
+COMPLETED
+- Reliability: a reply that fails mid-stream now retries on the next provider instead of ending with "Stopped early"; a stalled stream gives up after 90 s; a tool call that arrives cut off (too long) is refused with a message telling the model to write in smaller parts; files_write has append mode.
+- Crash guard for Compose "ActiveParent with no focused child" (only that error is swallowed).
+- Start-up: the name check no longer blocks the first screen (local checks first, model check runs in the background, 8 s limit).
+- Logo: dot eyes; eyes roam while Nexa works.
+- Learning: Mind.kt (curated sites per language, hardware, security, 3D, etc.), `learn` tool, always-on guide for thinking, learning, file organisation, testing, creation, rights.
+- Check own work: `preview_page` (hidden WebView, screenshot + console errors), `audio_info` (WAV analysis), live view of a file while it is being written, latest changed files always attached.
+- Publish: `publish_site` (GitHub Pages on the user's own account, always asks, refuses secrets).
+- Legal: new Acceptable Use and Copyright/Takedown pages, expanded Terms (responsibility, no tracking, indemnity), full-screen legal pages with numbered sections.
+- UI: type scale (Type + NexaTypography), animated theme switch, Assistant UI rebuilt, popup-style animated + menu, 30-variant wavy chat title, fixed-height search box, Tools popup removed (top-right button is now Incognito), Settings got Extend and Alerts tabs, Skills & plugins full screen with Connectors / Skills / Plugins categories, multiple skill chips, edit message, live model list.
+
+NOT DONE / HONEST NOTES
+- Nothing has been run on a device.
+- App icon eyes (launcher PNG) not redrawn.
+- Responsive audit is partial (name, gate and legal screens scroll; other screens already scrolled).
+- `preview_page`, `publish_site`, `audio_info` untested on a device.

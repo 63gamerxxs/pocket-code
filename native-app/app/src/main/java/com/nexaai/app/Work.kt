@@ -113,7 +113,7 @@ object Work {
     "file_info" -> "Identify ${a.optString("path")}"
     "plan_tasks" -> "Write the task list"
     "task_done" -> "Finish task ${a.optInt("number")}"
-    "run_team" -> "Team review"
+    "run_team" -> "Checking the work"
     "files_write" -> "Write ${a.optString("path")}"
     "shell_run" -> "Run: ${a.optString("command").take(120)}"
     "files_read" -> "Read ${a.optString("path")}"

@@ -74,6 +74,7 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
   val groups = remember(steps.size, steps.lastOrNull()?.state, steps.lastOrNull()?.detail?.length) { groupSteps(steps) }
   val plan = planOf(steps)
+  val uri = androidx.compose.ui.platform.LocalUriHandler.current
   val openSet = remember { mutableStateMapOf<Int, Boolean>() }
   LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     if (plan.isNotEmpty()) item {
@@ -81,8 +82,8 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
         Text("Tasks", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         plan.forEach { (done, t) ->
           Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Dot(if (done) 2 else 0, 0, 22); Spacer(Modifier.width(12.dp))
-            Text(t, color = if (done) p.muted else p.text, fontSize = 15.sp, lineHeight = 21.sp)
+            Dot(if (done || !live) 2 else 0, 0, 22); Spacer(Modifier.width(12.dp))
+            Text(t, color = if (done || !live) p.muted else p.text, fontSize = 15.sp, lineHeight = 21.sp)
           }
         }
       }
@@ -123,7 +124,7 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
     }
     if (hosts.isNotEmpty()) item {
       Spacer(Modifier.height(10.dp)); Text("Sites used", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
-      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { hosts.forEach { h -> Text(h, color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.08f)).padding(horizontal = 12.dp, vertical = 7.dp)) } }
+      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { hosts.forEach { h -> Row(Modifier.clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.08f)).pressable { try { uri.openUri("https://" + h.removePrefix("https://").removePrefix("http://")) } catch (e: Exception) { } }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Text(h, color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("external-link", p.muted, 13.dp) } } }
     }
   }
 }

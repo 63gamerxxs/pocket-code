@@ -120,10 +120,35 @@ fun Pill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
+/** A legal or help document, opened full screen like a real app's own page: numbered sections, readable type, back arrow. */
 @Composable
 fun DocDialog(title: String, body: String, onClose: () -> Unit) {
-  AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClose) { Text("Close") } },
-    title = { Text(title) }, text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(body, fontSize = 14.sp, lineHeight = 21.sp) } })
+  androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val p = LocalPal.current
+    val sections = remember(body) { body.trim().split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }.map { it.lines().first().trim() to it.lines().drop(1).map { l -> l.trim() }.filter { l -> l.isNotEmpty() } } }
+    val numbered = title != "Credits and licences"
+    Column(Modifier.fillMaxSize().background(p.bg).statusBarsPadding().navigationBarsPadding()) {
+      Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClose) { Lucide("arrow-left", p.text, 24.dp) }
+        Text(title, color = p.text, style = Type.title, modifier = Modifier.weight(1f), maxLines = 1)
+      }
+      Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Text(title, color = p.text, style = Type.display)
+        Text("Nexa  ·  Version 4  ·  Effective " + POLICY_DATE, color = p.muted, style = Type.caption, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
+        sections.forEachIndexed { n, (h, lines) ->
+          if (lines.isEmpty() && n == 0) { Text(h, color = p.text, style = Type.body, modifier = Modifier.padding(top = 12.dp)) }
+          else {
+            Text((if (numbered) "${n + 1}.  " else "") + h, color = p.text, style = Type.title, modifier = Modifier.padding(top = 26.dp, bottom = 8.dp))
+            lines.forEach { l -> Text(l, color = p.muted, style = Type.body.copy(lineHeight = 25.sp), modifier = Modifier.padding(bottom = 8.dp)) }
+          }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("Questions about this page: 63gamerxd@gmail.com", color = p.muted, style = Type.caption)
+        Spacer(Modifier.height(40.dp))
+      }
+    }
+  }
 }
 
 @Composable
@@ -454,7 +479,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
           }
         }
         hits.forEach { s ->
-          Column(Modifier.fillMaxWidth().pressable { st.slash = s; text = "" }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+          Column(Modifier.fillMaxWidth().pressable { if (st.slashes.none { it.id == s.id }) st.slashes.add(s); text = "" }.padding(horizontal = 16.dp, vertical = 10.dp)) {
             Text("/" + s.id, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             if (s.desc.isNotBlank()) Text(s.desc, color = p.muted, fontSize = 13.sp, maxLines = 1)
           }
@@ -465,14 +490,14 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     var picker by remember { mutableStateOf(false) }
     var effMenu by remember { mutableStateOf(false) }
     if (picker) AlertDialog(onDismissRequest = { picker = false }, title = { Text("Model") }, text = { ModelPicker(st) }, confirmButton = { TextButton({ picker = false }) { Text("Done") } })
-    if (st.pending.isNotEmpty() || st.slash != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      st.slash?.let { s -> Text("/" + s.id + "  ×", color = p.onAccent, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.slash = null }.padding(horizontal = 14.dp, vertical = 8.dp)) }
+    if (st.pending.isNotEmpty() || st.slashes.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      st.slashes.toList().forEach { s -> Row(Modifier.clip(rs(40)).background(p.accent).pressable { st.slashes.remove(s) }.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("/" + s.id, color = p.onAccent, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("x", p.onAccent, 14.dp) } }
       st.pending.toList().forEach { f ->
         val bmp = remember(f) { f.dataUrl?.let { u -> try { val by = android.util.Base64.decode(u.substringAfter(","), android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size)?.asImageBitmap() } catch (e: Exception) { null } } }
         if (bmp != null) Box(Modifier.size(76.dp).clip(rs(16))) {
           Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
           Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp).clip(rs(24)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).pressable { st.pending.remove(f) }, contentAlignment = Alignment.Center) { Lucide("x", androidx.compose.ui.graphics.Color.White, 14.dp) }
-        } else Text(f.name.take(22) + "  ×", color = p.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { st.pending.remove(f) }.padding(horizontal = 14.dp, vertical = 8.dp))
+        } else Row(Modifier.clip(rs(40)).background(p.surface).pressable { st.pending.remove(f) }.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text(f.name.take(22), color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("x", p.muted, 14.dp) })
       }
     }
     val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
@@ -1133,8 +1158,6 @@ fun FileCard(path: String) {
     }
     Spacer(Modifier.width(10.dp))
     Box(Modifier.size(42.dp).clip(rs(40)).background(p.surface).pressable { saved = Downloads.save(ctx, f) }, contentAlignment = Alignment.Center) { Lucide("download", p.text, 20.dp) }
-    Spacer(Modifier.width(8.dp))
-    Box(Modifier.size(42.dp).clip(rs(40)).background(p.surface).pressable { Downloads.share(ctx, f) }, contentAlignment = Alignment.Center) { Lucide("share", p.text, 20.dp) }
   }
 }
 
