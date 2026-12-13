@@ -176,7 +176,7 @@ fun InstallOverlay(st: AppState) {
   val ins = st.install
   var last by remember { mutableStateOf<Install?>(null) }
   if (ins != null) last = ins
-  AnimatedVisibility(ins != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(260))) {
+  AnimatedVisibility(ins != null, enter = expandVertically(tween(260)) + fadeIn(tween(200)), exit = shrinkVertically(tween(260)) + fadeOut(tween(200))) {
     val i = last ?: return@AnimatedVisibility
     val prog by animateFloatAsState(i.progress, tween(520, easing = NxEase), label = "prog")
     val pop = remember { Animatable(0.9f) }

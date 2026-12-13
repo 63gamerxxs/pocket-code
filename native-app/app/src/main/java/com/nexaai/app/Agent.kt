@@ -62,7 +62,7 @@ object MemoryTools {
     }
     return hits.sortedByDescending { it.first }.take(6).joinToString("\n") { "- " + it.second }
   }
-  private val factWords = Regex("(?i)\\b(my name is|i am|i'm|i live|i work|i like|i love|i hate|i prefer|i use|i have|i want|i need|my [a-z ]{2,24} is|remember|from now on|always|never|call me|i study|i speak)\\b")
+  private val factWords = Regex("(?i)\\b(my name is|i prefer|remember that|remember this|from now on|always (?:use|reply|answer|write|call)|never (?:use|reply|answer|write)|call me|you are my|act as|be my|the spec is|requirements?:|the project is)\\b")
   /** Sentences in the person's own message that state something lasting about them. */
   fun facts(text: String): List<String> =
     text.split(Regex("(?<=[.!?\\n])\\s+")).map { it.trim() }.filter { it.length in 12..300 && !it.endsWith("?") && factWords.containsMatchIn(it) && !it.contains("http") }.take(4)

@@ -85,6 +85,26 @@ class AppState(val store: Store, private val app: Context) {
   }
   fun ghSignOut() { store.ghToken = ""; store.ghUser = ""; ghToken = ""; ghUser = ""; ghDialog = false; notice = "Disconnected from GitHub" }
 
+  /** Takes anything a person would paste to install a tool (npx, npm, uv, pip, a GitHub name or a link), finds the package and its source repository, and adds it. */
+  fun addCommand(input: String) {
+    val t = input.trim(); if (t.isEmpty()) return
+    val gh = Regex("(?:https?://github\\.com/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?/?").matchEntire(t)
+    if (gh != null && !t.startsWith("@")) { installRepo(gh.groupValues[1], gh.groupValues[2], "", gh.groupValues[2]); return }
+    if (t.startsWith("https://")) { val h = t.substringAfter("://").substringBefore('/'); addConn(h, t, h); return }
+    val tk = t.split(Regex("\\s+")); val first = tk[0].lowercase()
+    val npmLike = first in setOf("npx", "npm", "pnpm", "yarn", "bunx", "bun")
+    val skip = setOf("npx", "npm", "pnpm", "yarn", "bunx", "bun", "i", "install", "add", "dlx", "exec", "uv", "uvx", "tool", "pip", "pip3", "pipx", "run", "global")
+    var pkg = tk.firstOrNull { !it.startsWith("-") && it.lowercase() !in skip } ?: tk.last()
+    val at = pkg.lastIndexOf('@'); if (at > 0) pkg = pkg.substring(0, at)
+    pkg = pkg.substringBefore("==").substringBefore(">=")
+    scope.launch {
+      val mgr = if (npmLike) "npm" else "pip"
+      val meta = withContext(Dispatchers.IO) { try { Gh.get(if (mgr == "npm") "https://registry.npmjs.org/$pkg" else "https://pypi.org/pypi/${pkg.substringBefore('[')}/json", "application/json") } catch (e: Exception) { null } }
+      val m = meta?.let { Regex("github\\.com[/:]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git|[\"/#?])").find(it) }
+      val repo = m?.let { it.groupValues[1] + "/" + it.groupValues[2] }
+      addCliPlugin(mgr, pkg, repo, if (repo != null) "" else null)
+    }
+  }
   fun addCliPlugin(mgr: String, pkg: String, repo: String?, root: String?) {
     val name = pkg.trim()
     if (!Regex("[A-Za-z0-9._@/\\-\\[\\],]{1,80}").matches(name)) { notice = "That isn't a valid package name"; return }
@@ -819,6 +839,7 @@ class AppState(val store: Store, private val app: Context) {
         else -> ""
       }
     }
+    if (Regex("(?i)^\\s*(npx|npm\\s+(i|install)|pnpm\\s+(add|dlx)|uvx?\\s+(tool\\s+install|run)?|pip3?\\s+install|pipx\\s+install|bunx)\\s+\\S+").containsMatchIn(text.lines().first())) addCommand(text.lines().first())
     editBackup = null
     if (!incognito) store.sent = store.sent + 1
     val imgs = files.filter { it.dataUrl != null }
@@ -874,7 +895,7 @@ class AppState(val store: Store, private val app: Context) {
         }
         var round = 0; var emptyTries = 0
         val seeQueue = mutableListOf<String>()
-        val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false; val touched = LinkedHashSet<String>()
+        val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false; val touched = LinkedHashSet<String>(); var nudged = false
         while (round++ < 16) {
           drainSteer(rn, msgs, sb)
           rn.activity = "Thinking"
@@ -889,6 +910,12 @@ class AppState(val store: Store, private val app: Context) {
             rn.trace.removeAt(ri); syncTrace(rn)
             if (rt.isBlank() && rn.steer.isEmpty() && sb.isBlank()) { if (emptyTries++ < 2) { round--; kotlinx.coroutines.delay(800L * emptyTries); continue } else throw java.io.IOException("The model sent back an empty reply three times in a row.") }
             if (rn.steer.isNotEmpty() && round < 16) { msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString())); if (sb.isNotEmpty()) sb.append("\n\n"); continue }
+            if (!nudged && touched.isEmpty() && Regex("(?i)\\b(created|saved|generated|built|finished|made|wrote|written)\\b.{0,50}\\b(file|image|png|jpg|svg|document|presentation|spreadsheet|zip|page|app)\\b").containsMatchIn(rt)) {
+              nudged = true; sb.setLength(sbLen)
+              msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString()))
+              msgs.put(JSONObject().put("role", "user").put("content", "System check: no tool has written or changed a file in this turn, so nothing you described exists yet. Do the real work now with the tools, check the file exists, then answer. If nothing needed a file, say that plainly instead."))
+              continue
+            }
             finished = true; if (!incognito) store.replies = store.replies + 1; break
           }
           rn.trace[ri] = Step("think", rTitle, rt.toString().trim().take(3000), "ok"); syncTrace(rn)
@@ -925,7 +952,7 @@ class AppState(val store: Store, private val app: Context) {
                 }
                 "run_team" -> runTeam(args)
                 "view_image" -> viewImage(args.optString("source"), seeQueue)
-                "memory_search" -> if (!memOn || incognito) "Memory is off." else MemoryTools.search(memory, args.optString("query")) + MemoryTools.recall(chats, args.optString("query")).let { if (it.isBlank()) "" else "\n\nFrom earlier chats:\n$it" }
+                "memory_search" -> if (!memOn || incognito) "Memory is off." else MemoryTools.search(memory, args.optString("query")) + MemoryTools.recall(if (current.project.isBlank()) emptyList() else chats.filter { it.project == current.project && it.id != current.id }, args.optString("query")).let { if (it.isBlank()) "" else "\n\nFrom earlier chats:\n$it" }
                 else -> if (!memOn || incognito) "Memory is off, nothing saved." else { val n = MemoryTools.add(memory, args.optString("note")); if (n == null) "Nothing to save." else { saveMemory(n); "Saved." } }
               }
               rn.trace[ti] = Step("tool", Work.describe(call.name, args), (args.toString().take(400) + "\n\n" + result).take(1500), "ok"); syncTrace(rn)

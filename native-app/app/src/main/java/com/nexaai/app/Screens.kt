@@ -677,7 +677,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
       IconButton({ save(); back() }) { Lucide("x", p.text, 24.dp) }
     }
     Spacer(Modifier.height(12.dp))
-    AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { tab -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (tab) {
+    AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { page -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (tab) {
       -1 -> {
         GroupCard {
           ActionRow("palette", "Appearance", "Theme, text, haptics and full screen") { tab = 0 }
@@ -1460,20 +1460,16 @@ fun RenderChoice(st: AppState, req: RenderReq) {
 fun CliPlugins(st: AppState) {
   val p = LocalPal.current
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-  var mgr by remember { mutableStateOf("pip") }
-  var pkg by remember { mutableStateOf("") }
-  Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(rs(16)).background(p.surface).padding(14.dp)) {
-    Text("CLI plugins", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-    Text("Command-line tools can't run on a phone. Nexa runs them on GitHub when you approve each run, and follows the plugin's own instructions to use them.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("pip", mgr == "pip") { mgr = "pip" }; Chip("npm", mgr == "npm") { mgr = "npm" } }
-    Spacer(Modifier.height(10.dp))
+  var cmd by remember { mutableStateOf("") }
+  Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(rs(24)).background(p.surface).padding(Sp.l)) {
+    Text("Add from a command", color = p.text, style = Type.title)
+    Text("Paste what the tool's page tells you to run: npx, npm, uv, pip, a GitHub name or a link. Nexa finds the package and its source, then adds its skills. Tools that need a computer run on GitHub when you approve.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
     Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.surface, tone, 0.1f)).padding(horizontal = 16.dp, vertical = 12.dp)) {
-      if (pkg.isEmpty()) Text("Package name, for example graphifyy", color = p.muted, fontSize = 14.sp)
-      androidx.compose.foundation.text.BasicTextField(pkg, { pkg = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text), modifier = Modifier.fillMaxWidth())
+      if (cmd.isEmpty()) Text("uv tool install graphifyy", color = p.muted, fontSize = 14.sp)
+      androidx.compose.foundation.text.BasicTextField(cmd, { cmd = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 14.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text), modifier = Modifier.fillMaxWidth())
     }
     Spacer(Modifier.height(10.dp))
-    Pill("Add package") { st.addCliPlugin(mgr, pkg, null, null); pkg = "" }
-    TextButton({ st.addCliPlugin("pip", "graphifyy", "safishamsi/graphify", "skills/graphify") }, Modifier.fillMaxWidth()) { Text("Add graphify (knowledge graphs for code and docs)", color = p.text, fontSize = 14.sp) }
+    Pill("Add") { st.addCommand(cmd); cmd = "" }
   }
 }
 

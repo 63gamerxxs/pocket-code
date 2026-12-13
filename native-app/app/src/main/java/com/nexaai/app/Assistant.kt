@@ -278,7 +278,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
           Box(Modifier.size(42.dp).clip(rs(40)).background(if (typed.isNotBlank()) p.accent else p.muted.copy(alpha = 0.35f)).pressable { go(typed, false) }, contentAlignment = Alignment.Center) { Lucide("arrow-up", p.onAccent, 20.dp) }
         }
       }
-      androidx.compose.animation.AnimatedVisibility(mode != "idle", enter = androidx.compose.animation.fadeIn(tween(200)), exit = androidx.compose.animation.fadeOut(tween(160))) {
+      androidx.compose.animation.AnimatedVisibility(mode != "idle", enter = androidx.compose.animation.expandVertically(tween(260)) + androidx.compose.animation.fadeIn(tween(200)), exit = androidx.compose.animation.shrinkVertically(tween(240)) + androidx.compose.animation.fadeOut(tween(160))) {
         Text(when (mode) { "listening" -> "Listening"; "thinking" -> (st.activity ?: "Thinking"); else -> "Speaking" }, color = Color.White.copy(alpha = 0.85f), style = Type.secondary, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
       }
       Row(Modifier.fillMaxWidth().clip(rs(40)).background(p.surface).then(dragMod).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {

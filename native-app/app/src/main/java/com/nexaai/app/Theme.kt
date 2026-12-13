@@ -92,9 +92,14 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
 fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier, roam: Boolean = false) {
   val lx = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
   val ly = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+  val eyeK = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+  val hop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
   if (roam) androidx.compose.runtime.LaunchedEffect(Unit) {
     val r = java.util.Random()
     while (true) {
+      // Moods: the eyes get smaller (thinking), bigger (surprised) or normal, and now and then Nexa hops on the spot.
+      launch { eyeK.animateTo(listOf(0.7f, 1f, 1f, 1.3f, 1.55f)[r.nextInt(5)], androidx.compose.animation.core.spring(0.6f, 300f)) }
+      if (r.nextInt(4) == 0) launch { hop.animateTo(1f, androidx.compose.animation.core.tween(150, easing = androidx.compose.animation.core.FastOutSlowInEasing)); hop.animateTo(0f, androidx.compose.animation.core.spring(0.45f, 420f)) }
       val tx = (r.nextFloat() * 2f - 1f); val ty = (r.nextFloat() * 2f - 1f)
       kotlinx.coroutines.coroutineScope {
         launch { lx.animateTo(tx, androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
@@ -103,13 +108,13 @@ fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier, roam: Boolean = false)
       kotlinx.coroutines.delay(260L + r.nextInt(520))
     }
   }
-  Canvas(modifier.size(size)) {
+  Canvas(modifier.size(size).graphicsLayer { translationY = -hop.value * this.size.height * 0.14f }) {
     val w = this.size.width
     drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE9E9F2), Color(0xFFB9B9C8)), center = Offset(w * 0.38f, w * 0.34f), radius = w * 0.75f), radius = w / 2f, center = Offset(w / 2f, w / 2f))
     val eye = Color(0xFF0E0E12)
     val dx = lx.value * w * 0.10f; val dy = ly.value * w * 0.08f
-    drawCircle(eye, radius = w * 0.065f, center = Offset(w * 0.36f + dx, w * 0.50f + dy))
-    drawCircle(eye, radius = w * 0.065f, center = Offset(w * 0.64f + dx, w * 0.50f + dy))
+    drawCircle(eye, radius = w * 0.065f * eyeK.value, center = Offset(w * 0.36f + dx, w * 0.50f + dy))
+    drawCircle(eye, radius = w * 0.065f * eyeK.value, center = Offset(w * 0.64f + dx, w * 0.50f + dy))
   }
 }
 
