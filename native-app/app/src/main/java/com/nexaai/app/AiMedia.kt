@@ -9,7 +9,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** Real pictures and videos from an AI model, when the person has added a key for one. If there is none, the model is told to use the internet instead. */
-object Media {
+object AiMedia {
   private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(180, TimeUnit.SECONDS).build()
 
   fun available(store: Store, kind: String): List<FlProv> = try {

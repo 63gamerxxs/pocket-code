@@ -156,7 +156,7 @@ object Work {
       "download_file" -> Fetch.download(a)
       "phone" -> Phone.run(base, a)
       "image_search" -> ImageSearch.run(a.optString("query"))
-      "make_media" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Media.generate(mediaStore, a.optString("kind"), a.optString("prompt"), f) }
+      "make_media" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; AiMedia.generate(mediaStore, a.optString("kind"), a.optString("prompt"), f) }
       "make_image" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.image(f, a) { r -> resolve(r, root) } }
       "make_chart" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.chart(f, a) }
       "make_spreadsheet" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; Studio.spreadsheet(f, a.optJSONArray("sheets") ?: JSONArray()) }
