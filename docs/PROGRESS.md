@@ -146,3 +146,9 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Discover > Custom lists five design skill repositories for one-tap adding. Design guidance added to Nexa's built-in guide.
 - Start screen: scrollable content, pinned Continue button, legal names in the checkbox sentence are tappable links.
 - Composer returns to its small size when the keyboard closes or the chat is tapped. Logos move everywhere in the app (not the launcher icon).
+
+## Dec 14 evening batch (CI compile only, not run on a device)
+- Keyboard trap: Back, Done and keyboard close drop focus in every text field.
+- Install from chat (`install_extension`, `list_extensions`), project board with claims, release and enforced blocking of writes to files another chat claimed.
+- Helper agents (`run_agents`) can read project files. Long chats (over 40 messages) send a digest of older messages plus the last 30.
+- Design taste memory replaces the old taste. Calm start screen is a preview switch in Appearance.

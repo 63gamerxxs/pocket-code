@@ -664,12 +664,20 @@ class AppState(val store: Store, private val app: Context) {
     try { val f = boardFile(pid); val t = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date()); f.appendText("- $t [$who] ${text.replace('\n', ' ').take(300)}\n"); if (f.length() > 40_000) f.writeText(f.readText().takeLast(20_000)) } catch (e: Exception) {}
   }
   private fun boardTail(pid: String, n: Int): String = try { val f = boardFile(pid); if (f.isFile) f.readText().takeLast(n) else "" } catch (e: Exception) { "" }
+  private fun chatTitle(rn: Run) = (chats.firstOrNull { it.id == rn.chatId } ?: current).title.ifBlank { "chat" }.take(30)
+  /** The line of whoever holds a claim on this path, if it is not this chat. */
+  private fun claimedByOther(pid: String, title: String, path: String): String? {
+    if (path.isBlank()) return null
+    val last = boardTail(pid, 20000).lines().lastOrNull { it.contains("CLAIM $path") || it.contains("RELEASE $path") } ?: return null
+    return if (last.contains("RELEASE $path") || last.contains("[$title")) null else last
+  }
   private fun projectBoard(rn: Run, a: JSONObject): String {
     val pid = pidOf(rn); if (pid.isBlank()) return "This chat is not in a project, so there is no shared board."
     val who = (chats.firstOrNull { it.id == rn.chatId } ?: current).title.ifBlank { "chat" }.take(30) + (a.optString("role").takeIf { it.isNotBlank() }?.let { " / " + it.take(30) } ?: "")
     return when (a.optString("action")) {
       "post" -> { boardPost(pid, who, a.optString("text")); "Posted." }
-      "claim" -> { val path = a.optString("path"); val cur = boardTail(pid, 20000); val other = cur.lines().lastOrNull { it.contains("CLAIM $path") && !it.contains("[$who]") }; if (other != null) "Already claimed: $other. Ask that chat to finish or pick another file." else { boardPost(pid, who, "CLAIM $path"); "Claimed $path." } }
+      "release" -> { boardPost(pid, who, "RELEASE " + a.optString("path")); "Released." }
+      "claim" -> { val path = a.optString("path"); val other = claimedByOther(pid, chatTitle(rn), path); if (other != null) "Already claimed: $other. Ask that chat to finish or pick another file." else { boardPost(pid, who, "CLAIM $path"); "Claimed $path." } }
       else -> boardTail(pid, 6000).ifBlank { "The board is empty." }
     }
   }
@@ -739,13 +747,28 @@ class AppState(val store: Store, private val app: Context) {
     val ctx = args.optString("context")
     val parts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.take(5)
     if (parts.isEmpty()) return "No tasks given."
+    val hp = projectOf(current)?.id.orEmpty()
+    val ht = JSONArray().also { a -> val all = Work.tools(); for (i in 0 until all.length()) { val o = all.getJSONObject(i); if (o.getJSONObject("function").getString("name") in helperTools) a.put(o) } }
     return kotlinx.coroutines.coroutineScope {
       parts.map { o -> async(Dispatchers.IO) {
         val role = o.optString("role", "Agent").ifBlank { "Agent" }
-        val m = JSONArray().put(JSONObject().put("role", "system").put("content", "You are the $role on a small team. Do only your part and reply with the finished result. No introduction. " + ctx.take(3000)))
+        val m = JSONArray().put(JSONObject().put("role", "system").put("content", "You are the $role on a small team. Do only your part and reply with the finished result. No introduction. You may read the project files with files_read, files_list and files_search (read only). " + ctx.take(3000)))
           .put(JSONObject().put("role", "user").put("content", o.optString("task").take(3000)))
         val out = StringBuilder()
-        try { Router.stream(store.providers, model, effort, m, null, { out.setLength(0) }) { out.append(it) }; "## $role\n" + out.toString().trim() } catch (e: CancellationException) { throw e } catch (e: Exception) { "## $role\nFailed: ${e.message}" }
+        try {
+          var r = 0
+          while (r++ < 5) {
+            out.setLength(0)
+            val calls = Router.stream(store.providers, model, effort, m, ht, { out.setLength(0) }) { out.append(it) }
+            if (calls.isEmpty()) break
+            val tc = JSONArray(); calls.forEach { c -> tc.put(JSONObject().put("id", c.id).put("type", "function").put("function", JSONObject().put("name", c.name).put("arguments", c.args.ifBlank { "{}" }))) }
+            m.put(JSONObject().put("role", "assistant").put("content", out.toString()).put("tool_calls", tc))
+            for (c in calls) {
+              val res = if (c.name !in helperTools) "Not allowed for helpers." else try { synchronized(Work) { Work.useProject(hp); Work.call(c.name, JSONObject(c.args.ifBlank { "{}" })) } } catch (e: Exception) { "Failed: " + (e.message ?: "error") }
+              m.put(JSONObject().put("role", "tool").put("tool_call_id", c.id).put("content", Safety.redact(res.take(6000), store.ghToken, store.vtKey)))
+            }
+          }
+          "## $role\n" + out.toString().trim() } catch (e: CancellationException) { throw e } catch (e: Exception) { "## $role\nFailed: ${e.message}" }
       } }.awaitAll().joinToString("\n\n")
     }
   }
@@ -952,7 +975,16 @@ class AppState(val store: Store, private val app: Context) {
       val sb = StringBuilder()
       try {
         val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt(forced, matched, t)))
+        // Long chats: older messages become a short digest so the chat keeps its plot and stays inside the model's limits.
+        val keepFrom = if (asked.msgs.size > 40) asked.msgs.size - 30 else 0
+        if (keepFrom > 0) {
+          val older = asked.msgs.take(keepFrom)
+          val asks = older.filter { it.role == "user" }.takeLast(25).joinToString("\n") { "- " + it.text.replace(Regex("\\[\\[[a-z]+:.+?]]"), "").replace("\n", " ").trim().take(150) }
+          val files = older.filter { it.role == "assistant" }.flatMap { m -> Regex("\\[\\[file:(.+?)]]").findAll(m.text).map { it.groupValues[1] }.toList() }.distinct().takeLast(30)
+          msgs.put(JSONObject().put("role", "system").put("content", "Earlier in this chat (condensed, ${older.size} messages). What the person asked, oldest first:\n$asks" + (if (files.isNotEmpty()) "\nFiles made or changed so far: " + files.joinToString(", ") else "") + "\nKeep following these goals and decisions. Do not redo finished work."))
+        }
         asked.msgs.forEachIndexed { i, m ->
+          if (i < keepFrom) return@forEachIndexed
           val o = JSONObject().put("role", m.role)
           if (i == asked.msgs.lastIndex && imgs.isNotEmpty()) {
             val parts = JSONArray().put(JSONObject().put("type", "text").put("text", (m.text.replace(Regex("\\[\\[img:.+?]]"), "").trim() + (if (i == asked.msgs.lastIndex) cmdNote else ""))))
@@ -1034,7 +1066,8 @@ class AppState(val store: Store, private val app: Context) {
               if (!ok) dialogLock.withLock { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
               if (!ok) result = "The user did not allow this action."
               else { rn.activity = Work.describe(call.name, args); val ti = rn.trace.size; rn.trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(rn); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
-              result = if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.call(call.name, args) } }
+              val blocked = if (call.name in Work.writers && pidOf(rn).isNotEmpty()) claimedByOther(pidOf(rn), chatTitle(rn), Work.outPath(args)) else null
+              result = if (blocked != null) "Blocked: another chat claimed ${Work.outPath(args)} ($blocked). Do not edit it. Post on the project board or pick another file." else if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.call(call.name, args) } }
               if (call.name in Work.writers && pidOf(rn).isNotEmpty()) boardPost(pidOf(rn), (chats.firstOrNull { it.id == rn.chatId } ?: current).title.take(30), "${call.name} ${Work.outPath(args)}"); if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(rn, sb.toString()) } }; if (call.name in Work.writers && !result.startsWith("That path") && !result.startsWith("Failed") && !result.startsWith("Error")) { try { val pf = Work.resolve(Work.outPath(args)); if (pf != null && pf.isFile) touched.add(Work.rel(pf)) } catch (e: Exception) { } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(rn, s2) }; rn.trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(rn); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
             } else if (hit == null) result = "That tool isn't available."
             else {
@@ -1100,6 +1133,7 @@ class AppState(val store: Store, private val app: Context) {
   }
 }
 
+private val helperTools = setOf("files_read", "files_list", "files_search")
 private val readOnlyTools = setOf("files_read", "files_list", "files_search")
 
 object Holder { var s: AppState? = null }
