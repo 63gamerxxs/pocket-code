@@ -100,7 +100,7 @@ fun WebPane(url: String, modifier: Modifier = Modifier, html: String? = null, ho
         override fun onCreateWindow(v: WebView, d: Boolean, u: Boolean, msg: android.os.Message): Boolean {
           val t = WebView(v.context)
           t.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(w: WebView, r: android.webkit.WebResourceRequest): Boolean { Browse.requests.add(r.url.toString()); Browse.openBrowser?.invoke(); w.post { w.destroy() }; return true }
+            override fun shouldOverrideUrlLoading(w: WebView, r: android.webkit.WebResourceRequest): Boolean { Holder.s?.askLink(r.url.toString()); w.post { w.destroy() }; return true }
           }
           (msg.obj as WebView.WebViewTransport).webView = t; msg.sendToTarget(); return true
         }
@@ -108,11 +108,11 @@ fun WebPane(url: String, modifier: Modifier = Modifier, html: String? = null, ho
       webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean {
           val sc = r.url.scheme ?: return false
-          if (sc == "mailto" || sc == "tel") { try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, r.url).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }; return true }
+          if (sc == "mailto" || sc == "tel") { Holder.s?.askLink(r.url.toString()); return true }
           if (sc != "http" && sc != "https") return false
           val h = r.url.host ?: return false
-          if (html != null && h != "preview.local") { Browse.requests.add(r.url.toString()); Browse.openBrowser?.invoke(); return true }
-          if (hosts != null && h !in hosts) { Browse.requests.add(r.url.toString()); Browse.openBrowser?.invoke(); return true }
+          if (html != null && h != "preview.local") { Holder.s?.askLink(r.url.toString()); return true }
+          if (hosts != null && h !in hosts) { Holder.s?.askLink(r.url.toString()); return true }
           return false
         }
         override fun onPageFinished(v: WebView, u: String?) {

@@ -52,7 +52,7 @@ fun RelatedLinks(trace: List<Step>) {
       Text("Related links", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
       Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         links.forEach { l ->
-          Column(Modifier.width(230.dp).clip(rs(20)).background(p.surface).pressable { Browse.requests.add(l.url); Browse.openBrowser?.invoke() }.padding(14.dp)) {
+          Column(Modifier.width(230.dp).clip(rs(20)).background(p.surface).pressable { Holder.s?.askLink(l.url) }.padding(14.dp)) {
             Text(l.host, color = p.muted, fontSize = 12.sp, maxLines = 1)
             Spacer(Modifier.height(4.dp))
             Text(l.title, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = 19.sp)

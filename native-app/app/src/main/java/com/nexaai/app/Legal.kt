@@ -92,6 +92,7 @@ The app
 Nexa includes open-source software under its own licences. The Nexa name, logo and design belong to the developer. Do not copy, resell or reverse engineer the app except as the law or those licences allow.
 
 Your responsibilities
+Nexa reads only public web pages, respects robots.txt where it can, limits how many pages it opens per task and lists its sources. You are responsible for how you use anything Nexa fetches, including copyright, site terms and the law. Check sources before you rely on or republish them.
 You are responsible for getting your own keys and for following the terms of every service you connect, including the AI providers, VirusTotal (whose free public API is for non-commercial use and has request limits), GitHub and GitHub Actions limits, copyright law, and anything Nexa's browser does for you. Nexa is an independent app. It is not affiliated with, endorsed by or sponsored by FreeLLMAPI, Meta, NVIDIA, Google, Alibaba, Mistral AI, OpenAI, Anthropic, VirusTotal, GitHub or the Model Context Protocol project.
 
 No warranty
@@ -227,11 +228,17 @@ The gateway runs on Node.js through nodejs-mobile, both under the MIT licence.
 Android, Kotlin and Jetpack Compose
 The app is written in Kotlin with Jetpack Compose and AndroidX libraries, under the Apache License 2.0.
 
+OkHttp
+Web requests use OkHttp by Square, under the Apache License 2.0.
+
 Lucide icons
 Icons are based on Lucide, under the ISC licence.
 
 Openverse
 Picture search uses Openverse. Each picture has its own creator and licence, which Nexa shows when it uses one.
+
+Licence texts
+The MIT, ISC and Apache 2.0 licence texts are published with each project at its repository. Contact 63gamerxd@gmail.com for a copy.
 
 Built with Llama
 Some models reachable through the providers are Llama models from Meta. Built with Llama. Llama is licensed under the applicable Meta Llama Community License. Copyright (c) Meta Platforms, Inc.

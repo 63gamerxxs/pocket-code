@@ -124,7 +124,7 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
     }
     if (hosts.isNotEmpty()) item {
       Spacer(Modifier.height(10.dp)); Text("Sites used", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
-      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { hosts.forEach { h -> Row(Modifier.clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.08f)).pressable { try { uri.openUri("https://" + h.removePrefix("https://").removePrefix("http://")) } catch (e: Exception) { } }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Text(h, color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("external-link", p.muted, 13.dp) } } }
+      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { hosts.forEach { h -> Row(Modifier.clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.08f)).pressable { Holder.s?.askLink("https://" + h.removePrefix("https://").removePrefix("http://")) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Text(h, color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("external-link", p.muted, 13.dp) } } }
     }
   }
 }

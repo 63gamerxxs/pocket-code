@@ -88,8 +88,8 @@ private fun inline(s: String, p: Pal): AnnotatedString = buildAnnotatedString {
     when {
       m.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groupValues[1]) }
       m.groups[2] != null -> { val st = length; withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)) { append(m.groupValues[2]) }; addStringAnnotation("code", "1", st, length) }
-      m.groups[3] != null -> withLink(LinkAnnotation.Clickable(m.groupValues[4], TextLinkStyles(SpanStyle(color = p.accent, textDecoration = TextDecoration.Underline))) { Browse.requests.add(m.groupValues[4]); Browse.openBrowser?.invoke() }) { append(m.groupValues[3]) }
-      m.groups[6] != null -> withLink(LinkAnnotation.Clickable(m.groupValues[6], TextLinkStyles(SpanStyle(color = p.accent, textDecoration = TextDecoration.Underline))) { Browse.requests.add(m.groupValues[6]); Browse.openBrowser?.invoke() }) { append(m.groupValues[6]) }
+      m.groups[3] != null -> withLink(LinkAnnotation.Clickable(m.groupValues[4], TextLinkStyles(SpanStyle(color = p.accent, textDecoration = TextDecoration.Underline))) { Holder.s?.askLink(m.groupValues[4]) }) { append(m.groupValues[3]) }
+      m.groups[6] != null -> withLink(LinkAnnotation.Clickable(m.groupValues[6], TextLinkStyles(SpanStyle(color = p.accent, textDecoration = TextDecoration.Underline))) { Holder.s?.askLink(m.groupValues[6]) }) { append(m.groupValues[6]) }
       else -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[5]) }
     }
     last = m.range.last + 1

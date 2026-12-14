@@ -27,7 +27,7 @@ object Phone {
       "dial" -> if (go(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(a.optString("number")))))) "The dialer is open with that number. Press call to place it." else "Couldn't open the dialer."
       "sms" -> if (go(ctx, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(a.optString("number")))).putExtra("sms_body", a.optString("text")))) "A message to that number is drafted. Press send to send it." else "Couldn't open messages."
       "navigate" -> if (go(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(a.optString("query")))))) "Opened maps for ${a.optString("query")}." else "No maps app found."
-      "open_url" -> { val u = a.optString("url"); Safety.privateBlock(u)?.let { return "Blocked: $it" }; if (go(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(u)))) "Opened the link." else "Couldn't open it." }
+      "open_url" -> { val u = a.optString("url"); Safety.privateBlock(u)?.let { return "Blocked: $it" }; Safety.publicOnlyLink(u)?.let { return "Blocked: $it" }; val st = Holder.s ?: return "Couldn't ask the person."; android.os.Handler(android.os.Looper.getMainLooper()).post { st.askLink(u) }; "Asked the person to confirm opening the link. It opens only if they agree." }
       "search" -> if (go(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(a.optString("query")))))) "Opened a search." else "Couldn't open the browser."
       "camera" -> if (go(ctx, Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))) "Camera opened." else "No camera app found."
       "event" -> {

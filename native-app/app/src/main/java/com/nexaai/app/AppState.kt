@@ -181,6 +181,20 @@ class AppState(val store: Store, private val app: Context) {
   val activity: String? get() = curRun?.activity
   var ask by mutableStateOf<AskReq?>(null)
   var choice by mutableStateOf<ChoiceReq?>(null)
+  /** Link waiting for the person's confirmation before it leaves the app or opens a page. */
+  var linkAsk by mutableStateOf<String?>(null)
+  fun hostOf(url: String): String = try { Uri.parse(url).host.orEmpty().lowercase() } catch (e: Exception) { "" }
+  fun askLink(url: String) {
+    val u = url.trim(); if (u.isEmpty()) return
+    val h = hostOf(u)
+    if (h.isNotEmpty() && (u.startsWith("http://") || u.startsWith("https://")) && flag("trust:$h", false)) { openLinkIn(u); return }
+    linkAsk = u
+  }
+  fun openLinkIn(url: String) { linkAsk = null; if (url.startsWith("http://") || url.startsWith("https://")) { Browse.requests.add(url); Browse.openBrowser?.invoke() } else openLinkOut(url) }
+  fun openLinkOut(url: String) {
+    linkAsk = null
+    try { app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { notice = "Nothing on this phone can open that" }
+  }
   var quota by mutableStateOf<Quota?>(null)
   var undo by mutableStateOf<(() -> Unit)?>(null)
   var undoFor by mutableStateOf("")
@@ -858,8 +872,8 @@ class AppState(val store: Store, private val app: Context) {
       }
     }
   }
-  private fun gen(rn: Run): Chat = chats.firstOrNull { it.id == rn.chatId } ?: current
-  private fun pidOf(rn: Run): String { val c = chats.firstOrNull { it.id == rn.chatId } ?: current; return if (projectOf(c) != null) c.project else "" }
+  private fun gen(rn: Run): Chat = chats.firstOrNull { it.id == rn.chatId } ?: (if (current.id == rn.chatId) current else Chat(id = rn.chatId))
+  private fun pidOf(rn: Run): String { val c = gen(rn); return if (projectOf(c) != null) c.project else "" }
   private fun putGen(n: Chat) { upsert(n); if (current.id == n.id) current = n }
   val busyHere get() = busy
   private fun syncTrace(rn: Run) {
@@ -909,6 +923,7 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   fun send(text: String) {
+    Browse.pages = 0
     val t = text.trim()
     val live = curRun
     if (live != null && live.busy) {

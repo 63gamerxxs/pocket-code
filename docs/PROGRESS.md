@@ -158,3 +158,12 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Corners: cards 8 to 16 dp, buttons and chips 14 dp, circles unchanged (`nexaRadius`).
 - Cards use a hairline border instead of a tonal fill. Section labels are monospace.
 - Type scale: display 30, title 18, body 15, secondary 13.5, caption 12, label 11 mono.
+
+## Dec 15 batch
+- Web rules: public pages only (no login paths, credentials, paywall-bypass hosts), robots.txt check, 40 pages per task, Sources list rule in Mind.GUIDE, terms paragraph on user responsibility.
+- Credits: OkHttp added; licence text note.
+- Settings: Import memory (paste or file), global settings search on home.
+- Text centred: empty chat and Welcome screen.
+- Link confirmation dialog (LinkGate.kt) for links, mailto/tel, AI open_url.
+- Fix: deleting a chat during a run no longer recreates it as New chat (gen() fallback).
+- Not run on a device.

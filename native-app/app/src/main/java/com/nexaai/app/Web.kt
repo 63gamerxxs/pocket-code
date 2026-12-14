@@ -58,8 +58,50 @@ object Browse {
     return if (out.isEmpty()) "No results." else out.joinToString("\n\n") + "\n\nOpen a result with web_fetch. Every link is checked with VirusTotal first; if one is blocked, choose a different result."
   }
 
+  /** Pages fetched in the current task; reset when the person sends a message. */
+  @Volatile var pages = 0
+  const val PAGE_CAP = 40
+  private val robots = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+  private val loginWords = Regex("(?i)/(login|log-in|signin|sign-in|signup|sign-up|account|accounts|checkout|cart|billing|oauth|auth|password|admin|wp-admin|wp-login)(/|\\?|$)")
+  private val paywallHosts = listOf("12ft.io", "archive.is", "archive.ph", "archive.today", "removepaywall.com", "outline.com", "smry.ai")
+
+  /** Public pages only: no logins, no paywall bypass tools. Returns a reason, or null when fine. */
+  fun publicOnly(url: String): String? {
+    val u = try { java.net.URI(url) } catch (e: Exception) { return "That isn't a valid address." }
+    val h = (u.host ?: return "That isn't a valid address.").lowercase()
+    if (u.userInfo != null) return "Addresses with a username or password are not allowed."
+    if (paywallHosts.any { h == it || h.endsWith(".$it") }) return "Paywall bypass sites are not allowed. Use another public source."
+    if (loginWords.containsMatchIn(u.path ?: "")) return "Pages behind a login, account or checkout are not allowed. Use a public page."
+    return null
+  }
+
+  /** Reads the site's robots.txt (cached) and refuses paths it disallows for all crawlers. */
+  private fun robotsBlock(url: String): String? {
+    val u = try { java.net.URI(url) } catch (e: Exception) { return null }
+    val host = u.host ?: return null
+    val rules = robots.getOrPut(host) {
+      try {
+        val txt = get("${u.scheme}://$host/robots.txt")
+        val out = mutableListOf<String>(); var all = false
+        for (raw in txt.lines()) {
+          val l = raw.substringBefore('#').trim(); val k = l.substringBefore(':').trim().lowercase(); val v = l.substringAfter(':', "").trim()
+          if (k == "user-agent") all = v == "*"
+          else if (all && k == "disallow" && v.isNotEmpty()) out.add(v)
+        }
+        out
+      } catch (e: Exception) { emptyList() }
+    }
+    val path = (u.rawPath ?: "/").ifEmpty { "/" }
+    val hit = rules.firstOrNull { path.startsWith(it.removeSuffix("*")) }
+    return if (hit != null) "The site's robots.txt asks automated tools not to read $hit." else null
+  }
+
   fun fetch(url: String, reason: String): String {
     if (!url.startsWith("http://") && !url.startsWith("https://")) return "Only http and https pages can be opened."
+    if (pages >= PAGE_CAP) return "Page limit reached for this task ($PAGE_CAP). Answer with what you have and list the sources."
+    publicOnly(url)?.let { note("Blocked", url, it); return "Blocked: $it" }
+    robotsBlock(url)?.let { note("Blocked", url, it); return "Blocked: $it" }
+    pages++
     Safety.check(url)?.let { note("Blocked", url, it); return "Blocked: $it" }
     note("Visit", url, reason)
     show(url)
@@ -75,6 +117,8 @@ object Safety {
   private val trusted = setOf("duckduckgo.com", "html.duckduckgo.com", "www.google.com", "google.com", "github.com", "raw.githubusercontent.com", "codeload.github.com", "api.github.com")
 
   /** Refuses loopback, private-network and non-web addresses, whatever the settings: they would reach services inside the phone. */
+  fun publicOnlyLink(url: String): String? = Browse.publicOnly(url)
+
   fun privateBlock(url: String): String? {
     val u = try { java.net.URI(url) } catch (e: Exception) { return "That isn't a valid address." }
     if (u.scheme != "http" && u.scheme != "https") return "Only http and https addresses are allowed."

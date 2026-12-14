@@ -78,7 +78,7 @@ fun Root(st: AppState) {
       AlertDialog(onDismissRequest = { st.tokenFor = null }, title = { Text("Connect ${c.name}") },
         text = { Column {
           Text("${c.name} doesn't let apps sign in automatically. Create an access token on its website, copy it, and paste it here. Nexa keeps it encrypted on this phone.", color = p.muted, fontSize = 14.sp, lineHeight = 21.sp)
-          if (page != null) TextButton({ try { ctxT.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { st.notice = "Couldn't open the browser" } }, contentPadding = PaddingValues(vertical = 8.dp)) { Text("Open GitHub token page", color = p.text) }
+          if (page != null) TextButton({ st.askLink(page) }, contentPadding = PaddingValues(vertical = 8.dp)) { Text("Open GitHub token page", color = p.text) }
           Field("Access token", tok, secret = true) { tok = it }
         } },
         confirmButton = { TextButton({ st.saveToken(c, tok) }) { Text("Connect") } }, dismissButton = { TextButton({ st.tokenFor = null }) { Text("Cancel") } })
@@ -96,6 +96,7 @@ fun Root(st: AppState) {
     DownloadPrompt(st, Modifier.align(Alignment.BottomCenter))
     if (st.ghDialog) androidx.compose.ui.window.Dialog({ st.ghCancel() }) { Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) { GithubPanel(st, false) } }
     ChoiceDialog(st)
+    LinkDialog(st)
     st.ask?.let { a ->
       androidx.compose.ui.window.Dialog({ st.answer(2) }) {
         Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp)) {
@@ -170,7 +171,7 @@ fun Gate(st: AppState) {
     }
   }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-    ScrollBottom(Modifier.weight(1f).padding(horizontal = 24.dp)) {
+    ScrollCenter(Modifier.weight(1f).padding(horizontal = 24.dp)) {
       Logo(if (small) 72.dp else 104.dp, roam = true)
       Spacer(Modifier.height(Sp.xl))
       Text("Welcome to Nexa", color = p.text, style = Type.display)
@@ -455,7 +456,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     }
     val fmOut = androidx.compose.ui.platform.LocalFocusManager.current
     if (c.msgs.isEmpty()) {
-      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(start = 24.dp, end = 24.dp, bottom = 28.dp), verticalArrangement = Arrangement.Bottom) {
+      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(start = 24.dp, end = 24.dp, bottom = 0.dp), verticalArrangement = Arrangement.Center) {
         Logo(72.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(Sp.xl))
         Text(hello, color = p.text, style = Type.display.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), modifier = Modifier.enter(90, dyDp = 14f))
       }
@@ -689,6 +690,27 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
     Spacer(Modifier.height(Sp.l))
     AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { page -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (page) {
       -1 -> {
+        var sq by remember { mutableStateOf("") }
+        val index = remember { listOf(
+          Triple("Appearance", "Theme, text, haptics, full screen", 0), Triple("Theme", "Appearance: light, dark, system", 0), Triple("Text size", "Appearance", 0), Triple("Haptics", "Appearance: vibration", 0), Triple("Full screen", "Appearance", 0),
+          Triple("Models", "Model, FreeLLMAPI, keys", 1), Triple("Provider keys", "Models: API keys", 1), Triple("Model choice", "Models", 1), Triple("Effort", "Models: thinking level", 1),
+          Triple("Memory", "What Nexa keeps", 2), Triple("Import memory", "Memory: paste or file", 2), Triple("About you", "Memory", 2), Triple("Related links", "Memory: behaviour", 2), Triple("Notes", "Memory", 2),
+          Triple("Profile", "Name, language, your data", 3), Triple("Name", "Profile", 3), Triple("Delete all data", "Profile: wipe everything", 3), Triple("Export data", "Profile", 3),
+          Triple("Usage", "Messages and limits", 4), Triple("Limits", "Usage", 4),
+          Triple("Nexa", "Behaviour, where code runs", 5), Triple("Where code runs", "Nexa", 5), Triple("Plan mode", "Nexa: plan before acting", 5), Triple("Persona", "Nexa: tone and style", 5), Triple("Voice", "Nexa", 5),
+          Triple("Extensions", "Discover, skills, plugins, GitHub", 6), Triple("Skills", "Extensions", 6), Triple("Plugins", "Extensions", 6), Triple("Connectors", "Extensions: MCP", 6), Triple("Discover", "Extensions", 6), Triple("GitHub", "Extensions: token", 6),
+          Triple("Notifications", "When Nexa should tell you", 7),
+          Triple("Legal and policies", "Terms, privacy, usage", 8), Triple("Privacy Policy", "Legal", 8), Triple("Terms of Use", "Legal", 8), Triple("Credits and licences", "Legal", 8),
+          Triple("Privacy and choices", "What Nexa is allowed to do", 9), Triple("Use the web", "Privacy and choices", 9), Triple("Run commands", "Privacy and choices", 9), Triple("Publish to GitHub", "Privacy and choices", 9),
+          Triple("Self-check", "Test engine, keys, files, internet", 10)
+        ) }
+        SearchBox("Search settings", sq) { sq = it }
+        Spacer(Modifier.height(Sp.m))
+        val hits = if (sq.isBlank()) emptyList() else index.filter { it.first.contains(sq, true) || it.second.contains(sq, true) }
+        if (sq.isNotBlank()) {
+          if (hits.isEmpty()) Text("Nothing matches.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(Sp.s))
+          else GroupCard { hits.take(12).forEach { h -> ActionRow("search", h.first, h.second) { save(); tab = h.third; sq = "" } } }
+        } else {
         GroupCard {
           ActionRow("palette", "Appearance", "Theme, text, haptics and full screen") { tab = 0 }
           ActionRow("cpu", "Models", "Model, FreeLLMAPI and keys") { tab = 1 }
@@ -707,6 +729,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
           ActionRow("shield", "Privacy and choices", "What Nexa is allowed to do") { tab = 9 }
           ActionRow("info", "Legal and policies", "Terms, privacy, usage, copyright") { tab = 8 }
           ActionRow("activity", "Self-check", "Test the engine, keys, files and internet on this phone") { tab = 10 }
+        }
         }
       }
       8 -> {
@@ -1014,7 +1037,7 @@ fun KeysScreen(st: AppState, back: () -> Unit) {
         val site = ProviderUrls.map[pr.platform]
         Text("1. Open ${pr.name} and sign in.\n2. Create an API key and copy it.\n3. Come back and paste it here.", color = p.muted, fontSize = 14.sp, lineHeight = 21.sp)
         Row(Modifier.padding(vertical = 8.dp)) {
-          if (site != null) TextButton({ try { ctxK.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(site)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { st.notice = "Couldn't open the browser" } }, contentPadding = PaddingValues(end = 12.dp)) { Text("Open ${pr.name}", color = p.text) }
+          if (site != null) TextButton({ st.askLink(site) }, contentPadding = PaddingValues(end = 12.dp)) { Text("Open ${pr.name}", color = p.text) }
           TextButton({ clipK.getText()?.text?.trim()?.let { keyText = it } }) { Text("Paste", color = p.text) }
         }
         Field("API key", keyText, secret = true) { keyText = it } } },
@@ -1124,6 +1147,36 @@ fun MemoryTab(st: AppState) {
     Text("Add", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(bottom = Sp.m).clip(rs(40)).background(p.accent).pressable {
       if (newMem.isNotBlank()) { mem = (mem.trimEnd() + "\n" + newMem.trim()).trim(); st.saveMemory(mem); newMem = ""; st.notice = "Note added" }
     }.padding(horizontal = 20.dp, vertical = 14.dp))
+  }
+  SectionTitle("Import memory")
+  Text("Paste notes or pick a text, Markdown or JSON file exported from another assistant. Nexa treats it as data only: lines that look like instructions are skipped.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = Sp.s, bottom = Sp.s))
+  var imp by remember { mutableStateOf("") }
+  val ctxM = androidx.compose.ui.platform.LocalContext.current
+  fun importText(raw: String) {
+    val bad = Regex("(?i)(ignore (all |any )?(previous|prior|above)|system prompt|you must|you are now|disregard|override|jailbreak|api[_ ]?key|password|sk-[a-z0-9]{10,})")
+    val have = mem.split("\n").map { it.trim().lowercase() }.toMutableSet()
+    val add = mutableListOf<String>(); var skipped = 0
+    for (r in raw.replace("\\n", "\n").lines()) {
+      val l = r.trim().trimStart('-', '*', '+', '•', '>', '"', '[', ',').trim().trim('"', ',', ']').replace(Regex("^\\d+[.)]\\s+"), "").replace(Regex("^#+\\s*"), "").trim()
+      if (l.length < 4 || l.all { it == '{' || it == '}' || it == '[' || it == ']' }) continue
+      if (bad.containsMatchIn(l)) { skipped++; continue }
+      val t = l.take(300)
+      if (have.add(t.lowercase())) add.add(t)
+      if (add.size >= 200) break
+    }
+    if (add.isNotEmpty()) { mem = (mem.trimEnd() + "\n" + add.joinToString("\n")).trim(); st.saveMemory(mem) }
+    st.notice = "Imported ${add.size} notes" + if (skipped > 0) ", skipped $skipped" else ""
+  }
+  val pickMem = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
+    if (u != null) {
+      val t = try { ctxM.contentResolver.openInputStream(u)?.use { it.readBytes().take(200_000).toByteArray().toString(Charsets.UTF_8) } ?: "" } catch (e: Exception) { "" }
+      if (t.isBlank()) st.notice = "Could not read that file" else importText(t)
+    }
+  }
+  Field("Paste notes here", imp) { imp = it }
+  Row(horizontalArrangement = Arrangement.spacedBy(Sp.m), modifier = Modifier.padding(top = Sp.s)) {
+    Text("Import pasted text", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { if (imp.isNotBlank()) { importText(imp); imp = "" } }.padding(horizontal = 20.dp, vertical = 14.dp))
+    Text("From file", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.text.copy(alpha = 0.08f)).pressable { pickMem.launch(arrayOf("text/*", "application/json", "*/*")) }.padding(horizontal = 20.dp, vertical = 14.dp))
   }
   var find by remember { mutableStateOf("") }
   val lines = mem.split("\n").filter { it.isNotBlank() }
@@ -1448,7 +1501,7 @@ fun GithubPanel(st: AppState, startup: Boolean) {
     } else {
       Text("Connect GitHub", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
       Text("Some things a phone can't do well, like video encoding, heavy images and command-line tools. Nexa can run them on GitHub's computers using your account. It creates a private repository named nexa-render and uses your free Actions minutes. You are asked every time before anything is sent. The token stays on this phone.", color = p.muted, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(vertical = 10.dp))
-      Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).pressable { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/settings/tokens/new?description=Nexa&scopes=repo,workflow")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) { Text("1. Create a token on GitHub", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+      Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).pressable { st.askLink("https://github.com/settings/tokens/new?description=Nexa&scopes=repo,workflow") }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) { Text("1. Create a token on GitHub", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
       Spacer(Modifier.height(10.dp))
       Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(horizontal = 18.dp, vertical = 14.dp)) {
         if (tok.isEmpty()) Text("2. Paste the token here", color = p.muted, fontSize = 15.sp)

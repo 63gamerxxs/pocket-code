@@ -294,6 +294,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
       }
     }
     ChoiceDialog(st)
+    LinkDialog(st)
   }
 }
 
