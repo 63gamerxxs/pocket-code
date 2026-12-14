@@ -27,7 +27,10 @@ val LocalPal = compositionLocalOf { palFor(false, 0) }
 
 /** Every corner in the app comes from here: plain rounded rectangles, no squircles. */
 @Composable
-fun rs(base: Int): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(base.dp)
+fun rs(base: Int): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(nexaRadius(base).dp)
+
+/** Nexa corners are tighter than a chat app: cards 8 to 16, buttons and chips 14, only true circles stay round. */
+fun nexaRadius(base: Int): Int = when { base >= 48 -> base; base >= 40 -> 14; base >= 14 -> (base / 2).coerceAtLeast(8); else -> base }
 
 /** Blends two colours in OKLab, so gradients stay clean in the middle instead of going grey. */
 fun oklabMix(a: Color, b: Color, t: Float): Color {
@@ -119,7 +122,7 @@ fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier, roam: Boolean = true) 
 }
 
 /** Concentric corners: the radius of something nested inside a rounded box is the outer radius minus the padding between them. */
-fun rsIn(outer: Int, padding: Int): androidx.compose.foundation.shape.RoundedCornerShape = androidx.compose.foundation.shape.RoundedCornerShape((outer - padding).coerceAtLeast(2).dp)
+fun rsIn(outer: Int, padding: Int): androidx.compose.foundation.shape.RoundedCornerShape = androidx.compose.foundation.shape.RoundedCornerShape((nexaRadius(outer) - padding).coerceAtLeast(2).dp)
 
 
 /** One type scale for the whole app. Sizes step 12, 14, 16, 20, 32. Line height follows the size (em), so text never looks cramped or loose. */
@@ -139,10 +142,11 @@ val NexaTypography: androidx.compose.material3.Typography = androidx.compose.mat
 }
 
 object Type {
-  val display = androidx.compose.ui.text.TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = (-0.4).sp)
-  val title = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = (-0.1).sp)
-  val body = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 24.sp)
-  val secondary = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
-  val caption = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.2.sp)
-  val label = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = 1.sp)
+  private val W = androidx.compose.ui.text.font.FontWeight.Medium
+  val display = androidx.compose.ui.text.TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = W, letterSpacing = (-0.7).sp)
+  val title = androidx.compose.ui.text.TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = W, letterSpacing = (-0.25).sp)
+  val body = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, lineHeight = 23.sp, letterSpacing = (-0.05).sp)
+  val secondary = androidx.compose.ui.text.TextStyle(fontSize = 13.5.sp, lineHeight = 20.sp)
+  val caption = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.1.sp)
+  val label = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontWeight = W, letterSpacing = 1.4.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
 }

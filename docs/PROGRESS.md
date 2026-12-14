@@ -152,3 +152,9 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Install from chat (`install_extension`, `list_extensions`), project board with claims, release and enforced blocking of writes to files another chat claimed.
 - Helper agents (`run_agents`) can read project files. Long chats (over 40 messages) send a digest of older messages plus the last 30.
 - Design taste memory replaces the old taste. Calm start screen is a preview switch in Appearance.
+
+## Dec 14 night: own identity (CI compile only)
+- Removed the four starter buttons from the empty chat. Empty chat is a larger logo and the greeting only.
+- Corners: cards 8 to 16 dp, buttons and chips 14 dp, circles unchanged (`nexaRadius`).
+- Cards use a hairline border instead of a tonal fill. Section labels are monospace.
+- Type scale: display 30, title 18, body 15, secondary 13.5, caption 12, label 11 mono.

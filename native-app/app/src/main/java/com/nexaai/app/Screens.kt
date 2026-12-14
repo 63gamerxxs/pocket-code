@@ -458,20 +458,9 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     }
     val fmOut = androidx.compose.ui.platform.LocalFocusManager.current
     if (c.msgs.isEmpty()) {
-      if (st.flag("calm", true)) ScrollCenter(Modifier.weight(1f).pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 20.dp)) {
-        Logo(44.dp, Modifier.enter(0, dyDp = 12f)); Spacer(Modifier.height(Sp.l))
-        Text(hello, color = p.text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, modifier = Modifier.enter(80, dyDp = 12f))
-        Text("Code, research and files. Pick a start or type below.", color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = Sp.s, bottom = Sp.xl).enter(140, dyDp = 12f))
-        if (Engine.state != "ready") Text("Engine: ${Engine.message}", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = Sp.m))
-        Box(Modifier.enter(200, dyDp = 12f)) { GroupCard {
-          ActionRow("code", "Build an app or page", "Describe it. Nexa writes the files and checks them.") { st.starter = "Build " }
-          ActionRow("search", "Research a topic", "Reads real sources and links them.") { st.starter = "Research " }
-          ActionRow("file-plus", "Create a file", "Document, sheet, deck, chart or image.") { st.starter = "Create a " }
-          ActionRow("terminal", "Fix or change code", "Open a project, then describe the change.") { st.starter = "Fix " }
-        } }
-      } else Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
-        Logo(56.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(26.dp))
-        Text(hello, color = p.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium, style = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), modifier = Modifier.enter(90, dyDp = 14f))
+      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
+        Logo(72.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(Sp.xl))
+        Text(hello, color = p.text, style = Type.display.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), modifier = Modifier.enter(90, dyDp = 14f))
       }
     } else {
       Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }) {
@@ -768,7 +757,6 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         SectionTitle("Feel")
         GroupCard {
           ChoiceRow(st, "haptics", true, "activity", "Haptic feedback", "A small vibration when you press things.")
-          ChoiceRow(st, "calm", true, "sparkles", "Calm start screen", "An empty chat that starts code, research and file work. Switch off for the greeting only.")
           ChoiceRow(st, "immersive", false, "maximize", "Full screen", "Hide the status and navigation bars. Swipe from the edge to show them.")
         }
       }

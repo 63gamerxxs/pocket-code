@@ -3,6 +3,7 @@ package com.nexaai.app
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
@@ -33,7 +34,7 @@ fun SectionTitle(text: String) {
 fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
   val p = LocalPal.current
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-  Column(Modifier.fillMaxWidth().clip(rs(24)).background(lerp(p.bg, tone, 0.06f)).animateContentSize(androidx.compose.animation.core.tween(260, easing = NxEase)).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+  Column(Modifier.fillMaxWidth().clip(rs(24)).background(lerp(p.bg, tone, 0.035f)).border(1.dp, p.line, rs(24)).animateContentSize(androidx.compose.animation.core.tween(260, easing = NxEase)).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
 }
 
 /** A centred column that scrolls when the screen is too short, so nothing is squeezed on small phones or when the keyboard is open. */
