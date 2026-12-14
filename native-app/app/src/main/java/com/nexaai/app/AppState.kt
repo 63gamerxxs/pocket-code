@@ -647,6 +647,32 @@ class AppState(val store: Store, private val app: Context) {
       } catch (e: Exception) { notice = e.message ?: "Couldn't add that" }
     }
   }
+  private fun listExtensions(): String {
+    val sb = StringBuilder()
+    sb.append("Skills (").append(skills.size).append("):\n")
+    skills.forEach { sb.append("- ").append(it.id).append(if (it.on) " [on]" else " [off]").append(": ").append(it.desc.ifBlank { it.body.lineSequence().firstOrNull { l -> l.isNotBlank() }.orEmpty() }.take(100)).append('\n') }
+    sb.append("Connectors / MCP (").append(connectors.size).append("):\n")
+    connectors.forEach { sb.append("- ").append(it.name).append(" ").append(it.url).append(if (it.token.isBlank()) " [not signed in or no token]" else " [signed in]").append(" permission: ").append(it.perm).append(", tools: ").append(it.tools.size).append('\n') }
+    val cli = skills.filter { it.id.startsWith("cli-") }
+    if (cli.isNotEmpty()) sb.append("Command-line plugins run on GitHub when approved: ").append(cli.joinToString { it.name }).append('\n')
+    if (ghToken.isBlank()) sb.append("GitHub is not connected (some installs and publishing need it).\n")
+    return sb.toString().trim()
+  }
+  private fun boardFile(pid: String): java.io.File = java.io.File(java.io.File(Work.dirFor(pid), ".nexa").also { it.mkdirs() }, "board.md")
+  fun boardPost(pid: String, who: String, text: String) {
+    if (pid.isBlank()) return
+    try { val f = boardFile(pid); val t = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date()); f.appendText("- $t [$who] ${text.replace('\n', ' ').take(300)}\n"); if (f.length() > 40_000) f.writeText(f.readText().takeLast(20_000)) } catch (e: Exception) {}
+  }
+  private fun boardTail(pid: String, n: Int): String = try { val f = boardFile(pid); if (f.isFile) f.readText().takeLast(n) else "" } catch (e: Exception) { "" }
+  private fun projectBoard(rn: Run, a: JSONObject): String {
+    val pid = pidOf(rn); if (pid.isBlank()) return "This chat is not in a project, so there is no shared board."
+    val who = (chats.firstOrNull { it.id == rn.chatId } ?: current).title.ifBlank { "chat" }.take(30) + (a.optString("role").takeIf { it.isNotBlank() }?.let { " / " + it.take(30) } ?: "")
+    return when (a.optString("action")) {
+      "post" -> { boardPost(pid, who, a.optString("text")); "Posted." }
+      "claim" -> { val path = a.optString("path"); val cur = boardTail(pid, 20000); val other = cur.lines().lastOrNull { it.contains("CLAIM $path") && !it.contains("[$who]") }; if (other != null) "Already claimed: $other. Ask that chat to finish or pick another file." else { boardPost(pid, who, "CLAIM $path"); "Claimed $path." } }
+      else -> boardTail(pid, 6000).ifBlank { "The board is empty." }
+    }
+  }
   private fun systemPrompt(forced: List<Skill>, matched: List<Skill> = emptyList(), userText: String = ""): String {
     val sb = StringBuilder(when (effort) { "low" -> "Reasoning effort: low. Answer directly and briefly; skip deliberation.\n"; "medium" -> "Reasoning effort: medium. Think through the main points before answering.\n"; "high" -> "Reasoning effort: high. Think step by step, check your work, and consider alternatives before answering.\n"; else -> "" } + "You are Nexa, a helpful assistant built by Rezc. Your replies are produced by language models reached through FreeLLMAPI, which runs inside the app. If asked who made you, say Nexa was built by Rezc. If asked which model is answering, say it is served through FreeLLMAPI and that you do not know which one is behind a given reply. Do not claim to be made by Anthropic, OpenAI, Google or any other company.")
     if (store.name.isNotBlank()) sb.append("\nThe user's name is ").append(store.name).append('.')
@@ -655,6 +681,10 @@ class AppState(val store: Store, private val app: Context) {
       val notes = memory.split("\n").filter { it.isNotBlank() }
       sb.append("\n\nEverything the person has told you is kept forever across all chats, until they delete or change it. Treat it as things you already know, and use it when it changes your answer. When they share something lasting (a fact, a preference, a plan, a decision), call memory_save with one short note. To find something said in any earlier chat, call memory_search.")
       if (notes.isNotEmpty()) { sb.append("\nWhat you know so far:\n"); var used = 0; for (n in notes.asReversed()) { if (used + n.length > 3500) break; sb.append("- ").append(n).append('\n'); used += n.length } }
+    }
+    if (current.project.isNotBlank() && projectOf(current) != null) {
+      sb.append("\n\nProject board: other chats in this project work at the same time, each with its own job. Never edit a file another chat claimed. Call project_board read before changing project files, claim files you will change, and post short notes about your job and results so the other chats stay in line.")
+      val bt = boardTail(current.project, 1500); if (bt.isNotBlank()) sb.append("\nLatest board notes:\n").append(bt)
     }
     projects.firstOrNull { it.id == current.project }?.let { if (it.instructions.isNotBlank()) sb.append("\n\nProject \"").append(it.name).append("\" instructions:\n").append(it.instructions.take(6000)) }
     sb.append("\n\nHow you act: ").append(personaActs.take(800)).append("\nHow you answer: ").append(personaAnswers.take(800)).append("\nThese style choices never override the security rules below.")
@@ -967,7 +997,7 @@ class AppState(val store: Store, private val app: Context) {
             if (call.args.isNotBlank() && try { JSONObject(call.args); false } catch (e: Exception) { true }) {
               result = "Your ${call.name} call was cut off before it finished, so nothing was changed. It was too long for one message. Do it in smaller steps: create the file with the first part, then add the next parts one at a time with files_edit or by appending. Keep each step short."
             } else if (call.name == "render" || (call.name == "shell_run" && runWhere == 2 && ghToken.isNotBlank())) { result = doRender(rn, if (call.name == "render") call.args else JSONObject().put("script", (try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")).toString(), sb) }
-            else if (call.name == "ask_user" || call.name == "save_skill" || call.name == "run_agents" || call.name == "view_image" || call.name == "memory_search" || call.name == "memory_save" || call.name == "use_skill" || call.name == "plan_tasks" || call.name == "task_done" || call.name == "run_team") {
+            else if (call.name == "ask_user" || call.name == "save_skill" || call.name == "run_agents" || call.name == "view_image" || call.name == "memory_search" || call.name == "memory_save" || call.name == "use_skill" || call.name == "list_extensions" || call.name == "install_extension" || call.name == "project_board" || call.name == "plan_tasks" || call.name == "task_done" || call.name == "run_team") {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val ti = rn.trace.size; rn.trace.add(Step("tool", Work.describe(call.name, args), "", "run")); syncTrace(rn)
               result = when (call.name) {
@@ -988,6 +1018,9 @@ class AppState(val store: Store, private val app: Context) {
                   val i = rn.trace.indexOfLast { it.kind == "plan" }
                   if (i < 0) "There is no task list yet." else { val ls = rn.trace[i].detail.lines().toMutableList(); val n = args.optInt("number") - 1; if (n !in ls.indices) "No task ${n + 1}." else { ls[n] = "[x]" + ls[n].drop(3); rn.trace[i] = rn.trace[i].copy(detail = ls.joinToString("\n")); "Ticked: " + ls[n].drop(3).trim() } }
                 }
+                "list_extensions" -> listExtensions()
+                "install_extension" -> { val l = args.optString("link").trim(); if (l.isBlank()) "Give a link or command." else { withContext(Dispatchers.Main) { addCommand(l) }; delay(1500); var w = 0; while (install != null && w < 40) { delay(500); w++ }; "Install requested for $l. Result: ${notice ?: "see list"}.\n" + listExtensions() + "\nNext: call use_skill on the new skill, read what it needs (logins, API keys, other skills, plugins or connectors), compare with the list above and tell the person exactly what is done and what they still must do. If they say install everything, install each missing piece with install_extension." } }
+                "project_board" -> projectBoard(rn, args)
                 "run_team" -> runTeam(args)
                 "view_image" -> viewImage(args.optString("source"), seeQueue)
                 "memory_search" -> if (!memOn || incognito) "Memory is off." else MemoryTools.search(memory, args.optString("query")) + MemoryTools.recall(if (current.project.isBlank()) emptyList() else chats.filter { it.project == current.project && it.id != current.id }, args.optString("query")).let { if (it.isBlank()) "" else "\n\nFrom earlier chats:\n$it" }
@@ -1002,7 +1035,7 @@ class AppState(val store: Store, private val app: Context) {
               if (!ok) result = "The user did not allow this action."
               else { rn.activity = Work.describe(call.name, args); val ti = rn.trace.size; rn.trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(rn); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
               result = if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.call(call.name, args) } }
-              if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(rn, sb.toString()) } }; if (call.name in Work.writers && !result.startsWith("That path") && !result.startsWith("Failed") && !result.startsWith("Error")) { try { val pf = Work.resolve(Work.outPath(args)); if (pf != null && pf.isFile) touched.add(Work.rel(pf)) } catch (e: Exception) { } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(rn, s2) }; rn.trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(rn); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
+              if (call.name in Work.writers && pidOf(rn).isNotEmpty()) boardPost(pidOf(rn), (chats.firstOrNull { it.id == rn.chatId } ?: current).title.take(30), "${call.name} ${Work.outPath(args)}"); if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(rn, sb.toString()) } }; if (call.name in Work.writers && !result.startsWith("That path") && !result.startsWith("Failed") && !result.startsWith("Error")) { try { val pf = Work.resolve(Work.outPath(args)); if (pf != null && pf.isFile) touched.add(Work.rel(pf)) } catch (e: Exception) { } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(rn, s2) }; rn.trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(rn); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
             } else if (hit == null) result = "That tool isn't available."
             else {
               val (c0, tl) = hit

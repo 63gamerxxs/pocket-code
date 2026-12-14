@@ -320,7 +320,7 @@ fun Home(st: AppState) {
         val shown = st.chats.filter { (q.isNotBlank() || st.projectOf(it) == null) && (q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) }) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           itemsIndexed(shown, key = { _, it -> it.id }) { idx, c ->
-            Box(Modifier.enter(minOf(idx, 8) * 35, dxDp = -10f)) {
+            Box(Modifier.animateItem().enter(minOf(idx, 8) * 35, dxDp = -10f)) {
               ChatRow(st, c, 0, selecting, c.id in picked, { if (c.id in picked) picked.remove(c.id) else picked.add(c.id) }, { selecting = true; if (c.id !in picked) picked.add(c.id) },
                 { st.open(c); screen = 0; scope.launch { drawer.close() } }, { renaming = c; newName = c.title })
             }
@@ -458,7 +458,18 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     }
     val fmOut = androidx.compose.ui.platform.LocalFocusManager.current
     if (c.msgs.isEmpty()) {
-      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
+      if (st.flag("calm", false)) ScrollCenter(Modifier.weight(1f).pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 20.dp)) {
+        Logo(44.dp, Modifier.enter(0, dyDp = 12f)); Spacer(Modifier.height(Sp.l))
+        Text(hello, color = p.text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, modifier = Modifier.enter(80, dyDp = 12f))
+        Text("Code, research and files. Pick a start or type below.", color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = Sp.s, bottom = Sp.xl).enter(140, dyDp = 12f))
+        if (Engine.state != "ready") Text("Engine: ${Engine.message}", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = Sp.m))
+        Box(Modifier.enter(200, dyDp = 12f)) { GroupCard {
+          ActionRow("code", "Build an app or page", "Describe it. Nexa writes the files and checks them.") { st.starter = "Build " }
+          ActionRow("search", "Research a topic", "Reads real sources and links them.") { st.starter = "Research " }
+          ActionRow("file-plus", "Create a file", "Document, sheet, deck, chart or image.") { st.starter = "Create a " }
+          ActionRow("terminal", "Fix or change code", "Open a project, then describe the change.") { st.starter = "Fix " }
+        } }
+      } else Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
         Logo(56.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(26.dp))
         Text(hello, color = p.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium, style = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), modifier = Modifier.enter(90, dyDp = 14f))
       }
@@ -747,6 +758,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         SectionTitle("Feel")
         GroupCard {
           ChoiceRow(st, "haptics", true, "activity", "Haptic feedback", "A small vibration when you press things.")
+          ChoiceRow(st, "calm", false, "sparkles", "Calm start screen (preview)", "A new empty chat for code, research and files. Switch off to keep the old one.")
           ChoiceRow(st, "immersive", false, "maximize", "Full screen", "Hide the status and navigation bars. Swipe from the edge to show them.")
         }
       }
@@ -820,7 +832,16 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
 @Composable
 fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
   val p = LocalPal.current
-  TextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp), label = { Text(label) }, singleLine = true, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, shape = rs(14),
+  val fm = androidx.compose.ui.platform.LocalFocusManager.current
+  val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+  var has by remember { mutableStateOf(false) }
+  val imeB = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
+  var imeSeen by remember { mutableStateOf(false) }
+  // Back closes the keyboard and leaves the field, so focus can never trap the person (some Android 8 phones re-open it).
+  androidx.activity.compose.BackHandler(enabled = has) { kb?.hide(); fm.clearFocus() }
+  LaunchedEffect(imeB > 0, has) { if (imeB > 0) imeSeen = true else if (imeSeen) { imeSeen = false; if (has) fm.clearFocus() } }
+  TextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp).onFocusChanged { has = it.isFocused }, label = { Text(label) }, singleLine = true, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, shape = rs(14),
+    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { kb?.hide(); fm.clearFocus() }),
     colors = flatTextColors(p))
 }
 

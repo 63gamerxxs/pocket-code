@@ -62,15 +62,17 @@ object MemoryTools {
     }
     return hits.sortedByDescending { it.first }.take(6).joinToString("\n") { "- " + it.second }
   }
-  private val factWords = Regex("(?i)\\b(my name is|i prefer|remember that|remember this|from now on|always (?:use|reply|answer|write|call)|never (?:use|reply|answer|write)|call me|you are my|act as|be my|the spec is|requirements?:|the project is)\\b")
+  private val factWords = Regex("(?i)\\b(my name is|i prefer|remember that|remember this|from now on|always (?:use|reply|answer|write|call)|never (?:use|reply|answer|write)|call me|you are my|act as|be my|the spec is|requirements?:|the project is|(?:i|we) (?:like|love|want|prefer|need) .{0,40}(?:ui|design|style|look|theme|layout)|(?:now )?i like)\\b")
   /** Sentences in the person's own message that state something lasting about them. */
   fun facts(text: String): List<String> =
-    text.split(Regex("(?<=[.!?\\n])\\s+")).map { it.trim() }.filter { it.length in 12..300 && !it.endsWith("?") && factWords.containsMatchIn(it) && !it.contains("http") }.take(4)
+    text.split(Regex("(?<=[.!?\\n])\\s+")).map { it.trim() }.filter { it.length in 12..300 && !it.endsWith("?") && factWords.containsMatchIn(it) && !it.contains("http") }.take(4).map { if (Regex("(?i)\\b(ui|design|style|look|theme|layout)\\b").containsMatchIn(it) && Regex("(?i)\\b(i|we) (?:now )?(?:like|love|want|prefer|need)\\b").containsMatchIn(it)) "Design taste: $it" else it }
   fun add(memory: String, note: String): String? {
     val n = note.trim().replace("\n", " ").take(500); if (n.isEmpty()) return null
     val lines = memory.split("\n").filter { it.isNotBlank() }
     if (lines.any { it.equals(n, true) }) return memory
-    return (lines + n).takeLast(2000).joinToString("\n")
+    // A new design taste replaces the old one.
+    val keep = if (n.startsWith("Design taste:", true)) lines.filter { !it.startsWith("Design taste:", true) } else lines
+    return (keep + n).takeLast(2000).joinToString("\n")
   }
 }
 
