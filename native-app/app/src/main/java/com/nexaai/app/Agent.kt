@@ -117,6 +117,8 @@ fun BehaviorTab(st: AppState) {
   var ans by remember { mutableStateOf(st.personaAnswers) }
   var sel by remember { mutableStateOf(st.personaPreset) }
   RunWherePicker(st)
+  Spacer(Modifier.height(Sp.l))
+  GroupCard { ChoiceRow(st, "plan", false, "check", "Plan first", "Nexa reads, shows a plan and waits for your approval before changing anything.") }
   Spacer(Modifier.height(24.dp))
   Text("Who Nexa is", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("Shape how Nexa acts and how it answers. This changes style only; Nexa's safety rules always stay on.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))

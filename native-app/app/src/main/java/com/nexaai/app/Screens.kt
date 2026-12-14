@@ -458,7 +458,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     }
     val fmOut = androidx.compose.ui.platform.LocalFocusManager.current
     if (c.msgs.isEmpty()) {
-      if (st.flag("calm", false)) ScrollCenter(Modifier.weight(1f).pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 20.dp)) {
+      if (st.flag("calm", true)) ScrollCenter(Modifier.weight(1f).pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 20.dp)) {
         Logo(44.dp, Modifier.enter(0, dyDp = 12f)); Spacer(Modifier.height(Sp.l))
         Text(hello, color = p.text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, modifier = Modifier.enter(80, dyDp = 12f))
         Text("Code, research and files. Pick a start or type below.", color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = Sp.s, bottom = Sp.xl).enter(140, dyDp = 12f))
@@ -691,7 +691,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
   var doc by remember { mutableStateOf<String?>(null) }
   var tab by remember { mutableStateOf(if (initialTab == 0) -1 else initialTab) }
   fun save() { st.store.providers = ps; if (name != st.store.name) st.saveName(name) { why -> if (why != null) st.notice = why } }
-  val pageTitle = mapOf(0 to "Appearance", 1 to "Models", 2 to "Memory", 3 to "Profile", 4 to "Usage", 5 to "Nexa", 6 to "Extensions", 7 to "Notifications", 8 to "Legal and policies", 9 to "Privacy and choices")
+  val pageTitle = mapOf(0 to "Appearance", 1 to "Models", 2 to "Memory", 3 to "Profile", 4 to "Usage", 5 to "Nexa", 6 to "Extensions", 7 to "Notifications", 8 to "Legal and policies", 9 to "Privacy and choices", 10 to "Self-check")
   androidx.activity.compose.BackHandler(enabled = tab != -1) { save(); tab = -1 }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -720,6 +720,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         GroupCard {
           ActionRow("shield", "Privacy and choices", "What Nexa is allowed to do") { tab = 9 }
           ActionRow("info", "Legal and policies", "Terms, privacy, usage, copyright") { tab = 8 }
+          ActionRow("activity", "Self-check", "Test the engine, keys, files and internet on this phone") { tab = 10 }
         }
       }
       8 -> {
@@ -733,6 +734,15 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
           ActionRow("star", "Credits and licences") { doc = "Credits and licences" }
         }
         Text("Questions: 63gamerxd@gmail.com", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(start = Sp.s, top = Sp.m))
+      }
+      10 -> {
+        val lines = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+        var running by remember { mutableStateOf(false) }
+        val sc = rememberCoroutineScope()
+        Text("Runs real tests on this phone and says what works and what does not.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(bottom = Sp.m))
+        Pill(if (running) "Running" else "Run self-check") { if (!running) { running = true; lines.clear(); sc.launch { try { SelfCheck.run(st) { l -> lines.add(l) } } finally { running = false } } } }
+        Spacer(Modifier.height(Sp.l))
+        if (lines.isNotEmpty()) GroupCard { lines.forEach { l -> Text(l, color = if (l.startsWith("FAIL")) DangerRed else p.text, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = Sp.m, vertical = Sp.s)) } }
       }
       9 -> {
         SectionTitle("Allow Nexa to")
@@ -758,7 +768,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         SectionTitle("Feel")
         GroupCard {
           ChoiceRow(st, "haptics", true, "activity", "Haptic feedback", "A small vibration when you press things.")
-          ChoiceRow(st, "calm", false, "sparkles", "Calm start screen (preview)", "A new empty chat for code, research and files. Switch off to keep the old one.")
+          ChoiceRow(st, "calm", true, "sparkles", "Calm start screen", "An empty chat that starts code, research and file work. Switch off for the greeting only.")
           ChoiceRow(st, "immersive", false, "maximize", "Full screen", "Hide the status and navigation bars. Swipe from the edge to show them.")
         }
       }

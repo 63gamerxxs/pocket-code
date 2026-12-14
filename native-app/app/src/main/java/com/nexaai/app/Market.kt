@@ -226,6 +226,9 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
               }.padding(horizontal = 18.dp, vertical = 8.dp))
             }
             if (d.desc.isNotEmpty()) Text(d.desc, color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.padding(top = 6.dp))
+            val setup = when (d.kind) { 0 -> "Setup: sign in to " + d.a.substringAfter("://").substringBefore('/') + " when asked. Each tool asks before it runs."; 1 -> "Setup: none. Instructions only."; else -> "Setup: skills only. Scripts inside are never run. Some need a login or other plugins." }
+            Text(setup, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
+            if (!added) Text("Ask Nexa to set it up", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp).clip(rs(40)).pressable { st.starter = "Install " + (if (d.kind == 0) d.a else d.a) + " and tell me step by step what it still needs"; st.notice = "Written in your chat box. Open chat and send." }.padding(vertical = 8.dp))
             if (d.kind == 2) {
               val key = d.a + d.b + d.name; val isOpen = openP == key
               var cmds by remember(key) { mutableStateOf<List<String>?>(null) }
