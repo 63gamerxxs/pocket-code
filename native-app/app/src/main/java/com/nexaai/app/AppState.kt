@@ -32,7 +32,7 @@ class AppState(val store: Store, private val app: Context) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   val chats = mutableStateListOf<Chat>().also { it.addAll(store.loadChats()) }
   val connectors = mutableStateListOf<Connector>().also { it.addAll(store.connectors) }
-  val skills = mutableStateListOf<Skill>().also { it.addAll(store.skills) }
+  val skills = mutableStateListOf<Skill>().also { l -> l.addAll(store.skills.filter { it.id != "cli-skills" }) }
   val steps = mutableStateListOf<String>()
   var starter by mutableStateOf<String?>(null)
   var assistDialog by mutableStateOf(false)
@@ -92,6 +92,12 @@ class AppState(val store: Store, private val app: Context) {
     if (gh != null && !t.startsWith("@")) { installRepo(gh.groupValues[1], gh.groupValues[2], "", gh.groupValues[2]); return }
     if (t.startsWith("https://")) { val h = t.substringAfter("://").substringBefore('/'); addConn(h, t, h); return }
     val tk = t.split(Regex("\\s+")); val first = tk[0].lowercase()
+    // `npx skills add owner/repo` and similar: the repository is what the person wants, not the helper CLI.
+    val repoTok = tk.drop(1).firstOrNull { x -> !x.startsWith("-") && !x.startsWith("@") && Regex("(?:https?://github\\.com/|github:)?[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?(?:\\.git)?/?").matches(x) }
+    if (repoTok != null) {
+      val rm = Regex("(?:https?://github\\.com/|github:)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?/?").matchEntire(repoTok)!!
+      installRepo(rm.groupValues[1], rm.groupValues[2], "", rm.groupValues[2]); return
+    }
     val npmLike = first in setOf("npx", "npm", "pnpm", "yarn", "bunx", "bun")
     val skip = setOf("npx", "npm", "pnpm", "yarn", "bunx", "bun", "i", "install", "add", "dlx", "exec", "uv", "uvx", "tool", "pip", "pip3", "pipx", "run", "global")
     var pkg = tk.firstOrNull { !it.startsWith("-") && it.lowercase() !in skip } ?: tk.last()
@@ -569,6 +575,38 @@ class AppState(val store: Store, private val app: Context) {
   private fun upSkill(s: Skill) { val i = skills.indexOfFirst { it.id == s.id }; if (i >= 0) skills[i] = s.copy(on = skills[i].on) else skills.add(s); saveSkills() }
   fun toggleSkill(s: Skill) { val i = skills.indexOfFirst { it.id == s.id }; if (i >= 0) { skills[i] = s.copy(on = !s.on); saveSkills() } }
   fun removeSkill(s: Skill) { skills.removeAll { it.id == s.id }; saveSkills() }
+  /** Adds skills from a file the person picked: a SKILL.md or markdown file, or a zip with SKILL.md files. Read in memory only; nothing in it is ever run. */
+  fun importSkillFile(fileName: String, bytes: ByteArray) {
+    scope.launch {
+      val found = withContext(Dispatchers.IO) {
+        val out = ArrayList<Skill>(); var code = 0
+        try {
+          if (bytes.size > 20_000_000) return@withContext null
+          if (bytes.size > 3 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
+            java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(bytes)).use { zi ->
+              var e = zi.nextEntry; var seen = 0
+              while (e != null && seen < 2000) {
+                seen++
+                val n = e.name
+                if (!e.isDirectory && n.endsWith("SKILL.md", ignoreCase = true) && out.size < 40) {
+                  val txt = zi.readBytes().take(400_000).toByteArray().toString(Charsets.UTF_8)
+                  out.add(Gh.parse(txt, n.substringBeforeLast('/', fileName.substringBeforeLast('.')).substringAfterLast('/')))
+                } else if (Regex("\\.(js|mjs|cjs|ts|py|sh|rb|jar|exe)$", RegexOption.IGNORE_CASE).containsMatchIn(n)) code++
+                e = zi.nextEntry
+              }
+            }
+          } else if (fileName.endsWith(".md", true) || fileName.endsWith(".markdown", true) || fileName.endsWith(".txt", true)) {
+            out.add(Gh.parse(bytes.take(400_000).toByteArray().toString(Charsets.UTF_8), fileName.substringBeforeLast('.')))
+          } else return@withContext null
+        } catch (e: Exception) { return@withContext null }
+        out to code
+      }
+      if (found == null || found.first.isEmpty()) { notice = "No skills found in that file. Pick a SKILL.md, a markdown file or a zip that has SKILL.md files."; return@launch }
+      found.first.forEach { upSkill(it) }
+      Log.add("Imported ${found.first.size} skill(s) from a file; ${found.second} code file(s) ignored")
+      notice = "Imported ${found.first.size} skill${if (found.first.size == 1) "" else "s"}" + if (found.second > 0) ". Its ${found.second} code files are never run." else ""
+    }
+  }
   fun addSkill(name: String, body: String) {
     if (name.isBlank() || body.isBlank()) { notice = "Add a name and the instructions"; return }
     upSkill(Skill(slug(name), name.trim(), "", body.trim()))

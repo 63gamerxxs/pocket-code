@@ -160,30 +160,38 @@ fun Gate(st: AppState) {
   var doc by remember { mutableStateOf<String?>(null) }
   var ok by remember { mutableStateOf(false) }
   val small = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 660
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().then(if (small) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(24.dp)) {
-    Spacer(Modifier.weight(1f))
-    Logo(if (small) 84.dp else 150.dp)
-    Spacer(Modifier.height(30.dp))
-    Text("Welcome to Nexa", color = p.text, fontSize = 34.sp, fontWeight = FontWeight.Medium)
-    Spacer(Modifier.height(12.dp))
-    Text("Please read how Nexa handles your data and how to use it. You need to accept both to continue.", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp)
-    Spacer(Modifier.height(20.dp))
-    Column(Modifier.fillMaxWidth().clip(rs(20)).background(p.surface)) {
-    listOf("Privacy Policy", "Terms of Use", "Acceptable Use", "Copyright and Takedown", "Consumer Terms").forEach { d ->
-      Row(Modifier.fillMaxWidth().pressable { doc = d }.padding(horizontal = 18.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(d, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); Lucide("chevron-right", p.muted, 18.dp)
+  val docs = listOf("Privacy Policy", "Terms of Use", "Consumer Terms", "Usage Policy", "Copyright and Takedown")
+  val sentence = remember(p.text, p.accent) {
+    androidx.compose.ui.text.buildAnnotatedString {
+      append("I have read and accept the ")
+      fun link(d: String) { pushStringAnnotation("doc", d); pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, fontWeight = FontWeight.Medium)); append(d); pop(); pop() }
+      link(docs[0]); append(", the "); link(docs[1]); append(", the "); link(docs[2]); append(", the "); link(docs[3]); append(" and the "); link(docs[4])
+      append(". I am at least 13 years old, and I understand that AI replies can be wrong.")
+    }
+  }
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.Start) {
+      Logo(if (small) 72.dp else 112.dp, roam = true)
+      Spacer(Modifier.height(Sp.xl))
+      Text("Welcome to Nexa", color = p.text, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium)
+      Spacer(Modifier.height(Sp.s))
+      Text("Please read how Nexa handles your data and how to use it. You need to accept to continue. Tap a name below to read it.", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp)
+      Spacer(Modifier.height(Sp.xl))
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Box(Modifier.size(48.dp).pressable { ok = !ok }, contentAlignment = Alignment.TopStart) {
+          Box(Modifier.padding(top = 10.dp).size(26.dp).border(2.dp, if (ok) p.accent else p.muted, rs(8)).clip(rs(8)).background(if (ok) p.accent else androidx.compose.ui.graphics.Color.Transparent), contentAlignment = Alignment.Center) { if (ok) Lucide("check", p.onAccent, 17.dp) }
+        }
+        Spacer(Modifier.width(Sp.s))
+        androidx.compose.foundation.text.ClickableText(sentence, style = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), modifier = Modifier.weight(1f).padding(top = 10.dp)) { off ->
+          val hit = sentence.getStringAnnotations("doc", off, off).firstOrNull()
+          if (hit != null) doc = hit.item else ok = !ok
+        }
       }
     }
-    }
-    Spacer(Modifier.height(16.dp))
-    Row(Modifier.fillMaxWidth().pressable { ok = !ok }, verticalAlignment = Alignment.Top) {
-      Box(Modifier.padding(top = 2.dp).size(26.dp).border(2.dp, if (ok) p.accent else p.muted, rs(8)).clip(rs(8)).background(if (ok) p.accent else androidx.compose.ui.graphics.Color.Transparent), contentAlignment = Alignment.Center) { if (ok) Lucide("check", p.onAccent, 17.dp) }
-      Spacer(Modifier.width(14.dp))
-      Text("I have read and accept the Privacy Policy, the Terms of Use and the Consumer Terms. I am at least 13 years old, and I understand that AI replies can be wrong.", color = p.text, fontSize = 16.sp, lineHeight = 23.sp)
-    }
-    Spacer(Modifier.height(20.dp))
-    Box(Modifier.fillMaxWidth().height(54.dp).clip(rs(40)).background(if (ok) p.accent else p.muted.copy(alpha = 0.4f)).pressable { if (ok) st.accept() }, contentAlignment = Alignment.Center) {
-      Text("Continue", color = if (ok) p.onAccent else p.card, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
+      Box(Modifier.fillMaxWidth().height(56.dp).clip(rs(40)).background(if (ok) p.accent else p.surface).pressable { if (ok) st.accept() else st.notice = "Tick the box to accept first" }, contentAlignment = Alignment.Center) {
+        Text(if (ok) "Continue" else "Accept to continue", color = if (ok) p.onAccent else p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+      }
     }
   }
   doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use", "Usage Policy" -> AUP; "Responsible Disclosure Policy" -> RDP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
@@ -448,13 +456,14 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         if (Engine.state != "ready") Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(9.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(0xFFE5534B)))
       }
     }
+    val fmOut = androidx.compose.ui.platform.LocalFocusManager.current
     if (c.msgs.isEmpty()) {
-      Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
+      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
         Logo(56.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(26.dp))
         Text(hello, color = p.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium, style = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), modifier = Modifier.enter(90, dyDp = 14f))
       }
     } else {
-      Box(Modifier.weight(1f).fillMaxWidth()) {
+      Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }) {
         LazyColumn(Modifier.fillMaxSize().fadeEdges(20.dp), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
           items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2, c.msgs[i].role == "user") { Bubble(c.msgs[i], st.busyHere && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
         }
@@ -510,6 +519,10 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
     val expanded = focused
     androidx.activity.compose.BackHandler(enabled = focused) { focusMgr.clearFocus() }
+    // The box goes back to its small size when the keyboard closes.
+    val imeBottom = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
+    var imeSeen by remember { mutableStateOf(false) }
+    LaunchedEffect(imeBottom > 0) { if (imeBottom > 0) imeSeen = true else if (imeSeen) { imeSeen = false; focusMgr.clearFocus() } }
     val startPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 54.dp, spring(0.8f, 420f), label = "sp")
     val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 104.dp, spring(0.8f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 58.dp else 0.dp, spring(0.8f, 420f), label = "rg")
@@ -672,8 +685,8 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (tab != -1) IconButton({ save(); tab = -1 }) { Lucide("arrow-left", p.text, 24.dp) }
-      Text(if (tab == -1) "Settings" else pageTitle[tab] ?: "Settings", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f).padding(start = if (tab == -1) 6.dp else 2.dp))
-      if (tab != 8) IconButton({ save(); tab = 8 }) { Lucide("info", p.text, 24.dp) }
+      Text(if (tab == -1) "Settings" else pageTitle[tab] ?: "Settings", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = if (tab == -1) 6.dp else 2.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1000))
+      if (tab == -1) IconButton({ save(); tab = 8 }) { Lucide("info", p.text, 24.dp) }
       IconButton({ save(); back() }) { Lucide("x", p.text, 24.dp) }
     }
     Spacer(Modifier.height(12.dp))
@@ -728,9 +741,9 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
       }
       0 -> {
         SectionTitle("Appearance")
-        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m) { st.pickMode(m) } } }
+        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m, Modifier.weight(1f)) { st.pickMode(m) } } }
         SectionTitle("Text")
-        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Default" to "", "System" to "system", "Serif" to "serif").forEach { (l, v) -> Box(Modifier.weight(1f)) { Chip(l, st.fontPick == v) { st.pickFont(v) } } } }
+        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Default" to "", "System" to "system", "Serif" to "serif").forEach { (l, v) -> Chip(l, st.fontPick == v, Modifier.weight(1f)) { st.pickFont(v) } } }
         SectionTitle("Feel")
         GroupCard {
           ChoiceRow(st, "haptics", true, "activity", "Haptic feedback", "A small vibration when you press things.")
@@ -888,14 +901,14 @@ fun LogScreen(back: () -> Unit) {
 }
 
 @Composable
-fun Chip(label: String, sel: Boolean, onClick: () -> Unit) {
+fun Chip(label: String, sel: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
   val p = LocalPal.current
   val spec = androidx.compose.animation.core.tween<androidx.compose.ui.graphics.Color>(260, easing = NxEase)
   val bg by androidx.compose.animation.animateColorAsState(if (sel) p.accent else p.surface, spec, label = "chipbg")
   val fg by androidx.compose.animation.animateColorAsState(if (sel) p.onAccent else p.text, spec, label = "chipfg")
   val bd by androidx.compose.animation.animateColorAsState(if (sel) p.accent else p.line, spec, label = "chipbd")
-  Text(label, color = fg, fontSize = 14.sp, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.clip(rs(40)).background(bg)
-    .pressable(onClick).padding(horizontal = 18.dp, vertical = 9.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200))
+  Text(label, color = fg, fontSize = 14.sp, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = modifier.heightIn(min = 40.dp).clip(rs(40)).background(bg)
+    .pressable(onClick).padding(horizontal = 18.dp, vertical = 10.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200))
 }
 
 @Composable
@@ -1473,6 +1486,17 @@ fun CliPlugins(st: AppState) {
     }
     Spacer(Modifier.height(10.dp))
     Pill("Add") { st.addCommand(cmd); cmd = "" }
+    Spacer(Modifier.height(Sp.m))
+    val ctxI = androidx.compose.ui.platform.LocalContext.current
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
+      if (u != null) {
+        val nm = try { ctxI.contentResolver.query(u, null, null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME)) else null } } catch (e: Exception) { null } ?: "skill.md"
+        val bytes = try { ctxI.contentResolver.openInputStream(u)?.use { it.readBytes() } } catch (e: Exception) { null }
+        if (bytes == null) st.notice = "Couldn't read that file" else st.importSkillFile(nm, bytes)
+      }
+    }
+    Text("Or add a skill from a file: a SKILL.md, a markdown file, or a zip with SKILL.md files inside. The file is only read. Nothing in it is run.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(bottom = 10.dp))
+    Pill("Import from file") { pick.launch(arrayOf("*/*")) }
   }
 }
 
@@ -1566,8 +1590,8 @@ fun ExtensionsScreen(st: AppState, back: () -> Unit) {
       IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Skills & plugins", color = p.text, style = Type.title, modifier = Modifier.weight(1f))
     }
-    Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("Connectors (${st.connectors.size})", "Skills (${st.skills.size})", "Plugins").forEachIndexed { i, l -> Chip(l, cat == i) { cat = i } }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("Connectors (${st.connectors.size})", "Skills (${st.skills.size})", "Plugins").forEachIndexed { i, l -> Chip(l, cat == i, Modifier.weight(1f)) { cat = i } }
     }
     Spacer(Modifier.height(8.dp))
     Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars).consumeWindowInsets(WindowInsets.navigationBars)) {

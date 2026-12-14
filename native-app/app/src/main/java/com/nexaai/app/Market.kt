@@ -170,8 +170,8 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
       Text("Discover", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
     Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("Connectors", "Skills", "Plugins").forEachIndexed { i, l -> Chip(l, tab == i) { tab = i } }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("Connectors", "Skills", "Plugins").forEachIndexed { i, l -> Chip(l, tab == i, Modifier.weight(1f)) { tab = i } }
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { cats.forEach { c -> Chip(c, cat == c) { cat = c; shownN = 30 } } }
@@ -182,6 +182,18 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
         Text("Paste a command (npx, npm, uv, pip), a GitHub name like owner/repo, or the https address of a connector. Nexa looks it up first and tells you if it doesn't exist.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         Field("Command, name or link", custom) { custom = it }
         Pill("Add") { st.addCommand(custom); custom = "" }
+        SectionTitle("Design skills")
+        Text("Public design skill collections on GitHub. Tap one to add its skills. Only their instructions are added.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(bottom = 8.dp))
+        GroupCard {
+          listOf(
+            "leonxlnx/taste-skill" to "Taste: avoids generic, template looks",
+            "nextlevelbuilder/ui-ux-pro-max-skill" to "UI and UX rules and patterns",
+            "pbakaus/impeccable" to "Polish, critique and refine interfaces",
+            "charlie947/motion-graphics-skills" to "Motion and animation craft",
+            "Owl-Listener/designer-skills" to "Design systems, research and UX writing"
+          ).forEach { (repo, sub) -> ActionRow("sparkles", repo.substringAfter('/'), sub) { st.addCommand(repo) } }
+        }
+        Spacer(Modifier.height(16.dp))
       }
       return@Column
     }

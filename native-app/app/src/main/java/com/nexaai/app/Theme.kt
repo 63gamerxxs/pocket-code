@@ -89,7 +89,7 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
 
 /** The one Nexa logo: a glossy white sphere with two dot eyes. With roam = true the eyes look around, like Nexa is searching. */
 @Composable
-fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier, roam: Boolean = false) {
+fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier, roam: Boolean = true) {
   val lx = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
   val ly = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
   val eyeK = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
