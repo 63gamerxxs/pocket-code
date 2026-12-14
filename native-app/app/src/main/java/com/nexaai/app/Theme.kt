@@ -29,8 +29,8 @@ val LocalPal = compositionLocalOf { palFor(false, 0) }
 @Composable
 fun rs(base: Int): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(nexaRadius(base).dp)
 
-/** Nexa corners are tighter than a chat app: cards 8 to 16, buttons and chips 14, only true circles stay round. */
-fun nexaRadius(base: Int): Int = when { base >= 48 -> base; base >= 40 -> 14; base >= 14 -> (base / 2).coerceAtLeast(8); else -> base }
+/** Nexa corners are rounder than the stock look: cards grow by a quarter, buttons and chips are full pills. */
+fun nexaRadius(base: Int): Int = when { base >= 48 -> base; base >= 40 -> 40; base >= 14 -> base + base / 4; else -> base }
 
 /** Blends two colours in OKLab, so gradients stay clean in the middle instead of going grey. */
 fun oklabMix(a: Color, b: Color, t: Float): Color {

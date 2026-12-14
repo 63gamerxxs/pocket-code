@@ -22,11 +22,31 @@ import androidx.compose.ui.unit.sp
 /** Spacing scale used everywhere: 4, 8, 12, 16, 24, 32. */
 object Sp { val xs = 4.dp; val s = 8.dp; val m = 12.dp; val l = 16.dp; val xl = 24.dp; val xxl = 32.dp }
 
-/** Small label above a group of settings. */
+/** Group heading: sentence case, a thin rule runs to the edge. Not an all-caps label. */
 @Composable
 fun SectionTitle(text: String) {
   val p = LocalPal.current
-  Text(text.uppercase(), color = p.muted, style = Type.label, modifier = Modifier.padding(start = Sp.s, top = Sp.l, bottom = Sp.s))
+  Row(Modifier.fillMaxWidth().padding(start = Sp.xs, top = Sp.xl, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+    Text(text, color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.width(Sp.m))
+    Box(Modifier.weight(1f).height(1.dp).background(p.line))
+  }
+}
+
+/** A round tonal button for the top of a screen. */
+@Composable
+fun RoundBtn(icon: String, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
+  val p = LocalPal.current
+  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  Box(Modifier.size(44.dp).clip(rs(48)).background(lerp(p.bg, tone, 0.08f)).pressable(onClick), contentAlignment = Alignment.Center) { Lucide(icon, tint ?: p.text, 20.dp) }
+}
+
+/** Content sits at the bottom of the screen and scrolls when it is taller than the screen. */
+@Composable
+fun ScrollBottom(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+  BoxWithConstraints(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.Bottom, content = content)
+  }
 }
 
 /** A tonal rounded block that holds rows. Rows inside get corners of (24 - 8) = 16 so the curves stay concentric. */
@@ -34,7 +54,7 @@ fun SectionTitle(text: String) {
 fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
   val p = LocalPal.current
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-  Column(Modifier.fillMaxWidth().clip(rs(24)).background(lerp(p.bg, tone, 0.035f)).border(1.dp, p.line, rs(24)).animateContentSize(androidx.compose.animation.core.tween(260, easing = NxEase)).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+  Column(Modifier.fillMaxWidth().clip(rs(24)).background(lerp(p.bg, tone, 0.055f)).animateContentSize(androidx.compose.animation.core.tween(260, easing = NxEase)).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
 }
 
 /** A centred column that scrolls when the screen is too short, so nothing is squeezed on small phones or when the keyboard is open. */
@@ -51,13 +71,14 @@ fun ActionRow(icon: String, title: String, sub: String = "", danger: Boolean = f
   val p = LocalPal.current
   val c = if (danger) DangerRed else p.text
   Row(Modifier.fillMaxWidth().clip(rsIn(24, 8)).then(if (onClick != null) Modifier.pressable(onClick) else Modifier).padding(horizontal = Sp.m, vertical = Sp.m), verticalAlignment = Alignment.CenterVertically) {
-    Lucide(icon, if (danger) DangerRed else p.muted, 20.dp)
-    Spacer(Modifier.width(Sp.m + 2.dp))
+    val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+    Box(Modifier.size(40.dp).clip(rs(48)).background(lerp(p.bg, tone, 0.09f)), contentAlignment = Alignment.Center) { Lucide(icon, if (danger) DangerRed else p.text, 20.dp) }
+    Spacer(Modifier.width(Sp.m))
     Column(Modifier.weight(1f)) {
       Text(title, color = c, style = Type.body)
       if (sub.isNotBlank()) Text(sub, color = p.muted, style = Type.caption, modifier = Modifier.padding(top = 2.dp))
     }
-    if (trailing != null) { Spacer(Modifier.width(Sp.s)); trailing() } else if (onClick != null) Lucide("chevron-right", p.muted, 18.dp)
+    if (trailing != null) { Spacer(Modifier.width(Sp.s)); trailing() } else if (onClick != null) Lucide("chevron-right", p.muted.copy(alpha = 0.6f), 16.dp)
   }
 }
 

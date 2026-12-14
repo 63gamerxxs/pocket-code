@@ -170,19 +170,18 @@ fun Gate(st: AppState) {
     }
   }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.Start) {
-      Logo(if (small) 72.dp else 112.dp, roam = true)
+    ScrollBottom(Modifier.weight(1f).padding(horizontal = 24.dp)) {
+      Logo(if (small) 72.dp else 104.dp, roam = true)
       Spacer(Modifier.height(Sp.xl))
-      Text("Welcome to Nexa", color = p.text, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium)
+      Text("Welcome to Nexa", color = p.text, style = Type.display)
       Spacer(Modifier.height(Sp.s))
-      Text("Please read how Nexa handles your data and how to use it. You need to accept to continue. Tap a name below to read it.", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp)
+      Text("Please read how Nexa handles your data and how to use it. You need to accept to continue. Tap a name below to read it.", color = p.muted, style = Type.body)
       Spacer(Modifier.height(Sp.xl))
-      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(48.dp).pressable { ok = !ok }, contentAlignment = Alignment.TopStart) {
-          Box(Modifier.padding(top = 10.dp).size(26.dp).border(2.dp, if (ok) p.accent else p.muted, rs(8)).clip(rs(8)).background(if (ok) p.accent else androidx.compose.ui.graphics.Color.Transparent), contentAlignment = Alignment.Center) { if (ok) Lucide("check", p.onAccent, 17.dp) }
+      Row(Modifier.fillMaxWidth().padding(bottom = Sp.l), verticalAlignment = Alignment.Top) {
+        Box(Modifier.width(40.dp).height(48.dp).pressable { ok = !ok }) {
+          Box(Modifier.padding(top = 11.dp).size(26.dp).border(2.dp, if (ok) p.accent else p.muted, rs(48)).clip(rs(48)).background(if (ok) p.accent else androidx.compose.ui.graphics.Color.Transparent), contentAlignment = Alignment.Center) { if (ok) Lucide("check", p.onAccent, 16.dp) }
         }
-        Spacer(Modifier.width(Sp.s))
-        androidx.compose.foundation.text.ClickableText(sentence, style = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), modifier = Modifier.weight(1f).padding(top = 10.dp)) { off ->
+        androidx.compose.foundation.text.ClickableText(sentence, style = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 15.sp, lineHeight = 23.sp), modifier = Modifier.weight(1f).padding(top = 12.dp)) { off ->
           val hit = sentence.getStringAnnotations("doc", off, off).firstOrNull()
           if (hit != null) doc = hit.item else ok = !ok
         }
@@ -283,7 +282,7 @@ fun Home(st: AppState) {
         SearchBox("Search", q) { q = it }
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-          Text("PROJECTS", color = p.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+          Text("Projects", color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
           Box(Modifier.size(36.dp).clip(rs(40)).pressable { editing = Project(id = "", name = ""); pName = ""; pIns = "" }, contentAlignment = Alignment.Center) { Lucide("plus", p.text, 18.dp) }
         }
         st.projects.forEach { pr ->
@@ -316,7 +315,7 @@ fun Home(st: AppState) {
           }
         }
         Spacer(Modifier.height(10.dp))
-        Text("RECENT", color = p.muted, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
+        Text("Recent", color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
         val shown = st.chats.filter { (q.isNotBlank() || st.projectOf(it) == null) && (q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) }) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           itemsIndexed(shown, key = { _, it -> it.id }) { idx, c ->
@@ -445,20 +444,18 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
   LaunchedEffect(c.msgs.size, total) { if (stick && c.msgs.isNotEmpty()) { list.scrollToItem(c.msgs.size - 1); list.dispatchRawDelta(100000f) } }
 
   Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding().statusBarsPadding()) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      IconButton(openDrawer) { Lucide("menu", p.text, 24.dp) }
-      Column(Modifier.weight(1f).padding(start = 4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+      Spacer(Modifier.width(Sp.m)); RoundBtn("menu", onClick = openDrawer)
+      Column(Modifier.weight(1f).padding(horizontal = Sp.m), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (Engine.state != "ready") Text("Starting engine", color = p.muted, fontSize = 12.5.sp, modifier = Modifier.clip(rs(40)).background(p.surface).padding(horizontal = Sp.m, vertical = 6.dp))
         if (c.msgs.isNotEmpty()) WavyTitle(c.title)
         if (st.incognito) Text("Incognito", color = p.muted, fontSize = 13.sp, maxLines = 1)
       }
-      Box {
-        IconButton({ st.toggleIncognito() }) { Lucide("ghost", if (st.incognito) p.accent else p.text, 24.dp, Modifier.graphicsLayer { alpha = gridAlpha }) }
-        if (Engine.state != "ready") Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(9.dp).clip(rs(48)).background(androidx.compose.ui.graphics.Color(0xFFE5534B)))
-      }
+      RoundBtn("ghost", if (st.incognito) p.accent else p.text) { st.toggleIncognito() }; Spacer(Modifier.width(Sp.m))
     }
     val fmOut = androidx.compose.ui.platform.LocalFocusManager.current
     if (c.msgs.isEmpty()) {
-      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
+      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(start = 24.dp, end = 24.dp, bottom = 28.dp), verticalArrangement = Arrangement.Bottom) {
         Logo(72.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(Sp.xl))
         Text(hello, color = p.text, style = Type.display.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), modifier = Modifier.enter(90, dyDp = 14f))
       }
@@ -684,12 +681,12 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
   androidx.activity.compose.BackHandler(enabled = tab != -1) { save(); tab = -1 }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      if (tab != -1) IconButton({ save(); tab = -1 }) { Lucide("arrow-left", p.text, 24.dp) }
-      Text(if (tab == -1) "Settings" else pageTitle[tab] ?: "Settings", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = if (tab == -1) 6.dp else 2.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1000))
-      if (tab == -1) IconButton({ save(); tab = 8 }) { Lucide("info", p.text, 24.dp) }
-      IconButton({ save(); back() }) { Lucide("x", p.text, 24.dp) }
+      if (tab != -1) { RoundBtn("arrow-left") { save(); tab = -1 }; Spacer(Modifier.width(Sp.m)) }
+      Text(if (tab == -1) "Settings" else pageTitle[tab] ?: "Settings", color = p.text, style = Type.display.copy(fontSize = 26.sp, lineHeight = 32.sp), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = if (tab == -1) 4.dp else 0.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1000))
+      if (tab == -1) { RoundBtn("info") { save(); tab = 8 }; Spacer(Modifier.width(Sp.s)) }
+      RoundBtn("x") { save(); back() }
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(Sp.l))
     AnimatedContent(tab, transitionSpec = { val dir = if (targetState > initialState) 1 else -1; (fadeIn(tween(300, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(340, easing = NxEase)) { dir * 70 }) togetherWith (fadeOut(tween(120))) }, label = "tabs") { page -> Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { when (page) {
       -1 -> {
         GroupCard {
