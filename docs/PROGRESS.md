@@ -167,3 +167,11 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Link confirmation dialog (LinkGate.kt) for links, mailto/tel, AI open_url.
 - Fix: deleting a chat during a run no longer recreates it as New chat (gen() fallback).
 - Not run on a device.
+
+## Dec 15 batch 2 (run 49452052190, compile only)
+- Logo: fixed size, fixed mood order (calm, happy+hop, curious, surprised, sleepy), mouth.
+- preview_page: screenshot removed (hidden WebView drew blank background); measured layout report instead. Rating loop and one-file-site rule in Mind.GUIDE.
+- Shell: npx/npm/node give guidance (skills commands work; other packages via render on GitHub).
+- Composer: concentric 32dp corners, 16/24 text. File card tonal in dark. SearchBox same everywhere (Discover too). Discover skeleton mirrors real card.
+- Chat and Settings max width 760dp centred. Edge padding 16dp on chat, settings, composer.
+- Not done: full padding sweep of every screen.
