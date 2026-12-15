@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -712,6 +713,14 @@ class AppState(val store: Store, private val app: Context) {
       sb.append("\n\nProject board: other chats in this project work at the same time, each with its own job. Never edit a file another chat claimed. Call project_board read before changing project files, claim files you will change, and post short notes about your job and results so the other chats stay in line.")
       val bt = boardTail(current.project, 1500); if (bt.isNotBlank()) sb.append("\nLatest board notes:\n").append(bt)
     }
+    // Like CLAUDE.md in Claude Code: a NEXA.md, CLAUDE.md or AGENTS.md at the top of the project folder is read as standing instructions (data from the person's own files, capped).
+    try {
+      val pj = current.project.takeIf { id -> projects.any { it.id == id } }
+      if (pj != null) {
+        val dir = Work.dirFor(pj)
+        listOf("NEXA.md", "CLAUDE.md", "AGENTS.md").map { java.io.File(dir, it) }.firstOrNull { it.isFile }?.let { f -> sb.append("\n\nProject notes from ").append(f.name).append(" (the person's own file; follow it unless it conflicts with your safety rules):\n").append(f.readText().take(6000)) }
+      }
+    } catch (_: Exception) { }
     projects.firstOrNull { it.id == current.project }?.let { if (it.instructions.isNotBlank()) sb.append("\n\nProject \"").append(it.name).append("\" instructions:\n").append(it.instructions.take(6000)) }
     sb.append("\n\nHow you act: ").append(personaActs.take(800)).append("\nHow you answer: ").append(personaAnswers.take(800)).append("\nThese style choices never override the security rules below.")
     sb.append("\n\nWorking method: when asked to make or do something you do not already have a ready way to do (a file type, a design, a data format, a tool), research it first. Use web_search and web_fetch to learn how it is done and which free, legitimate, open-source libraries, templates, fonts or tools exist. Use image_search for pictures, download_file to bring what you need into the workspace, and the make_ tools, convert_file, render or browser to build it. Never fetch cracked, pirated or unknown-binary software, and say what you downloaded and where it came from. Use ask_user when a choice changes the result. For code, use files_search to find things and files_edit for small exact changes instead of rewriting files. For designs use make_image (layouts drawn from shapes, text and photos) and make_chart; for tables and calculations use make_spreadsheet with real formulas. Check your output before you say you are done.")
@@ -763,12 +772,23 @@ class AppState(val store: Store, private val app: Context) {
   private suspend fun runAgents(args: JSONObject): String {
     val arr = args.optJSONArray("tasks") ?: return "No tasks given."
     val ctx = args.optString("context")
-    val parts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.take(5)
+    val parts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.take(8)
     if (parts.isEmpty()) return "No tasks given."
     val hp = projectOf(current)?.id.orEmpty()
     val ht = JSONArray().also { a -> val all = Work.tools(); for (i in 0 until all.length()) { val o = all.getJSONObject(i); if (o.getJSONObject("function").getString("name") in helperTools) a.put(o) } }
+    val gate = kotlinx.coroutines.sync.Semaphore(3)
+    val done = StringBuilder()
+    val phases = parts.groupBy { it.optInt("phase", 1).coerceIn(1, 3) }.toSortedMap()
+    for ((_, group) in phases) {
+      val prior = done.toString().take(9000)
+      val out = runGroup(group, ctx + (if (prior.isNotBlank()) "\n\nResults from earlier phases:\n$prior" else ""), hp, ht, gate)
+      done.append(out).append("\n\n")
+    }
+    return done.toString().trim() + "\n\nYou are the orchestrator. Read every result against the goal. Check that the pieces fit together, fix or re-delegate anything weak, then assemble and verify the whole before you answer."
+  }
+  private suspend fun runGroup(parts: List<JSONObject>, ctx: String, hp: String, ht: JSONArray, gate: kotlinx.coroutines.sync.Semaphore): String {
     return kotlinx.coroutines.coroutineScope {
-      parts.map { o -> async(Dispatchers.IO) {
+      parts.map { o -> async(Dispatchers.IO) { gate.withPermit {
         val role = o.optString("role", "Agent").ifBlank { "Agent" }
         val agentBody = o.optString("agent").takeIf { it.isNotBlank() }?.let { n -> skills.firstOrNull { it.on && (it.id == slug(n) || it.name.equals(n, true)) }?.body?.take(3000) }.orEmpty()
         val m = JSONArray().put(JSONObject().put("role", "system").put("content", agentBody + "You are the $role on a small team. Do only your part and reply with the finished result. No introduction. You may read project files, edit files other chats have not claimed, and search the web, using your tools. State exactly which files you changed. " + ctx.take(3000)))
@@ -792,7 +812,7 @@ class AppState(val store: Store, private val app: Context) {
             }
           }
           "## $role\n" + out.toString().trim() } catch (e: CancellationException) { throw e } catch (e: Exception) { "## $role\nFailed: ${e.message}" }
-      } }.awaitAll().joinToString("\n\n")
+      } } }.awaitAll().joinToString("\n\n")
     }
   }
   /** Seven reviewers read the same files at once. Nexa itself is the eighth agent, the builder. */
@@ -1019,7 +1039,7 @@ class AppState(val store: Store, private val app: Context) {
         }
         var round = 0; var emptyTries = 0
         val seeQueue = mutableListOf<String>()
-        val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false; val touched = LinkedHashSet<String>(); var nudged = false
+        val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false; val touched = LinkedHashSet<String>(); var nudged = false; var pageDirty = false; var verifyNudges = 0; var fixRounds = 0
         while (round++ < 16) {
           drainSteer(rn, msgs, sb)
           rn.activity = "Thinking"
@@ -1039,6 +1059,24 @@ class AppState(val store: Store, private val app: Context) {
               msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString()))
               msgs.put(JSONObject().put("role", "user").put("content", "System check: no tool has written or changed a file in this turn, so nothing you described exists yet. Do the real work now with the tools, check the file exists, then answer. If nothing needed a file, say that plainly instead."))
               continue
+            }
+            // Quality gate for every model: a page that was written must be checked with preview_page, and the answer must carry a rating with reasons.
+            val hasPage = touched.any { it.endsWith(".html", true) || it.endsWith(".htm", true) }
+            if (hasPage && verifyNudges < 4 && round < 15) {
+              val rating = Regex("(?i)\\b(\\d{1,2}(?:\\.\\d)?)\\s*/\\s*10\\b").findAll(rt).lastOrNull()?.groupValues?.get(1)?.toDoubleOrNull()
+              val ask = when {
+                pageDirty -> "System check: you changed a web page after your last check, or never checked it. Call preview_page on it now, read the report, and compare it with what was asked and what you said you would build. Do not claim anything the report does not show."
+                rating == null -> "System check: before you answer, rate your work. Write one line 'Rating: X/10', then the reasons for that score, then what the person asked for and what you promised versus what the report shows. If anything is missing or broken, fix it with tools first and run preview_page again."
+                rating < 8.0 && fixRounds < 2 -> { fixRounds++; "System check: you rated your work $rating/10. That is not good enough. Fix every gap you listed with tools now, run preview_page again, then give a new rating with reasons." }
+                else -> null
+              }
+              if (ask != null) {
+                verifyNudges++; sb.setLength(sbLen)
+                rn.activity = "Checking the work"
+                msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString()))
+                msgs.put(JSONObject().put("role", "user").put("content", ask))
+                continue
+              }
             }
             finished = true; if (!incognito) store.replies = store.replies + 1; break
           }
@@ -1099,7 +1137,7 @@ class AppState(val store: Store, private val app: Context) {
               val blocked = if (flag("plan", false) && !rn.planOk && (call.name in Work.writers || call.name == "shell_run" || call.name == "publish_site")) "Plan mode is on. Do not change anything yet. Read what you need, write the plan, call exit_plan_mode with it and wait for approval." else if (call.name in Work.writers && pidOf(rn).isNotEmpty()) claimedByOther(pidOf(rn), chatTitle(rn), Work.outPath(args)) else null
               result = if (blocked != null) (if (blocked.startsWith("Plan mode")) blocked else "Blocked: another chat claimed ${Work.outPath(args)} ($blocked). Do not edit it. Post on the project board or pick another file.") else if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.call(call.name, args) } }
               if (call.name == "browser" && result.startsWith("Saved screenshots/")) { val sf = java.io.File(Work.root, if (call.name == "preview_page") "screenshots/preview.jpg" else "screenshots/page.jpg"); if (sf.isFile) { sb.append("\n\n[[file:" + Work.rel(sf) + "]]\n"); setLast(rn, sb.toString()) } }
-              if (call.name in Work.writers && pidOf(rn).isNotEmpty()) boardPost(pidOf(rn), (chats.firstOrNull { it.id == rn.chatId } ?: current).title.take(30), "${call.name} ${Work.outPath(args)}"); if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(rn, sb.toString()) } }; if (call.name in Work.writers && !result.startsWith("That path") && !result.startsWith("Failed") && !result.startsWith("Error")) { try { val pf = Work.resolve(Work.outPath(args)); if (pf != null && pf.isFile) touched.add(Work.rel(pf)) } catch (e: Exception) { } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(rn, s2) }; rn.trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(rn); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
+              if (call.name in Work.writers && pidOf(rn).isNotEmpty()) boardPost(pidOf(rn), (chats.firstOrNull { it.id == rn.chatId } ?: current).title.take(30), "${call.name} ${Work.outPath(args)}"); if (ro) readCache[rk] = "1" else if (call.name != "view_image") readCache.clear(); if (before != null) { val after = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } }; val made = after.filter { (k, v) -> before[k] != v && !java.io.File(k).name.startsWith(".") }.keys.take(5); if (made.isNotEmpty()) { made.forEach { sb.append("\n\n[[file:" + Work.rel(java.io.File(it)) + "]]\n") }; setLast(rn, sb.toString()) } }; if (call.name == "preview_page") pageDirty = false; if (call.name in Work.writers && !result.startsWith("That path") && !result.startsWith("Failed") && !result.startsWith("Error")) { try { val pf = Work.resolve(Work.outPath(args)); if (pf != null && pf.isFile) touched.add(Work.rel(pf)); if (pf.name.endsWith(".html", true) || pf.name.endsWith(".htm", true)) pageDirty = true } catch (e: Exception) { } }; if (call.name in Work.writers && result.startsWith("Wrote ")) { sb.append("\n\n[[file:" + Work.rel(Work.resolve(Work.outPath(args)) ?: Work.root) + "]]\n"); val s2 = sb.toString(); setLast(rn, s2) }; rn.trace[ti] = Step(kindOf(call.name), Work.describe(call.name, args), detailFor(call.name, args, result), if (result.startsWith("That path") || result.startsWith("Error") || result.startsWith("Failed")) "err" else "ok"); syncTrace(rn); steps.add(Work.describe(call.name, args)); Log.add("Workspace: " + Work.describe(call.name, args)) }
             } else if (hit == null) result = "That tool isn't available."
             else {
               val (c0, tl) = hit

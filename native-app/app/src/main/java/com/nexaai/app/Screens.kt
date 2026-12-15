@@ -136,7 +136,7 @@ fun DocDialog(title: String, body: String, onClose: () -> Unit) {
         IconButton(onClose) { Lucide("arrow-left", p.text, 24.dp) }
         Text(title, color = p.text, style = Type.title, modifier = Modifier.weight(1f), maxLines = 1)
       }
-      Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+      Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Sp.l)) {
         Spacer(Modifier.height(8.dp))
         Text(title, color = p.text, style = Type.display)
         Text("Nexa  ·  Version 4  ·  Effective " + POLICY_DATE, color = p.muted, style = Type.caption, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
@@ -171,7 +171,7 @@ fun Gate(st: AppState) {
     }
   }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-    ScrollCenter(Modifier.weight(1f).padding(horizontal = 24.dp)) {
+    ScrollCenter(Modifier.weight(1f).padding(horizontal = Sp.l)) {
       Logo(if (small) 72.dp else 104.dp, roam = true)
       Spacer(Modifier.height(Sp.xl))
       Text("Welcome to Nexa", color = p.text, style = Type.display)
@@ -188,7 +188,7 @@ fun Gate(st: AppState) {
         }
       }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.l)) {
       Box(Modifier.fillMaxWidth().height(56.dp).clip(rs(40)).background(if (ok) p.accent else p.surface).pressable { if (ok) st.accept() else st.notice = "Tick the box to accept first" }, contentAlignment = Alignment.Center) {
         Text(if (ok) "Continue" else "Accept to continue", color = if (ok) p.onAccent else p.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium)
       }
@@ -456,7 +456,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     }
     val fmOut = androidx.compose.ui.platform.LocalFocusManager.current
     if (c.msgs.isEmpty()) {
-      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(start = Sp.l, end = Sp.l, bottom = 0.dp), verticalArrangement = Arrangement.Center) {
+      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(start = Sp.l, end = Sp.l, bottom = 56.dp), verticalArrangement = Arrangement.Center) {
         Logo(72.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(Sp.xl))
         Text(hello, color = p.text, style = Type.display.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), modifier = Modifier.enter(90, dyDp = 14f))
       }
@@ -875,7 +875,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
   var url by remember { mutableStateOf("") }
   var name by remember { mutableStateOf("") }
   var body by remember { mutableStateOf("") }
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (!LocalInWindow.current) { IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Skills", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
@@ -918,7 +918,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
 fun LogScreen(back: () -> Unit) {
   val p = LocalPal.current
   val ctx = androidx.compose.ui.platform.LocalContext.current
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = Sp.l, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (!LocalInWindow.current) { IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Terminal", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)) } else Spacer(Modifier.weight(1f))
@@ -991,7 +991,7 @@ fun KeysScreen(st: AppState, back: () -> Unit) {
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { err = e.message ?: "Couldn't load your keys." }
     loading = false
   }
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = Sp.l, vertical = 8.dp)) {
     if (!LocalInWindow.current) Row(verticalAlignment = Alignment.CenterVertically) {
       IconButton(back) { Lucide("arrow-left", p.text) }
       Text("Provider keys", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
@@ -1444,7 +1444,7 @@ private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close:
     AnimatedContent(s != null, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + slideInHorizontally(tween(300, easing = NxEase)) { if (targetState) it / 6 else -it / 6 }) togetherWith (fadeOut(tween(140))) }, label = "sheet") { detail ->
       if (detail && s != null) {
         val (req, res) = splitDetail(s.detail)
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = 10.dp)) {
           if (req.isNotBlank()) { Text("Request", color = p.muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp)); CodeBox(req) }
           Spacer(Modifier.height(18.dp))
           Text("Description", color = p.muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 4.dp)); Text(s.title, color = p.text, fontSize = 15.sp)
@@ -1659,7 +1659,7 @@ fun ExtensionsScreen(st: AppState, back: () -> Unit) {
       IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Skills & plugins", color = p.text, style = Type.title, modifier = Modifier.weight(1f))
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       listOf("Connectors (${st.connectors.size})", "Skills (${st.skills.size})", "Plugins").forEachIndexed { i, l -> Chip(l, cat == i, Modifier.weight(1f)) { cat = i } }
     }
     Spacer(Modifier.height(8.dp))

@@ -17,7 +17,7 @@ object Cmds {
     C("learn", "a correction or preference", "Teach Nexa something so it remembers it next time",
       "COMMAND /learn. Turn what the user said (or, if they said nothing, the corrections and preferences they gave earlier in this chat) into short durable rules. Save each with memory_save, then list what you saved in one short line each."),
     C("swarm", "the big task", "Split a big task across several AI agents that work at the same time",
-      "COMMAND /swarm. Break the task into 2 to 5 independent parts that can be done at the same time. Call run_agents once with those parts (a role and a clear task for each, and any shared context). Then combine the results into one finished answer or file, resolve any conflicts and check the whole."),
+      "COMMAND /swarm. You are the orchestrator of a swarm. Break the task into up to 8 parts with exact deliverables. Give independent parts phase 1, assembly phase 2, review phase 3. Call run_agents once with those parts (a role, a clear task and a phase for each, and any shared context). Then read every result against the goal, fix or re-delegate weak parts, combine the results into one finished answer or file, resolve any conflicts and check the whole."),
     C("grill-me", "what you are building", "Nexa asks one question at a time until it fully understands what you want",
       "COMMAND /grill-me. Interview the user to understand exactly what they need. Ask ONE question at a time with ask_user, offering 2 to 4 likely answers. Base each next question on the last answer. Ask 4 to 7 questions, then write a short requirements summary and ask if you should start. Do not build before that."),
     C("automation", "the routine to automate", "Turn a repeated task into your own one-tap command",

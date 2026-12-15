@@ -175,3 +175,10 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Composer: concentric 32dp corners, 16/24 text. File card tonal in dark. SearchBox same everywhere (Discover too). Discover skeleton mirrors real card.
 - Chat and Settings max width 760dp centred. Edge padding 16dp on chat, settings, composer.
 - Not done: full padding sweep of every screen.
+
+## Dec 15 batch 3
+- Quality gate in code (all models): written HTML must pass preview_page, answer needs "Rating: X/10" with reasons, below 8 forces up to 2 fix rounds.
+- NEXA.md / CLAUDE.md / AGENTS.md at project root read as standing notes.
+- Swarm: run_agents up to 8 helpers, phases 1-3, 3 at once, orchestrator rules in Mind.GUIDE and /swarm.
+- Edge padding 16dp (Sp.l) across Settings, Discover, Gate; empty-state text lifted for optical centre.
+- Local MCP host (Node in the engine): NOT built. Auto mode blocked the step; waiting for the person's decision.
