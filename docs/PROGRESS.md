@@ -184,3 +184,5 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Local MCP host (Node in the engine): NOT built. Auto mode blocked the step; waiting for the person's decision.
 - Built-in local MCP servers (Connectors > Built in, runs on this phone): mcphost.js in the engine (127.0.0.1:3002, token file), mcp-lock.json pins exact versions + sha512 for memory (2025.9.25) and sequential thinking (2025.7.1); install needs the person's confirmation; best-effort worker limits (files only in own folder; ESM servers can still reach network). Host bridge tested here with a test server; real packages NOT run (not in this sandbox, not on a device).
 - Servers need nodejs-mobile Node 18: versions pinned to SDK 1.x releases. Untested on device.
+- Claude Code parity: permission rules (deny/ask/allow per tool and target), hooks (before/after tool, run in the limited shell), checkpoints and /rewind (file tools only, last 5 steps). Settings > Nexa.
+- Not added: hooks with unrestricted shell, auto-run of unknown code, anything that bypasses safety rules.

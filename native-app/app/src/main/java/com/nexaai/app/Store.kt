@@ -44,6 +44,8 @@ class Store(ctx: Context) {
   var personaActs: String get() = p.getString("pActs", Personas[0].acts)!!; set(v) = p.edit().putString("pActs", v).apply()
   var personaAnswers: String get() = p.getString("pAns", Personas[0].answers)!!; set(v) = p.edit().putString("pAns", v).apply()
   var voiceReply: Boolean get() = p.getBoolean("voiceReply", false); set(v) = p.edit().putBoolean("voiceReply", v).apply()
+  fun str(k: String, d: String = ""): String = p.getString("s_$k", d) ?: d
+  fun setStr(k: String, v: String) { p.edit().putString("s_$k", v.take(4000)).apply() }
   fun flag(k: String, d: Boolean): Boolean = p.getBoolean("f_$k", d)
   fun setFlag(k: String, v: Boolean) { p.edit().putBoolean("f_$k", v).apply() }
   var fontPick: String get() = p.getString("fontPick", "")!!; set(v) = p.edit().putString("fontPick", v).apply()

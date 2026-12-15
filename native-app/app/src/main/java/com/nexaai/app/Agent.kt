@@ -120,6 +120,16 @@ fun BehaviorTab(st: AppState) {
   Spacer(Modifier.height(Sp.l))
   GroupCard { ChoiceRow(st, "plan", false, "check", "Plan first", "Nexa reads, shows a plan and waits for your approval before changing anything.") }
   Spacer(Modifier.height(24.dp))
+  var rules by remember { mutableStateOf(st.store.str("rules")) }
+  var hooks by remember { mutableStateOf(st.store.str("hooks")) }
+  Text("Permission rules", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+  Text("One per line: deny shell_run rm *, ask web_fetch *, allow files_write notes/*. A deny always wins, then ask, then allow. Safety rules stay on either way.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+  TextField(rules, { rules = it; st.store.setStr("rules", it) }, Modifier.fillMaxWidth().heightIn(min = 90.dp), label = { Text("Rules") }, shape = rs(14), colors = flatTextColors(p))
+  Spacer(Modifier.height(Sp.l))
+  Text("Hooks", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+  Text("One per line: before shell_run: nexa check, or after files_write: ls. They run in Nexa's limited shell inside the project. A failing before hook stops the action.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+  TextField(hooks, { hooks = it; st.store.setStr("hooks", it) }, Modifier.fillMaxWidth().heightIn(min = 90.dp), label = { Text("Hooks") }, shape = rs(14), colors = flatTextColors(p))
+  Spacer(Modifier.height(24.dp))
   Text("Who Nexa is", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("Shape how Nexa acts and how it answers. This changes style only; Nexa's safety rules always stay on.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
   val chipScroll = rememberScrollState()

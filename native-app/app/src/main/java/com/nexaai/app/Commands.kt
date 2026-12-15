@@ -13,6 +13,7 @@ object Cmds {
       "COMMAND /browser. Do this with the browser tool: open the site, look at the page, interact (search, click, fill in non-sensitive fields), and verify the result. Report what you did step by step, what worked, what failed, and the exact addresses you visited. Never enter passwords or payment details; ask the user to do those."),
     C("goal", "the outcome you want", "Give a big goal and Nexa plans, does and checks it end to end",
       "COMMAND /goal. Treat this as a goal to finish completely. First write a short checklist of what done looks like. Then work through it using your tools, one item at a time, and do not stop until every item is checked or truly blocked. Verify the result yourself (open the files you made, re-read numbers). End with the checklist marked done and anything that is left."),
+    C("rewind", "", "Undo the file changes Nexa made in its last turn (not shell commands)", ""),
     C("compact", "", "Shrink a long chat into a short summary so the conversation stays fast", ""),
     C("learn", "a correction or preference", "Teach Nexa something so it remembers it next time",
       "COMMAND /learn. Turn what the user said (or, if they said nothing, the corrections and preferences they gave earlier in this chat) into short durable rules. Save each with memory_save, then list what you saved in one short line each."),
