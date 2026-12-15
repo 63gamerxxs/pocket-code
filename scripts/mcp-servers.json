@@ -1,0 +1,19 @@
+[
+ {
+  "id": "memory",
+  "pkg": "@modelcontextprotocol/server-memory",
+  "version": "2025.9.25",
+  "title": "Memory graph",
+  "desc": "Remembers people, things and how they connect, as a small knowledge graph. No network, no files outside its own folder.",
+  "env": {
+   "MEMORY_FILE_PATH": "$DATA/memory.json"
+  }
+ },
+ {
+  "id": "thinking",
+  "pkg": "@modelcontextprotocol/server-sequential-thinking",
+  "version": "2025.7.1",
+  "title": "Step-by-step thinking",
+  "desc": "Gives the model a scratchpad for breaking hard problems into revisable steps. No network, no files."
+ }
+]

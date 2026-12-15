@@ -92,7 +92,7 @@ The app
 Nexa includes open-source software under its own licences. The Nexa name, logo and design belong to the developer. Do not copy, resell or reverse engineer the app except as the law or those licences allow.
 
 Your responsibilities
-Nexa reads only public web pages, respects robots.txt where it can, limits how many pages it opens per task and lists its sources. You are responsible for how you use anything Nexa fetches, including copyright, site terms and the law. Check sources before you rely on or republish them.
+Nexa reads only public web pages, respects robots.txt where it can, limits how many pages it opens per task and lists its sources. Built-in local servers run inside Nexa with its permissions. Nexa limits them but that is not a full sandbox, so install one only if you trust it. You are responsible for how you use anything Nexa fetches, including copyright, site terms and the law. Check sources before you rely on or republish them.
 You are responsible for getting your own keys and for following the terms of every service you connect, including the AI providers, VirusTotal (whose free public API is for non-commercial use and has request limits), GitHub and GitHub Actions limits, copyright law, and anything Nexa's browser does for you. Nexa is an independent app. It is not affiliated with, endorsed by or sponsored by FreeLLMAPI, Meta, NVIDIA, Google, Alibaba, Mistral AI, OpenAI, Anthropic, VirusTotal, GitHub or the Model Context Protocol project.
 
 No warranty

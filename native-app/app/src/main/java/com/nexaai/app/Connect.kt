@@ -115,6 +115,26 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
       Text("Connectors", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
     Text("Let Nexa use your apps. You sign in on the service's own website, and you choose what each tool may do.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
+    val ctxL = androidx.compose.ui.platform.LocalContext.current
+    var locals by remember { mutableStateOf<List<LocalMcp.Item>>(emptyList()) }
+    LaunchedEffect(st.connectors.size, Engine.state) { locals = withContext(kotlinx.coroutines.Dispatchers.IO) { LocalMcp.list(ctxL) }.filter { !it.installed } }
+    if (locals.isNotEmpty()) {
+      SectionTitle("Built in, runs on this phone")
+      GroupCard {
+        locals.forEach { it ->
+          Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+              Text(it.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+              Text(it.desc, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Text("Install", color = p.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+              modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.installLocal(it) }.padding(horizontal = 16.dp, vertical = 8.dp))
+          }
+        }
+      }
+      Spacer(Modifier.height(Sp.l))
+    }
     if (st.connectors.isEmpty()) Text("No connectors yet. Pick one in Discover, or add an address below.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp))
     st.connectors.forEach { c ->
       val shape = rs(16)

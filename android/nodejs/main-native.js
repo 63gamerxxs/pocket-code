@@ -26,4 +26,6 @@ const start = () => {
   w.on('exit', (c) => { log('FreeLLMAPI stopped with code ' + c); setTimeout(start, Math.min(30000, 3000 * ++tries)); });
 };
 if (fs.existsSync(entry)) start(); else log('FreeLLMAPI is not bundled in this build');
+// local MCP host (built-in, pinned servers only) on 127.0.0.1:3002
+try { require('./mcphost.js').start({ dir: path.join(data, 'mcp'), port: 3002, log: (s) => console.log('[mcp] ' + s) }); } catch (e) { log('local MCP host failed: ' + ((e && e.message) || e)); }
 setInterval(() => {}, 1 << 30); // keep the process alive

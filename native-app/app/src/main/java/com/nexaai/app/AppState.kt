@@ -463,7 +463,21 @@ class AppState(val store: Store, private val app: Context) {
   private fun saveConns() { store.connectors = connectors.toList() }
   private fun upConn(c: Connector) { val i = connectors.indexOfFirst { it.id == c.id }; if (i >= 0) connectors[i] = c else connectors.add(c); saveConns() }
   private fun conn(id: String) = connectors.firstOrNull { it.id == id }
-  fun removeConn(c: Connector) { connectors.removeAll { it.id == c.id }; saveConns() }
+  fun removeConn(c: Connector) { if (c.id.startsWith("local-")) scope.launch(Dispatchers.IO) { LocalMcp.remove(app, c.id.removePrefix("local-")) }; connectors.removeAll { it.id == c.id }; saveConns() }
+  /** Installs one built-in local server after the person agrees, then connects to it like any other connector. */
+  fun installLocal(it: LocalMcp.Item) {
+    confirm("Run ${it.title} on this phone?", "This downloads ${it.packages} fixed, checked packages (version ${it.version}) and runs them inside Nexa. It runs with Nexa's own permissions. Nexa limits it to its own folder and blocks network and other programs where it can, but this is not a full sandbox. Only continue if you trust it. Nothing is installed until you agree.", "Install") {
+      val ins = Install(it.title); install = ins; ins.step = "Downloading and checking packages"; ins.progress = 0.1f
+      scope.launch {
+        try {
+          withContext(Dispatchers.IO) { LocalMcp.install(app, it.id) }
+          val c = Connector("local-" + it.id, it.title, LocalMcp.urlOf(it.id), token = LocalMcp.token(app), perm = "ask", domain = "localhost")
+          upConn(c); ins.step = "Starting ${it.title}"; ins.progress = 0.7f
+          probe(c, ins)
+        } catch (e: Exception) { finishInstall(ins, false, e.message ?: "Could not install") }
+      }
+    }
+  }
   fun setPerm(c: Connector, perm: String) { conn(c.id)?.let { upConn(it.copy(perm = perm)) } }
 
   fun setToolPerm(c: Connector, tool: String, perm: String) { conn(c.id)?.let { upConn(it.copy(tp = it.tp + (tool to perm))) } }
