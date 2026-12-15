@@ -197,7 +197,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
       }
       return@Column
     }
-    Field("Search", q) { q = it }
+    SearchBox("Search", q) { q = it }
     val view = remember(items, cat) {
       val base = if (cat == "All" || cat == "Popular") items else items.filter { d -> val t = (d.name + " " + d.desc + " " + d.tag).lowercase(); kw[cat].orEmpty().any { t.contains(it) } }
       val pop = { d: DItem -> val n = d.name.lowercase(); famous.indexOfFirst { n.contains(it) }.let { if (it < 0) 999 else it } }
@@ -254,16 +254,24 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
   }
 }
 
-/** A shimmering placeholder row shown while a list loads. */
+/** A placeholder card shown while Discover loads. It has the same boxes, sizes and gaps as the real card: tile, name, Add button, description lines. */
 @Composable
 fun Skeleton() {
   val p = LocalPal.current
   val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "sk")
   val x by tr.animateFloat(-1f, 2f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing)), label = "x")
-  val br = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.surface, p.line.copy(alpha = 0.55f), p.surface), startX = 800f * (x - 0.5f), endX = 800f * (x + 0.5f))
-  Row(Modifier.fillMaxWidth().clip(rs(16)).background(br).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(40.dp).clip(rs(11)).background(p.bg.copy(alpha = 0.6f)))
-    Spacer(Modifier.width(12.dp))
-    Column { Box(Modifier.width(130.dp).height(12.dp).clip(rs(6)).background(p.bg.copy(alpha = 0.6f))); Spacer(Modifier.height(8.dp)); Box(Modifier.width(210.dp).height(10.dp).clip(rs(5)).background(p.bg.copy(alpha = 0.6f))) }
+  val br = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.text.copy(alpha = 0.06f), p.text.copy(alpha = 0.12f), p.text.copy(alpha = 0.06f)), startX = 800f * (x - 0.5f), endX = 800f * (x + 0.5f))
+  @Composable fun bar(m: Modifier) { Box(m.clip(rs(8)).background(br)) }
+  Column(Modifier.fillMaxWidth().clip(rs(24)).background(p.surface).padding(Sp.m)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Box(Modifier.size(40.dp).clip(rs(12)).background(br))
+      Spacer(Modifier.width(12.dp))
+      Column(Modifier.weight(1f)) { bar(Modifier.fillMaxWidth(0.5f).height(16.dp)) }
+      Spacer(Modifier.width(10.dp))
+      Box(Modifier.width(62.dp).height(36.dp).clip(rs(40)).background(br))
+    }
+    bar(Modifier.padding(top = 10.dp).fillMaxWidth().height(13.dp))
+    bar(Modifier.padding(top = 6.dp).fillMaxWidth(0.7f).height(13.dp))
+    bar(Modifier.padding(top = 10.dp).fillMaxWidth(0.85f).height(12.dp))
   }
 }

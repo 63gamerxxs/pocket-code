@@ -444,19 +444,19 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
   LaunchedEffect(c.msgs.size) { stick = true }
   LaunchedEffect(c.msgs.size, total) { if (stick && c.msgs.isNotEmpty()) { list.scrollToItem(c.msgs.size - 1); list.dispatchRawDelta(100000f) } }
 
-  Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding().statusBarsPadding()) {
+  Column(Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 760.dp).fillMaxWidth().imePadding().navigationBarsPadding().statusBarsPadding()) {
     Row(Modifier.fillMaxWidth().padding(vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
-      Spacer(Modifier.width(Sp.m)); RoundBtn("menu", onClick = openDrawer)
+      Spacer(Modifier.width(Sp.l)); RoundBtn("menu", onClick = openDrawer)
       Column(Modifier.weight(1f).padding(horizontal = Sp.m), horizontalAlignment = Alignment.CenterHorizontally) {
         if (Engine.state != "ready") Text("Starting engine", color = p.muted, fontSize = 12.5.sp, modifier = Modifier.clip(rs(40)).background(p.surface).padding(horizontal = Sp.m, vertical = 6.dp))
         if (c.msgs.isNotEmpty()) WavyTitle(c.title)
         if (st.incognito) Text("Incognito", color = p.muted, fontSize = 13.sp, maxLines = 1)
       }
-      RoundBtn("ghost", if (st.incognito) p.accent else p.text) { st.toggleIncognito() }; Spacer(Modifier.width(Sp.m))
+      RoundBtn("ghost", if (st.incognito) p.accent else p.text) { st.toggleIncognito() }; Spacer(Modifier.width(Sp.l))
     }
     val fmOut = androidx.compose.ui.platform.LocalFocusManager.current
     if (c.msgs.isEmpty()) {
-      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(start = 24.dp, end = 24.dp, bottom = 0.dp), verticalArrangement = Arrangement.Center) {
+      Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(start = Sp.l, end = Sp.l, bottom = 0.dp), verticalArrangement = Arrangement.Center) {
         Logo(72.dp, Modifier.enter(0, dyDp = 14f)); Spacer(Modifier.height(Sp.xl))
         Text(hello, color = p.text, style = Type.display.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), modifier = Modifier.enter(90, dyDp = 14f))
       }
@@ -525,11 +525,11 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 104.dp, spring(0.8f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 58.dp else 0.dp, spring(0.8f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).shadow(if (p.dark) 0.dp else 8.dp, rs(32), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(rs(32)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).shadow(if (p.dark) 0.dp else 8.dp, androidx.compose.foundation.shape.RoundedCornerShape(32.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = 16.dp, bottom = 16.dp), contentAlignment = Alignment.CenterStart) {
-          if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 10.dp))
-          BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 10.dp).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
+          if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = 10.dp))
+          BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 10.dp).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
         }
         Spacer(Modifier.height(rowGap))
@@ -680,7 +680,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
   fun save() { st.store.providers = ps; if (name != st.store.name) st.saveName(name) { why -> if (why != null) st.notice = why } }
   val pageTitle = mapOf(0 to "Appearance", 1 to "Models", 2 to "Memory", 3 to "Profile", 4 to "Usage", 5 to "Nexa", 6 to "Extensions", 7 to "Notifications", 8 to "Legal and policies", 9 to "Privacy and choices", 10 to "Self-check")
   androidx.activity.compose.BackHandler(enabled = tab != -1) { save(); tab = -1 }
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+  Column(Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 760.dp).fillMaxWidth().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (tab != -1) { RoundBtn("arrow-left") { save(); tab = -1 }; Spacer(Modifier.width(Sp.m)) }
       Text(if (tab == -1) "Settings" else pageTitle[tab] ?: "Settings", color = p.text, style = Type.display.copy(fontSize = 26.sp, lineHeight = 32.sp), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = if (tab == -1) 4.dp else 0.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1000))
@@ -1205,7 +1205,7 @@ fun MemoryTab(st: AppState) {
 @Composable
 fun SearchBox(hint: String, value: String, onChange: (String) -> Unit) {
   val p = LocalPal.current
-  Row(Modifier.fillMaxWidth().height(48.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)).padding(horizontal = 16.dp, vertical = 0.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().height(48.dp).clip(rs(40)).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 16.dp, vertical = 0.dp), verticalAlignment = Alignment.CenterVertically) {
     Lucide("search", p.muted, 18.dp); Spacer(Modifier.width(10.dp))
     Box(Modifier.weight(1f)) {
       if (value.isEmpty()) Text(hint, color = p.muted, fontSize = 15.sp)
@@ -1310,8 +1310,8 @@ fun FileCard(path: String) {
   if (f == null || !f.exists()) return
   val size = f.length().let { if (it < 1024) "$it B" else "${it / 1024} KB" }
   var saved by remember { mutableStateOf(false) }
-  Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).depth(6, rs(20)).clip(rs(20)).background(androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.18f)).pressable { open(Docs.fromFile(ctx, f)) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(46.dp).clip(rs(14)).background(androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.34f)), contentAlignment = Alignment.Center) { Lucide(fileIcon(f.name), p.text, 24.dp) }
+  Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).depth(6, rs(20)).clip(rs(20)).background(p.text.copy(alpha = 0.07f)).pressable { open(Docs.fromFile(ctx, f)) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(46.dp).clip(rs(14)).background(p.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) { Lucide(fileIcon(f.name), p.text, 24.dp) }
     Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
       Text(f.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

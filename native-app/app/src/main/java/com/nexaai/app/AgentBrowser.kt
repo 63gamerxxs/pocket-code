@@ -75,17 +75,35 @@ object AgentBrowser {
     }
     loaded.await(20, TimeUnit.SECONDS)
     Thread.sleep(1500)
-    val out = java.io.File(Work.root, "screenshots").also { it.mkdirs() }.resolve("preview.jpg")
-    onMain {
-      val w = view(); val bmp = android.graphics.Bitmap.createBitmap(1080, 1920, android.graphics.Bitmap.Config.ARGB_8888)
-      bmp.eraseColor(android.graphics.Color.WHITE); w.draw(android.graphics.Canvas(bmp))
-      val small = android.graphics.Bitmap.createScaledBitmap(bmp, 540, 960, true)
-      out.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }
-    }
     val title = onMain { view().title ?: "" }
-    val text = js("(document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').slice(0, 600)")
+    val report = js("""(function(){
+      var W=innerWidth,H=innerHeight,o=[];
+      function vis(e){var r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>0&&r.height>0&&c.visibility!='hidden'&&c.display!='none'&&c.opacity!='0';}
+      var all=[].slice.call(document.querySelectorAll('body *')).filter(vis);
+      var texts=(document.body?document.body.innerText:'').replace(/\s+/g,' ').trim();
+      o.push('Viewport '+W+'x'+H+'. Visible elements: '+all.length+'. Text characters: '+texts.length+'.');
+      o.push('Page height '+document.documentElement.scrollHeight+', width '+document.documentElement.scrollWidth+(document.documentElement.scrollWidth>W+2?' (sideways overflow)':'')+'.');
+      var bg=getComputedStyle(document.body).backgroundColor+' / '+getComputedStyle(document.body).color;
+      o.push('Body background / text colour: '+bg+'.');
+      var hs=[].slice.call(document.querySelectorAll('h1,h2,h3')).filter(vis).map(function(h){return h.tagName+': '+h.innerText.trim().slice(0,60)}).slice(0,10);
+      o.push('Headings: '+(hs.join(' | ')||'none'));
+      var bt=[].slice.call(document.querySelectorAll('button,a[href],input,select,textarea,[role=button]')).filter(vis);
+      o.push('Controls ('+bt.length+'): '+bt.slice(0,14).map(function(e){var r=e.getBoundingClientRect();return (e.tagName.toLowerCase())+' "'+((e.innerText||e.value||e.placeholder||e.getAttribute('aria-label')||'').trim().slice(0,24))+'" '+Math.round(r.width)+'x'+Math.round(r.height)+' at '+Math.round(r.left)+','+Math.round(r.top)}).join('; '));
+      var small=bt.filter(function(e){var r=e.getBoundingClientRect();return r.height<32||r.width<32}).length;
+      if(small)o.push(small+' controls are smaller than 32px.');
+      var off=all.filter(function(e){var r=e.getBoundingClientRect();return r.right>W+2||r.left<-2}).length;
+      if(off)o.push(off+' elements stick out past the screen edge.');
+      var im=[].slice.call(document.images).filter(function(i){return !i.complete||i.naturalWidth==0}).length;
+      if(im)o.push(im+' images failed to load.');
+      var fs=all.filter(function(e){return e.childNodes.length&&[].some.call(e.childNodes,function(n){return n.nodeType==3&&n.textContent.trim()})}).map(function(e){return parseFloat(getComputedStyle(e).fontSize)});
+      if(fs.length)o.push('Font sizes '+Math.min.apply(null,fs)+' to '+Math.max.apply(null,fs)+'px.');
+      var empty=all.filter(function(e){var r=e.getBoundingClientRect();return r.height>H*0.6&&r.width>W*0.6&&!e.children.length&&!e.innerText.trim()}).length;
+      if(empty)o.push('A large empty block fills most of the screen (check the background and content).');
+      o.push('First text: '+texts.slice(0,500));
+      return o.join('\n');
+    })()""")
     val errs = synchronized(consoleErrors) { consoleErrors.toList() }.distinct().take(15)
-    Safety.redact("Ran ${f.name}. Title: \"$title\". Visible text: $text\n" + (if (errs.isEmpty()) "No console errors." else "Console problems:\n" + errs.joinToString("\n")) + "\nScreenshot saved to screenshots/preview.jpg. Call view_image with that path and check the layout, colours, text and anything that looks broken or empty.")
+    Safety.redact("Ran ${f.name}. Title: \"$title\".\n$report\n" + (if (errs.isEmpty()) "No console errors." else "Console problems:\n" + errs.joinToString("\n")) + "\nThis is a measured report, not a picture. Rate the page against what was asked: say what is right, what is missing or broken and why, then fix it and run preview_page again until it matches. Do not claim anything the report does not show.")
   } catch (e: Exception) { "Preview failed: ${e.message}" }
 
   fun run(a: JSONObject): String = try {

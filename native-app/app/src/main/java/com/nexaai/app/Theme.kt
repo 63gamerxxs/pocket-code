@@ -90,34 +90,60 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
   CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = NexaTypography) { androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontFamily = ff), content) } }
 }
 
-/** The one Nexa logo: a glossy white sphere with two dot eyes. With roam = true the eyes look around, like Nexa is searching. */
+/** The one Nexa logo: a glossy white sphere with dot eyes and a small mouth. Its size never changes. With roam = true it plays a fixed, gentle set of moods in order: calm, happy, curious, surprised, sleepy. */
 @Composable
 fun Logo(size: Dp = 40.dp, modifier: Modifier = Modifier, roam: Boolean = true) {
+  val spec = androidx.compose.animation.core.spring<Float>(0.8f, 220f)
   val lx = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
   val ly = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-  val eyeK = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+  val smile = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0.35f) }
+  val open = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+  val blink = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
   val hop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
   if (roam) androidx.compose.runtime.LaunchedEffect(Unit) {
-    val r = java.util.Random()
+    // mood: look x, look y, smile (-1 sad .. 1 big), mouth open, eyes closed
+    val moods = listOf(
+      floatArrayOf(0f, 0f, 0.35f, 0f, 0f),
+      floatArrayOf(0f, 0f, 1f, 0f, 0f),
+      floatArrayOf(0.8f, -0.6f, 0.1f, 0f, 0f),
+      floatArrayOf(0f, -0.2f, 0f, 1f, 0f),
+      floatArrayOf(-0.6f, 0.3f, 0.2f, 0f, 0f),
+      floatArrayOf(0f, 0.2f, 0.3f, 0f, 1f)
+    )
+    var i = 0
     while (true) {
-      // Moods: the eyes get smaller (thinking), bigger (surprised) or normal, and now and then Nexa hops on the spot.
-      launch { eyeK.animateTo(listOf(0.7f, 1f, 1f, 1.3f, 1.55f)[r.nextInt(5)], androidx.compose.animation.core.spring(0.6f, 300f)) }
-      if (r.nextInt(4) == 0) launch { hop.animateTo(1f, androidx.compose.animation.core.tween(150, easing = androidx.compose.animation.core.FastOutSlowInEasing)); hop.animateTo(0f, androidx.compose.animation.core.spring(0.45f, 420f)) }
-      val tx = (r.nextFloat() * 2f - 1f); val ty = (r.nextFloat() * 2f - 1f)
+      val m = moods[i % moods.size]
       kotlinx.coroutines.coroutineScope {
-        launch { lx.animateTo(tx, androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-        launch { ly.animateTo(ty, androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        launch { lx.animateTo(m[0], spec) }; launch { ly.animateTo(m[1], spec) }
+        launch { smile.animateTo(m[2], spec) }; launch { open.animateTo(m[3], spec) }; launch { blink.animateTo(m[4], spec) }
+        if (i % moods.size == 1) launch {
+          hop.animateTo(1f, androidx.compose.animation.core.tween(160, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+          hop.animateTo(0f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
       }
-      kotlinx.coroutines.delay(260L + r.nextInt(520))
+      kotlinx.coroutines.delay(1500)
+      if (m[4] == 0f) { blink.animateTo(1f, androidx.compose.animation.core.tween(90)); blink.animateTo(0f, androidx.compose.animation.core.tween(110)) }
+      i++
     }
   }
-  Canvas(modifier.size(size).graphicsLayer { translationY = -hop.value * this.size.height * 0.14f }) {
+  Canvas(modifier.size(size).graphicsLayer { translationY = -hop.value * this.size.height * 0.1f }) {
     val w = this.size.width
     drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE9E9F2), Color(0xFFB9B9C8)), center = Offset(w * 0.38f, w * 0.34f), radius = w * 0.75f), radius = w / 2f, center = Offset(w / 2f, w / 2f))
-    val eye = Color(0xFF0E0E12)
-    val dx = lx.value * w * 0.10f; val dy = ly.value * w * 0.08f
-    drawCircle(eye, radius = w * 0.065f * eyeK.value, center = Offset(w * 0.36f + dx, w * 0.50f + dy))
-    drawCircle(eye, radius = w * 0.065f * eyeK.value, center = Offset(w * 0.64f + dx, w * 0.50f + dy))
+    val ink = Color(0xFF0E0E12)
+    val dx = lx.value * w * 0.05f; val dy = ly.value * w * 0.04f
+    val er = w * 0.065f; val ey = w * 0.44f + dy
+    val closed = blink.value
+    for (cx in listOf(w * 0.36f + dx, w * 0.64f + dx)) {
+      if (closed > 0.55f) drawLine(ink, Offset(cx - er, ey), Offset(cx + er, ey), strokeWidth = w * 0.03f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+      else drawCircle(ink, radius = er, center = Offset(cx, ey))
+    }
+    // Mouth: a small curve. Smile bends it up, open turns it into a small round "o".
+    val mx = w * 0.5f + dx * 0.6f; val my = w * 0.64f + dy * 0.6f; val mw = w * 0.09f
+    if (open.value > 0.5f) drawOval(ink, topLeft = Offset(mx - w * 0.032f, my - w * 0.03f), size = androidx.compose.ui.geometry.Size(w * 0.064f, w * 0.075f))
+    else {
+      val path = Path().apply { moveTo(mx - mw, my); quadraticBezierTo(mx, my + smile.value * w * 0.09f, mx + mw, my) }
+      drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.03f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    }
   }
 }
 
