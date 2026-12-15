@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONObject
 import java.io.File
 
-/** Permission rules, one per line: "deny shell_run rm *", "ask web_fetch *", "allow files_write notes/*". A deny always wins, then ask, then allow. */
+// Permission rules, one per line, like: deny shell_run rm star. A deny always wins, then ask, then allow.
 object Rules {
   fun lines(raw: String) = raw.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
   private fun glob(p: String, s: String): Boolean = Regex("^" + p.split("*").joinToString(".*") { Regex.escape(it) } + "$", RegexOption.IGNORE_CASE).matches(s)
