@@ -96,6 +96,13 @@ object Browse {
     return if (hit != null) "The site's robots.txt asks automated tools not to read $hit." else null
   }
 
+  private var lastLoad = 0L
+  /** Spaces page loads at least 1.5 seconds apart so Nexa cannot flood a site. */
+  private fun pace() { synchronized(this) { val w = 1500L - (System.currentTimeMillis() - lastLoad); if (w > 0) Thread.sleep(w); lastLoad = System.currentTimeMillis() } }
+  private val wallRe = Regex("(?i)(verify you are (a )?human|i'?m not a robot|g-recaptcha|h-captcha|hcaptcha|cf-challenge|checking your browser before|enter the verification code|two-factor|2-step verification|sign in to continue|log in to continue|subscribe to continue reading|create a free account to (read|continue))")
+  /** Login, CAPTCHA, 2FA and paywall pages stop the task and go back to the person. */
+  private fun wallBlock(t: String): String? = if (wallRe.containsMatchIn(t.take(6000)) && t.length < 3000) "This page needs a login, a CAPTCHA, a code or a payment. Nexa will not go past it. Open it yourself, then tell Nexa what to do next." else null
+
   fun fetch(url: String, reason: String): String {
     if (!url.startsWith("http://") && !url.startsWith("https://")) return "Only http and https pages can be opened."
     if (pages >= PAGE_CAP) return "Page limit reached for this task ($PAGE_CAP). Answer with what you have and list the sources."
@@ -104,8 +111,11 @@ object Browse {
     pages++
     Safety.check(url)?.let { note("Blocked", url, it); return "Blocked: $it" }
     note("Visit", url, reason)
+    pace()
     show(url)
-    return clean(get(url)).take(7000).ifEmpty { "The page had no readable text." }
+    val body = clean(get(url))
+    wallBlock(body)?.let { note("Stopped", url, it); return "Stopped: $it" }
+    return body.take(7000).ifEmpty { "The page had no readable text." }
   }
 }
 
@@ -131,6 +141,13 @@ object Safety {
   }
 
   private val secretRe = Regex("(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gh[ousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|(?i:bearer)\\s+[A-Za-z0-9._~+/=-]{24,}|AKIA[0-9A-Z]{16})")
+  private val cardRe = Regex("\\b(?:\\d[ -]?){13,19}\\b")
+  private fun luhn(d: String): Boolean {
+    if (d.length !in 13..19) return false
+    var sum = 0; var alt = false
+    for (i in d.length - 1 downTo 0) { var n = d[i] - '0'; if (alt) { n *= 2; if (n > 9) n -= 9 }; sum += n; alt = !alt }
+    return sum % 10 == 0
+  }
   /** True if text contains something shaped like an API key or token. */
   fun hasSecret(t: String): Boolean = secretRe.containsMatchIn(t)
   /** True for file names that usually hold secrets. */
@@ -138,6 +155,7 @@ object Safety {
   /** Removes anything that looks like a key or token, and the saved tokens themselves, before text goes to the model or the screen. */
   fun redact(t: String, vararg known: String): String {
     var r = secretRe.replace(t, "[hidden secret]")
+    r = cardRe.replace(r) { m -> if (luhn(m.value.filter { it.isDigit() })) "[hidden card number]" else m.value }
     known.filter { it.length >= 8 }.forEach { r = r.replace(it, "[hidden secret]") }
     return r
   }
