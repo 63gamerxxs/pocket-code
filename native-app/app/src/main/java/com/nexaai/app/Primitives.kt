@@ -109,7 +109,7 @@ fun AppTextField(
   val shape = RoundedCornerShape(13.dp)
   Column(modifier) {
     if (label != null) Text(label, color = p.muted, style = Type.caption, modifier = Modifier.padding(start = 2.dp, bottom = Sp.xs))
-    Box(Modifier.fillMaxWidth().heightIn(min = maxOf(minHeight, 44.dp)).clip(shape).border(1.dp, border, shape).padding(horizontal = Sp.m, vertical = Sp.m), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+    Box(Modifier.fillMaxWidth().heightIn(min = maxOf(minHeight, 48.dp)).clip(shape).border(1.dp, border, shape).padding(horizontal = Sp.m, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
       if (value.isEmpty() && placeholder != null) Text(placeholder, color = p.muted.copy(alpha = 0.7f), style = textStyle)
       BasicTextField(value, onValueChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = singleLine, interactionSource = src,
         textStyle = textStyle.copy(color = p.text), cursorBrush = SolidColor(p.accent),
@@ -128,7 +128,7 @@ fun AppButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
   val shape = RoundedCornerShape(13.dp)
   val bg = when (kind) { BtnKind.Primary -> p.accent; BtnKind.Danger -> p.errBg; else -> Color.Transparent }
   val fg = when (kind) { BtnKind.Primary -> p.onAccent; BtnKind.Danger -> p.err; BtnKind.Ghost -> p.muted; else -> p.text }
-  val mod = modifier.heightIn(min = 44.dp).alpha(if (enabled) 1f else 0.4f).clip(shape).background(bg)
+  val mod = modifier.heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.4f).clip(shape).background(bg)
     .then(if (kind == BtnKind.Secondary) Modifier.border(1.dp, p.line, shape) else if (kind == BtnKind.Danger) Modifier.border(1.dp, p.err.copy(alpha = 0.35f), shape) else Modifier)
     .then(if (enabled) Modifier.pressable(onClick) else Modifier).padding(horizontal = Sp.l, vertical = Sp.s)
   Row(mod, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

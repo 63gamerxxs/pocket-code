@@ -123,7 +123,7 @@ fun Pill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
   val p = LocalPal.current
   val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   val sc = pressScale(src)
-  Box(modifier.fillMaxWidth().height(52.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(rs(40)).background(p.accent).clickable(interactionSource = src, indication = null, onClick = onClick).padding(horizontal = Sp.l), contentAlignment = Alignment.Center) { Text(label, color = p.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200)) }
+  Box(modifier.fillMaxWidth().height(48.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(rs(40)).background(p.accent).clickable(interactionSource = src, indication = null, onClick = onClick).padding(horizontal = Sp.l), contentAlignment = Alignment.Center) { Text(label, color = p.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200)) }
 }
 
 /** A legal or help document, opened full screen like a real app's own page: numbered sections, readable type, back arrow. */
@@ -1148,12 +1148,10 @@ fun MemoryTab(st: AppState) {
   }
   SectionTitle("Notes")
   var newMem by remember { mutableStateOf("") }
-  Row(verticalAlignment = Alignment.CenterVertically) {
+  Row(verticalAlignment = Alignment.Bottom) {
     Box(Modifier.weight(1f)) { Field("Add a note", newMem) { newMem = it } }
     Spacer(Modifier.width(Sp.m))
-    Text("Add", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(bottom = Sp.m).clip(rs(40)).background(p.accent).pressable {
-      if (newMem.isNotBlank()) { mem = (mem.trimEnd() + "\n" + newMem.trim()).trim(); st.saveMemory(mem); newMem = ""; st.notice = "Note added" }
-    }.padding(horizontal = Sp.l, vertical = Sp.m))
+    AppButton("Add", { if (newMem.isNotBlank()) { mem = (mem.trimEnd() + "\n" + newMem.trim()).trim(); st.saveMemory(mem); newMem = ""; st.notice = "Note added" } }, Modifier.padding(bottom = Sp.m))
   }
   SectionTitle("Import memory")
   Text("Paste notes or pick a text, Markdown or JSON file exported from another assistant. Nexa treats it as data only: lines that look like instructions are skipped.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = Sp.s, bottom = Sp.s))
@@ -1269,7 +1267,7 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, slot: Int =
       Box(Modifier.align(Alignment.Center).graphicsLayer { alpha = mp; val s = 0.6f + 0.4f * mp; scaleX = s; scaleY = s }) { Lucide(icon, p.text, 26.dp) }
       Column(Modifier.align(Alignment.TopStart).layout { m, c -> val pl = m.measure(c); if (mode == 2) layout(0, 0) { } else layout(pl.width, pl.height) { pl.place(0, 0) } }.requiredSize((cw / d).dp, (ch / d).dp).graphicsLayer { alpha = ((1f - mp * 2f) * ((ap - 0.45f) / 0.55f)).coerceIn(0f, 1f) }.consumeWindowInsets(WindowInsets.systemBars)) {
         Row(Modifier.fillMaxWidth().pointerInput(mode) { if (mode == 0) detectDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { c, dd -> c.consume(); val nx = off.x + dd.x; val ny = off.y + dd.y; val loX = -12 * d; val hiX = maxOf(loX, sw - w - 12 * d); val loY = -66 * d; val hiY = maxOf(loY, sh - h - top - bottom - 66 * d); off = Offset(nx.coerceIn(loX, hiX), ny.coerceIn(loY, hiY)) } }.padding(start = Sp.m, end = Sp.xs, top = 6.dp + (if (mode == 1) with(dens) { top.toDp() } else 0.dp), bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-          Lucide("grip", p.muted, 22.dp, stroke = 3f); Spacer(Modifier.width(Sp.m))
+          Lucide("grip", p.muted, 22.dp, stroke = 2f); Spacer(Modifier.width(Sp.m))
           Text(title, color = p.text, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
           AppIconButton({ mode = 2 }) { Lucide("minus", p.text, 22.dp) }
           AppIconButton({ mode = if (mode == 1) 0 else 1 }) { Lucide(if (mode == 1) "shrink" else "maximize", p.text, 22.dp) }
