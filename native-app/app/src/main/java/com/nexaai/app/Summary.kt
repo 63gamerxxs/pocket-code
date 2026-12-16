@@ -77,11 +77,11 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
   val openSet = remember { mutableStateMapOf<Int, Boolean>() }
   LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     if (plan.isNotEmpty()) item {
-      Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(20)).background(p.recess).padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Text("Tasks", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+      Column(Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(20)).background(p.recess).padding(horizontal = Sp.l, vertical = Sp.m)) {
+        Text("Tasks", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = Sp.s))
         plan.forEach { (done, t) ->
-          Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Dot(if (done || !live) 2 else 0, 0, 22); Spacer(Modifier.width(12.dp))
+          Row(Modifier.padding(vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+            Dot(if (done || !live) 2 else 0, 0, 22); Spacer(Modifier.width(Sp.m))
             Text(t, color = if (done || !live) p.muted else p.text, fontSize = 15.sp, lineHeight = 21.sp)
           }
         }
@@ -93,25 +93,25 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
       val st = when { "err" in states -> 3; live && lastGroup -> 1; states.all { it == "ok" } -> 2; else -> 1 }
       val expanded = openSet[gi] ?: (live && lastGroup)
       Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().clip(rs(18)).pressable { openSet[gi] = !expanded }.padding(horizontal = 6.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(rs(18)).pressable { openSet[gi] = !expanded }.padding(horizontal = Sp.xs, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
           Dot(st, gi + 1)
-          Spacer(Modifier.width(14.dp))
+          Spacer(Modifier.width(Sp.m))
           Text(g.title, color = p.text, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
           Lucide(if (expanded) "chevron-up" else "chevron-down", p.muted, 20.dp)
         }
         AnimatedVisibility(expanded, enter = expandVertically(tween(260, easing = NxEase)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(140))) {
-          Column(Modifier.fillMaxWidth().padding(start = 20.dp)) {
+          Column(Modifier.fillMaxWidth().padding(start = Sp.l)) {
             g.items.forEachIndexed { k, idx ->
               val s = steps[idx]
               val active = s.state == "run"
               val lastItem = k == g.items.lastIndex
               Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 Column(Modifier.width(2.dp).fillMaxHeight().background(if (lastItem) androidx.compose.ui.graphics.Color.Transparent else p.muted.copy(alpha = 0.25f))) {}
-                Spacer(Modifier.width(14.dp))
-                Row(Modifier.weight(1f).padding(vertical = 3.dp).clip(rs(14)).background(if (active) p.accent.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent).pressable { pick(idx) }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                  if (active) Box(Modifier.width(3.dp).height(18.dp).clip(rs(3)).background(p.accent)).also { Spacer(Modifier.width(8.dp)) }
+                Spacer(Modifier.width(Sp.m))
+                Row(Modifier.weight(1f).padding(vertical = 3.dp).clip(rs(14)).background(if (active) p.accent.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent).pressable { pick(idx) }.padding(horizontal = Sp.s, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+                  if (active) Box(Modifier.width(3.dp).height(18.dp).clip(rs(3)).background(p.accent)).also { Spacer(Modifier.width(Sp.s)) }
                   Dot(when (s.state) { "run" -> 1; "err" -> 3; else -> 2 }, 0, 20)
-                  Spacer(Modifier.width(12.dp))
+                  Spacer(Modifier.width(Sp.m))
                   Text(s.title, color = p.text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
                   Lucide("chevron-right", p.muted, 16.dp)
                 }
@@ -122,8 +122,8 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
       }
     }
     if (hosts.isNotEmpty()) item {
-      Spacer(Modifier.height(10.dp)); Text("Sites used", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
-      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { hosts.forEach { h -> Row(Modifier.clip(rs(40)).background(p.recess).pressable { Holder.s?.askLink("https://" + h.removePrefix("https://").removePrefix("http://")) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Text(h, color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("external-link", p.muted, 13.dp) } } }
+      Spacer(Modifier.height(Sp.s)); Text("Sites used", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = Sp.xs, bottom = Sp.s))
+      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { hosts.forEach { h -> Row(Modifier.clip(rs(40)).background(p.recess).pressable { Holder.s?.askLink("https://" + h.removePrefix("https://").removePrefix("http://")) }.padding(horizontal = Sp.m, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Text(h, color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(Sp.xs)); Lucide("external-link", p.muted, 13.dp) } } }
     }
   }
 }

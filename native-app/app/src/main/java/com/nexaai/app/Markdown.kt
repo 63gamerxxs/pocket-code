@@ -135,8 +135,8 @@ fun MdText(text: String) {
             RichText(inline(b.text, p), p.text, 16.sp, 25.sp, Modifier.weight(1f))
           }
           is Para -> RichText(inline(b.text, p), p.text, 16.sp, 25.sp)
-          is Quote -> Row(Modifier.fillMaxWidth().clip(rs(12)).background(p.surface).padding(horizontal = 14.dp, vertical = 10.dp)) { RichText(inline(b.text, p), p.muted, 15.sp, 23.sp) }
-          is Rule -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(2.dp).clip(rs(2)).background(p.surface))
+          is Quote -> Row(Modifier.fillMaxWidth().clip(rs(12)).background(p.surface).border(1.dp, p.line, rs(12)).padding(horizontal = Sp.m, vertical = Sp.s)) { RichText(inline(b.text, p), p.muted, 15.sp, 23.sp) }
+          is Rule -> Box(Modifier.fillMaxWidth().padding(vertical = Sp.xs).height(2.dp).clip(rs(2)).background(p.surface).border(1.dp, p.line, rs(2)))
           is Table -> TableBlock(b, p)
           is Code -> if (b.lang.equals("svg", true) && Svg.complete(b.code)) SvgBlock(b.code) else CodeBlock(b.lang, b.code)
         }
@@ -150,12 +150,12 @@ private fun TableBlock(t: Table, p: Pal) {
   val cols = maxOf(t.head.size, t.rows.maxOfOrNull { it.size } ?: 0).coerceAtLeast(1)
   val wide = cols > 2
   val cell = if (wide) Modifier.width(150.dp) else Modifier
-  Column(Modifier.fillMaxWidth().clip(rs(14)).background(p.surface).then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
+  Column(Modifier.fillMaxWidth().clip(rs(14)).background(p.surface).border(1.dp, p.line, rs(14)).then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
     (listOf(t.head) + t.rows).forEachIndexed { ri, row ->
       Row(Modifier.then(if (ri % 2 == 1) Modifier.background(p.text.copy(alpha = 0.04f)) else Modifier).padding(vertical = 2.dp)) {
         for (c in 0 until cols) {
           val txt = row.getOrElse(c) { "" }
-          RichText(inline(txt, p), if (ri == 0) p.text else p.text, 14.sp, 21.sp, (if (wide) cell else Modifier.weight(1f)).padding(horizontal = 12.dp, vertical = 8.dp), if (ri == 0) FontWeight.Medium else null)
+          RichText(inline(txt, p), if (ri == 0) p.text else p.text, 14.sp, 21.sp, (if (wide) cell else Modifier.weight(1f)).padding(horizontal = Sp.m, vertical = Sp.s), if (ri == 0) FontWeight.Medium else null)
         }
       }
     }
@@ -202,9 +202,9 @@ fun SvgBlock(code: String) {
   val bm by produceState<android.graphics.Bitmap?>(null, code) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Svg.render(code, 1280, android.graphics.Color.WHITE) } }
   val b = bm
   if (b == null) { CodeBlock("svg", code); return }
-  Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+  Column(Modifier.fillMaxWidth().padding(vertical = Sp.xs)) {
     androidx.compose.foundation.Image(b.asImageBitmap(), "Drawing", Modifier.fillMaxWidth().clip(rs(18)).aspectRatio(b.width.toFloat() / b.height).pressable { open(Doc("Drawing", "html", code, null, null, "svg")) }, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(Modifier.padding(top = Sp.xs), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
       Box(Modifier.size(44.dp).clip(rs(40)).pressable { clip.setText(AnnotatedString(code)); Holder.s?.notice = "SVG copied" }, contentAlignment = Alignment.Center) { Lucide("copy", p.text, 21.dp) }
       Box(Modifier.size(44.dp).clip(rs(40)).pressable {
         val st = Holder.s

@@ -1,6 +1,7 @@
 package com.nexaai.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -92,17 +93,17 @@ fun ChoiceDialog(st: AppState) {
   var picked by remember(req) { mutableStateOf(setOf<String>()) }
   var other by remember(req) { mutableStateOf("") }
   androidx.compose.ui.window.Dialog({ st.choose(null) }) {
-    Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp).verticalScroll(rememberScrollState())) {
+    Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp).verticalScroll(rememberScrollState())) {
       Text("Nexa has a question", color = p.muted, fontSize = 13.sp)
-      Spacer(Modifier.height(6.dp))
+      Spacer(Modifier.height(Sp.xs))
       Text(req.question, color = p.text, fontSize = 19.sp, fontWeight = FontWeight.Medium, lineHeight = 26.sp)
-      Spacer(Modifier.height(16.dp))
+      Spacer(Modifier.height(Sp.l))
       req.options.forEach { o ->
         val on = o in picked
-        Text(o, color = if (on) p.onAccent else p.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(rs(16)).background(if (on) p.accent else p.card)
-          .pressable { if (req.multi) picked = if (on) picked - o else picked + o else st.choose(o) }.padding(horizontal = 16.dp, vertical = 14.dp))
+        Text(o, color = if (on) p.onAccent else p.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(16)).background(if (on) p.accent else p.card)
+          .pressable { if (req.multi) picked = if (on) picked - o else picked + o else st.choose(o) }.padding(horizontal = Sp.l, vertical = Sp.m))
       }
-      Spacer(Modifier.height(4.dp))
+      Spacer(Modifier.height(Sp.xs))
       Field("Something else", other) { other = it }
       if (req.multi || other.isNotBlank()) Pill("Send") { st.choose(((picked.toList()) + listOfNotNull(other.trim().ifEmpty { null })).joinToString(", ").ifEmpty { null }) }
       AppTextButton({ st.choose(null) }, Modifier.fillMaxWidth()) { Text("Skip", color = p.muted) }
@@ -119,38 +120,38 @@ fun BehaviorTab(st: AppState) {
   RunWherePicker(st)
   Spacer(Modifier.height(Sp.l))
   GroupCard { ChoiceRow(st, "plan", false, "check", "Plan first", "Nexa reads, shows a plan and waits for your approval before changing anything.") }
-  Spacer(Modifier.height(24.dp))
+  Spacer(Modifier.height(Sp.l))
   var rules by remember { mutableStateOf(st.store.str("rules")) }
   var hooks by remember { mutableStateOf(st.store.str("hooks")) }
   ScheduledSection(st)
   Spacer(Modifier.height(Sp.l))
   Text("Permission rules", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-  Text("One per line: deny shell_run rm *, ask web_fetch *, allow files_write notes/*. A deny always wins, then ask, then allow. Safety rules stay on either way.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+  Text("One per line: deny shell_run rm *, ask web_fetch *, allow files_write notes/*. A deny always wins, then ask, then allow. Safety rules stay on either way.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.s))
   AppTextField(rules, { rules = it; st.store.setStr("rules", it) }, Modifier.fillMaxWidth(), label = "Rules", minHeight = 90.dp)
   Spacer(Modifier.height(Sp.l))
   Text("Hooks", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-  Text("One per line: before shell_run: nexa check, or after files_write: ls. They run in Nexa's limited shell inside the project. A failing before hook stops the action.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+  Text("One per line: before shell_run: nexa check, or after files_write: ls. They run in Nexa's limited shell inside the project. A failing before hook stops the action.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.s))
   AppTextField(hooks, { hooks = it; st.store.setStr("hooks", it) }, Modifier.fillMaxWidth(), label = "Hooks", minHeight = 90.dp)
-  Spacer(Modifier.height(24.dp))
+  Spacer(Modifier.height(Sp.l))
   Text("Who Nexa is", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-  Text("Shape how Nexa acts and how it answers. This changes style only; Nexa's safety rules always stay on.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+  Text("Shape how Nexa acts and how it answers. This changes style only; Nexa's safety rules always stay on.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.m))
   val chipScroll = rememberScrollState()
   Row(Modifier.fillMaxWidth().horizontalScroll(chipScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Personas.forEach { pr -> Chip(pr.label, sel == pr.id) { sel = pr.id; acts = pr.acts; ans = pr.answers; st.savePersona(pr.id, acts, ans) } }
     Chip("Custom", sel == "custom") { sel = "custom"; st.savePersona("custom", acts, ans) }
   }
-  Spacer(Modifier.height(18.dp))
+  Spacer(Modifier.height(Sp.l))
   Text("How Nexa acts", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-  AppTextField(acts, { acts = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().padding(top = 6.dp), label = "Personality, attitude, how proactive", minHeight = 90.dp)
-  Spacer(Modifier.height(14.dp))
+  AppTextField(acts, { acts = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().padding(top = Sp.xs), label = "Personality, attitude, how proactive", minHeight = 90.dp)
+  Spacer(Modifier.height(Sp.m))
   Text("How Nexa answers", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-  AppTextField(ans, { ans = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().padding(top = 6.dp), label = "Length, tone, format, language", minHeight = 90.dp)
-  Spacer(Modifier.height(18.dp))
+  AppTextField(ans, { ans = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().padding(top = Sp.xs), label = "Length, tone, format, language", minHeight = 90.dp)
+  Spacer(Modifier.height(Sp.l))
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Text("Show sources after research", color = p.text, fontSize = 16.sp); Text("A small window with the pages Nexa read opens when it finishes researching.", color = p.muted, fontSize = 13.sp) }
     AppToggle(st.researchWin, { st.saveResearchWin(it) })
   }
-  Spacer(Modifier.height(12.dp))
+  Spacer(Modifier.height(Sp.m))
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Text("Speak replies aloud", color = p.text, fontSize = 16.sp); Text("Nexa reads its answers with its voice.", color = p.muted, fontSize = 13.sp) }
     AppToggle(st.voiceReply, { st.pickVoiceReply(it) })

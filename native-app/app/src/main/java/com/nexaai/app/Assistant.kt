@@ -16,6 +16,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -228,50 +229,50 @@ fun AssistUi(st: AppState, close: () -> Unit) {
   val dragMod = Modifier.pointerInput(Unit) { detectVerticalDragGestures(onDragEnd = { if (drag > 140f) close(); drag = 0f }, onDragCancel = { drag = 0f }) { _, dy -> drag += dy } }
 
   Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).pointerInput(Unit) { detectTapGestures { close() } }) {
-    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 10.dp).pointerInput(Unit) { detectTapGestures { } }) {
+    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = Sp.m, vertical = Sp.s).pointerInput(Unit) { detectTapGestures { } }) {
       if (answer.isEmpty() && st.ask == null && !st.busy && mode == "idle" && !typing) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = Sp.m), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           listOf("What can you do?", "Summarize my screen", "Set a timer for 10 minutes", "Research something for me", "Make a presentation about").forEach { s ->
-            Text(s, color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { if (s.endsWith("about") || s.startsWith("Research")) { typed = if (s.endsWith("about")) "Make a presentation about " else "Research "; typing = true } else go(s, false) }.padding(horizontal = 16.dp, vertical = 10.dp))
+            Text(s, color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { if (s.endsWith("about") || s.startsWith("Research")) { typed = if (s.endsWith("about")) "Make a presentation about " else "Research "; typing = true } else go(s, false) }.padding(horizontal = Sp.l, vertical = Sp.s))
           }
         }
       }
       if (st.ask != null) {
         val a = st.ask!!
-        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(32)).background(p.surface).animateContentSize(tween(260, easing = NxEase)).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(32)).background(p.surface).border(1.dp, p.line, rs(32)).animateContentSize(tween(260, easing = NxEase)).padding(Sp.l)) {
           Text("Allow this?", color = p.muted, fontSize = 13.sp)
           Text(Work.describe(a.tool, org.json.JSONObject()).takeIf { a.conn != "Workspace" } ?: a.tool, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 4)
-          Spacer(Modifier.height(10.dp))
+          Spacer(Modifier.height(Sp.s))
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Allow once", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.answer(0) }.padding(horizontal = 18.dp, vertical = 10.dp))
-            Text("Deny", color = p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.card).pressable { st.answer(2) }.padding(horizontal = 18.dp, vertical = 10.dp))
+            Text("Allow once", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.answer(0) }.padding(horizontal = Sp.l, vertical = Sp.s))
+            Text("Deny", color = p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.card).pressable { st.answer(2) }.padding(horizontal = Sp.l, vertical = Sp.s))
           }
         }
       }
       if (answer.isNotEmpty() || st.busy || note.isNotEmpty()) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(32)).background(p.surface).animateContentSize(tween(260, easing = NxEase))) {
-          Box(Modifier.fillMaxWidth().then(dragMod).padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(38.dp).height(4.dp).clip(rs(4)).background(p.muted.copy(alpha = 0.5f))) }
+        Column(Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(32)).background(p.surface).border(1.dp, p.line, rs(32)).animateContentSize(tween(260, easing = NxEase))) {
+          Box(Modifier.fillMaxWidth().then(dragMod).padding(top = Sp.s, bottom = Sp.xs), contentAlignment = Alignment.Center) { Box(Modifier.width(38.dp).height(4.dp).clip(rs(4)).background(p.muted.copy(alpha = 0.5f))) }
           val sc = rememberScrollState()
           LaunchedEffect(answer.length) { if (st.busy) sc.animateScrollTo(sc.maxValue) }
-          Column(Modifier.fillMaxWidth().heightIn(max = (screenH * 0.42f).dp).verticalScroll(sc).padding(start = 18.dp, end = 18.dp, bottom = 16.dp)) {
-            if (heard.isNotBlank() && answer.isNotBlank()) Text(heard, color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+          Column(Modifier.fillMaxWidth().heightIn(max = (screenH * 0.42f).dp).verticalScroll(sc).padding(start = Sp.l, end = Sp.l, bottom = Sp.l)) {
+            if (heard.isNotBlank() && answer.isNotBlank()) Text(heard, color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = Sp.s))
             if (answer.isNotEmpty()) MdText(answer) else if (st.busy) Text((st.activity ?: "Thinking") + "...", color = p.muted, fontSize = 16.sp)
-            if (note.isNotEmpty()) Text(note, color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            if (note.isNotEmpty()) Text(note, color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = Sp.xs))
             files.forEach { FileCard(it) }
             if (answer.isNotEmpty() && !st.busy) {
               val say = Speaker.speaking
-              Row(Modifier.padding(top = 10.dp).clip(rs(40)).background(p.card).pressable { if (say) Speaker.stop() else Speaker.say(ctx, answer) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Lucide(if (say) "x" else "volume-2", p.text, 18.dp); Spacer(Modifier.width(8.dp)); Text(if (say) "Stop reading" else "Read aloud", color = p.text, fontSize = 14.sp)
+              Row(Modifier.padding(top = Sp.s).clip(rs(40)).background(p.card).pressable { if (say) Speaker.stop() else Speaker.say(ctx, answer) }.padding(horizontal = Sp.l, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+                Lucide(if (say) "x" else "volume-2", p.text, 18.dp); Spacer(Modifier.width(Sp.s)); Text(if (say) "Stop reading" else "Read aloud", color = p.text, fontSize = 14.sp)
               }
             }
           }
         }
       } else if (heard.isNotBlank() && phase == "listening") {
-        Text(heard, color = Color.White, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth())
+        Text(heard, color = Color.White, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = Sp.m, vertical = Sp.s).fillMaxWidth())
       }
       androidx.compose.animation.AnimatedVisibility(typing, enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(260, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(200))) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(32)).background(p.surface).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-          Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(32)).background(p.surface).border(1.dp, p.line, rs(32)).padding(start = Sp.l, end = Sp.xs, top = Sp.xs, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+          Box(Modifier.weight(1f).padding(vertical = Sp.s)) {
             if (typed.isEmpty()) Text("Ask Nexa", color = p.muted, fontSize = 16.sp)
             BasicTextField(typed, { typed = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), maxLines = 4)
           }
@@ -279,17 +280,17 @@ fun AssistUi(st: AppState, close: () -> Unit) {
         }
       }
       androidx.compose.animation.AnimatedVisibility(mode != "idle", enter = androidx.compose.animation.expandVertically(tween(260)) + androidx.compose.animation.fadeIn(tween(200)), exit = androidx.compose.animation.shrinkVertically(tween(240)) + androidx.compose.animation.fadeOut(tween(160))) {
-        Text(when (mode) { "listening" -> "Listening"; "thinking" -> (st.activity ?: "Thinking"); else -> "Speaking" }, color = Color.White.copy(alpha = 0.85f), style = Type.secondary, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(when (mode) { "listening" -> "Listening"; "thinking" -> (st.activity ?: "Thinking"); else -> "Speaking" }, color = Color.White.copy(alpha = 0.85f), style = Type.secondary, modifier = Modifier.fillMaxWidth().padding(bottom = Sp.s), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
       }
-      Row(Modifier.fillMaxWidth().clip(rs(40)).background(p.surface).then(dragMod).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.fillMaxWidth().clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).then(dragMod).padding(Sp.s), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clip(rs(40)).background(p.card).pressable { typing = !typing; if (typing) stopListen() }, contentAlignment = Alignment.Center) { Lucide("message-square", p.text, 22.dp) }
-        Spacer(Modifier.width(8.dp))
-        if (AssistBridge.screen.isNotBlank()) Text(if (useScreen) "Screen on" else "Screen off", color = p.text, fontSize = 13.sp, modifier = Modifier.clip(rs(40)).background(p.surface).pressable { useScreen = !useScreen }.padding(horizontal = 14.dp, vertical = 10.dp))
+        Spacer(Modifier.width(Sp.s))
+        if (AssistBridge.screen.isNotBlank()) Text(if (useScreen) "Screen on" else "Screen off", color = p.text, fontSize = 13.sp, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { useScreen = !useScreen }.padding(horizontal = Sp.m, vertical = Sp.s))
         Spacer(Modifier.weight(1f))
         Box(Modifier.size(76.dp).pressable { tapOrb() }, contentAlignment = Alignment.Center) { Orb(mode, level, 76.dp) }
         Spacer(Modifier.weight(1f))
         Box(Modifier.size(48.dp).clip(rs(40)).background(p.card).pressable { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close() }, contentAlignment = Alignment.Center) { Lucide("external-link", p.text, 22.dp) }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(Sp.s))
         Box(Modifier.size(48.dp).clip(rs(40)).background(p.card).pressable { close() }, contentAlignment = Alignment.Center) { Lucide("x", p.text, 22.dp) }
       }
     }
@@ -312,30 +313,30 @@ fun AssistantSettings(st: AppState) {
   val isDefault = remember(tick) { try { (android.provider.Settings.Secure.getString(ctx.contentResolver, "assistant").orEmpty() + android.provider.Settings.Secure.getString(ctx.contentResolver, "voice_interaction_service").orEmpty()).contains(ctx.packageName) } catch (e: Exception) { false } }
   fun open(a: String): Boolean = try { ctx.startActivity(Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { false }
   @Composable fun sw(title: String, sub: String, on: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title, color = p.text, fontSize = 16.sp); Text(sub, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
+    Row(Modifier.fillMaxWidth().padding(top = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f).padding(end = Sp.m)) { Text(title, color = p.text, fontSize = 16.sp); Text(sub, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
       AppToggle(on, change)
     }
   }
   Column(Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.8f).dp).verticalScroll(rememberScrollState())) {
     Box(Modifier.size(52.dp).clip(rs(18)).background(p.recess), contentAlignment = Alignment.Center) { Lucide("mic", p.text, 28.dp) }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(Sp.m))
     Text("Assistant", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-    Text("Hold the home button (or your phone's assistant gesture) and Nexa slides up over any app, like Google Assistant or Siri. Talk or type. Nexa can search, research, make files, set alarms and timers, open apps, and see your screen if you allow it.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
+    Text("Hold the home button (or your phone's assistant gesture) and Nexa slides up over any app, like Google Assistant or Siri. Talk or type. Nexa can search, research, make files, set alarms and timers, open apps, and see your screen if you allow it.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = Sp.s))
     Text(if (isDefault) "Nexa is your default assistant." else "Nexa is not your default assistant yet.", color = if (isDefault) p.accent else p.muted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(Sp.s))
     Pill(if (isDefault) "Change default assistant" else "Make Nexa my assistant") { if (!open(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS) && !open(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) open(android.provider.Settings.ACTION_SETTINGS) }
-    Text("In the list choose Digital assistant app, then Nexa. On some phones it is under Settings, Apps, Default apps. Turn on Use text from screen if you want Nexa to see what you are looking at.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
-    Spacer(Modifier.height(8.dp))
-    Text("Try it now", color = p.text, fontSize = 15.sp, modifier = Modifier.clip(rs(40)).background(p.card).pressable { st.assistDialog = false; ctx.startActivity(Intent(ctx, AssistActivity::class.java)) }.padding(horizontal = 18.dp, vertical = 10.dp))
+    Text("In the list choose Digital assistant app, then Nexa. On some phones it is under Settings, Apps, Default apps. Turn on Use text from screen if you want Nexa to see what you are looking at.", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = Sp.s))
+    Spacer(Modifier.height(Sp.s))
+    Text("Try it now", color = p.text, fontSize = 15.sp, modifier = Modifier.clip(rs(40)).background(p.card).pressable { st.assistDialog = false; ctx.startActivity(Intent(ctx, AssistActivity::class.java)) }.padding(horizontal = Sp.l, vertical = Sp.s))
     sw("Share screen text", "When you open Nexa from another app, Android hands Nexa the text on screen so you can ask about it. It is sent to your AI only with your question.", st.assistScreen) { st.saveAssistScreen(it) }
     sw("Speak replies", "Nexa reads its answer aloud. Spoken questions are always answered aloud.", st.voiceReply) { st.pickVoiceReply(it) }
     sw("Hey Nexa", "Say Hey Nexa to open Nexa without touching the phone. Only works while Nexa is your default assistant and the microphone is allowed. It listens continuously and uses battery; Android may play its listening sound.", st.wakeOn) { on ->
       if (on) { if (!micOk) mic.launch(android.Manifest.permission.RECORD_AUDIO); st.confirm("Hey Nexa", "While this is on, Nexa listens with the microphone all the time for the words Hey Nexa. Android's speech recognition does the listening, which may be processed by your speech provider such as Google. Nexa does not record or store audio. You can turn it off here at any time.", "Turn on") { st.saveWake(true) } } else st.saveWake(false)
     }
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = Sp.m), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) { Text("Microphone", color = p.text, fontSize = 16.sp); Text(if (micOk) "Allowed" else "Not allowed", color = p.muted, fontSize = 12.sp) }
-      Text(if (micOk) "Manage" else "Allow", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { if (micOk) { try { ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } } else mic.launch(android.Manifest.permission.RECORD_AUDIO) }.padding(horizontal = 16.dp, vertical = 9.dp))
+      Text(if (micOk) "Manage" else "Allow", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { if (micOk) { try { ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } } else mic.launch(android.Manifest.permission.RECORD_AUDIO) }.padding(horizontal = Sp.l, vertical = 9.dp))
     }
     AppTextButton({ st.assistDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }
   }

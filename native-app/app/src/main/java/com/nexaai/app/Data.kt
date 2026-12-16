@@ -25,7 +25,7 @@ val Languages = listOf(
 fun LanguagePicker(st: AppState) {
   val p = LocalPal.current
   Text("Language", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-  Text("Nexa answers in this language, and voice input and read-aloud use it. Buttons and menus stay in English.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+  Text("Nexa answers in this language, and voice input and read-aloud use it. Buttons and menus stay in English.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.s))
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Languages.forEach { (code, label) -> Chip(label, st.lang == code) { st.pickLang(code) } }
   }
@@ -36,7 +36,7 @@ fun LanguagePicker(st: AppState) {
 fun RunWherePicker(st: AppState) {
   val p = LocalPal.current
   Text("Where code runs", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-  Text("Shell commands and scripts. On GitHub needs your GitHub account connected and uploads the script to your private nexa-render repository.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+  Text("Shell commands and scripts. On GitHub needs your GitHub account connected and uploads the script to your private nexa-render repository.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.s))
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     listOf(0 to "Ask me", 1 to "On the phone", 2 to "On GitHub").forEach { (v, l) -> Chip(l, st.runWhere == v, Modifier.weight(1f)) { st.pickRunWhere(v) } }
   }
@@ -48,10 +48,10 @@ fun YourData(st: AppState) {
   val p = LocalPal.current
   val scope = rememberCoroutineScope()
   Text("Your data", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-  Text("Delete anything you shared with Nexa, one thing at a time.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+  Text("Delete anything you shared with Nexa, one thing at a time.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.xs))
   @Composable fun item(icon: String, title: String, sub: String, has: Boolean, danger: Boolean = true, act: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(rs(16)).pressable { if (has) st.confirm("Delete $title?", sub, "Delete") { act(); st.notice = "$title deleted" } else st.notice = "Nothing to delete" }.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-      Lucide(icon, if (has) p.text else p.muted, 20.dp); Spacer(Modifier.width(14.dp))
+    Row(Modifier.fillMaxWidth().padding(vertical = Sp.xs).clip(rs(16)).pressable { if (has) st.confirm("Delete $title?", sub, "Delete") { act(); st.notice = "$title deleted" } else st.notice = "Nothing to delete" }.padding(horizontal = Sp.xs, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+      Lucide(icon, if (has) p.text else p.muted, 20.dp); Spacer(Modifier.width(Sp.m))
       Column(Modifier.weight(1f)) { Text(title, color = if (has) p.text else p.muted, fontSize = 15.sp); Text(if (has) sub else "Nothing saved", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
       if (has) Lucide("trash", DangerRed, 18.dp)
     }

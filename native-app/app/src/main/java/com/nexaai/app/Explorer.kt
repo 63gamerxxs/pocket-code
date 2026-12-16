@@ -133,17 +133,17 @@ fun WorkspaceWindow(st: AppState, global: Boolean) {
   Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
       if (viewing == null) {
-        if (sel.isEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (sel.isEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs, vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
           iconBtn("arrow-left", cwd != null && !(cwd?.path == rootDir?.path && !global)) { up() }()
-          Text(if (cwd == null) "All workspaces" else (if (global) roots.firstOrNull { it.second.path == rootDir?.path }?.first.orEmpty() else "Workspace") + (cwd!!.path.removePrefix(rootDir?.path ?: "").ifEmpty { "" }), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+          Text(if (cwd == null) "All workspaces" else (if (global) roots.firstOrNull { it.second.path == rootDir?.path }?.first.orEmpty() else "Workspace") + (cwd!!.path.removePrefix(rootDir?.path ?: "").ifEmpty { "" }), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = Sp.xs))
           iconBtn("file-plus", cwd != null) { field = ""; dialog = "newfile" }()
           iconBtn("folder-plus", cwd != null) { field = ""; dialog = "newfolder" }()
           iconBtn("clipboard", cwd != null && WorkClip.files.isNotEmpty()) { paste() }()
           iconBtn("upload", cwd != null) { import.launch("*/*") }()
           iconBtn("refresh-cw") { version++ }()
-        } else Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        } else Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs, vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
           iconBtn("x") { sel.clear() }()
-          Text("${sel.size} selected", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+          Text("${sel.size} selected", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(horizontal = Sp.xs))
           iconBtn("copy") { WorkClip.files = sel.toList(); WorkClip.cut = false; st.notice = "Copied ${sel.size}"; sel.clear() }()
           iconBtn("scissors") { WorkClip.files = sel.toList(); WorkClip.cut = true; st.notice = "Cut ${sel.size}"; sel.clear() }()
           iconBtn("file-archive") { val d = cwd; if (d != null) { val out = FileOps.unique(d, (if (sel.size == 1) sel[0].nameWithoutExtension else "Archive") + ".zip"); try { FileOps.zipTo(sel.toList(), out); st.notice = "Created ${out.name}" } catch (e: Exception) { st.notice = "Couldn't zip" }; sel.clear(); version++ } }()
@@ -151,23 +151,23 @@ fun WorkspaceWindow(st: AppState, global: Boolean) {
           iconBtn("info", sel.size == 1) { dialog = "info" }()
           iconBtn("trash") { val l = sel.toList(); st.confirm("Delete ${l.size} item${if (l.size == 1) "" else "s"}?", "They will be removed from the workspace.", "Delete") { l.forEach { it.deleteRecursively() }; sel.clear(); version++ } }()
         }
-        if (cwd == null) LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+        if (cwd == null) LazyColumn(Modifier.fillMaxSize().padding(horizontal = Sp.s)) {
           items(roots, key = { it.second.path }) { (name, dir) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(rs(16)).background(p.recess).pressable { rootDir = dir; cwd = dir }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-              Lucide("folder", p.text, 22.dp); Spacer(Modifier.width(14.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(rs(16)).background(p.recess).pressable { rootDir = dir; cwd = dir }.padding(Sp.m), verticalAlignment = Alignment.CenterVertically) {
+              Lucide("folder", p.text, 22.dp); Spacer(Modifier.width(Sp.m))
               Column(Modifier.weight(1f)) { Text(name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text((dir.listFiles()?.size ?: 0).toString() + " items, " + FileOps.human(FileOps.size(dir)), color = p.muted, fontSize = 12.sp) }
             }
           }
         } else {
-          if (entries.isEmpty()) Text("This folder is empty. Add a file or folder with the buttons above, or ask Nexa to make something.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(20.dp))
-          LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+          if (entries.isEmpty()) Text("This folder is empty. Add a file or folder with the buttons above, or ask Nexa to make something.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(Sp.l))
+          LazyColumn(Modifier.fillMaxSize().padding(horizontal = Sp.s)) {
             items(entries, key = { it.path }) { f ->
               val on = f in sel
               val rowBg by animateColorAsState(if (on) lerp(p.bg, p.accent, 0.3f) else Color.Transparent, tween(220, easing = NxEase), label = "row")
               Row(Modifier.fillMaxWidth().animateItem().padding(vertical = 2.dp).clip(rs(14)).background(rowBg).pressableLong({ if (!on) sel.add(f) }) {
                 if (sel.isNotEmpty()) { if (on) sel.remove(f) else sel.add(f) } else if (f.isDirectory) cwd = f else viewing = f
-              }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                Lucide(if (f.isDirectory) "folder" else fileIcon(f.name), p.text, 22.dp); Spacer(Modifier.width(14.dp))
+              }.padding(horizontal = Sp.m, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Lucide(if (f.isDirectory) "folder" else fileIcon(f.name), p.text, 22.dp); Spacer(Modifier.width(Sp.m))
                 Column(Modifier.weight(1f)) {
                   Text(f.name, color = p.text, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                   Text((if (f.isDirectory) (f.listFiles()?.size ?: 0).toString() + " items" else FileOps.human(f.length())) + "  ·  " + java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(java.util.Date(f.lastModified())), color = p.muted, fontSize = 12.sp)
@@ -179,9 +179,9 @@ fun WorkspaceWindow(st: AppState, global: Boolean) {
         }
       } else {
         val f = viewing!!
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs, vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
           iconBtn("arrow-left") { viewing = null; version++ }()
-          Text(f.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+          Text(f.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = Sp.xs))
           iconBtn("info") { sel.clear(); sel.add(f); dialog = "info" }()
           iconBtn("share") { Downloads.share(ctx, f) }()
           iconBtn("external-link") {
@@ -198,8 +198,8 @@ fun WorkspaceWindow(st: AppState, global: Boolean) {
       }
     }
     // Clipboard hint
-    AnimatedVisibility(WorkClip.files.isNotEmpty() && viewing == null, Modifier.align(Alignment.BottomCenter).padding(10.dp), enter = fadeIn(tween(220)) + slideInVertically(tween(300, easing = NxEase)) { it }, exit = fadeOut(tween(160)) + slideOutVertically(tween(220, easing = NxEase)) { it }) {
-      Text((if (WorkClip.cut) "Cut " else "Copied ") + WorkClip.files.size + " - open a folder and tap the clipboard button", color = p.text, fontSize = 13.sp, modifier = Modifier.clip(rs(40)).background(p.recess).padding(horizontal = 16.dp, vertical = 10.dp))
+    AnimatedVisibility(WorkClip.files.isNotEmpty() && viewing == null, Modifier.align(Alignment.BottomCenter).padding(Sp.s), enter = fadeIn(tween(220)) + slideInVertically(tween(300, easing = NxEase)) { it }, exit = fadeOut(tween(160)) + slideOutVertically(tween(220, easing = NxEase)) { it }) {
+      Text((if (WorkClip.cut) "Cut " else "Copied ") + WorkClip.files.size + " - open a folder and tap the clipboard button", color = p.text, fontSize = 13.sp, modifier = Modifier.clip(rs(40)).background(p.recess).padding(horizontal = Sp.l, vertical = Sp.s))
     }
   }
 
@@ -227,18 +227,18 @@ fun WorkspaceWindow(st: AppState, global: Boolean) {
 private fun ArchivePanel(st: AppState, f: File, dir: File?, changed: () -> Unit) {
   val p = LocalPal.current
   val names = remember(f.path) { try { java.util.zip.ZipFile(f).use { z -> z.entries().toList().take(300).map { it.name + (if (it.isDirectory) "" else "   " + FileOps.human(it.size.coerceAtLeast(0))) } } } catch (e: Exception) { listOf("This archive can't be read.") } }
-  Column(Modifier.fillMaxSize().padding(14.dp)) {
+  Column(Modifier.fillMaxSize().padding(Sp.m)) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       Box(Modifier.weight(1f).clip(rs(40)).background(p.accent).pressable {
         val d = dir ?: f.parentFile!!; val n = try { FileOps.unzip(f, FileOps.unique(d, f.nameWithoutExtension)) } catch (e: Exception) { -1 }
         st.notice = if (n >= 0) "Extracted $n files" else "Couldn't extract"; changed()
-      }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) { Text("Extract to folder", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+      }.padding(vertical = Sp.m), contentAlignment = Alignment.Center) { Text("Extract to folder", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
       Box(Modifier.weight(1f).clip(rs(40)).background(p.recess).pressable {
         val d = dir ?: f.parentFile!!; val n = try { FileOps.unzip(f, d) } catch (e: Exception) { -1 }
         st.notice = if (n >= 0) "Extracted $n files here" else "Couldn't extract"; changed()
-      }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) { Text("Extract here", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+      }.padding(vertical = Sp.m), contentAlignment = Alignment.Center) { Text("Extract here", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
     }
-    Spacer(Modifier.height(12.dp))
-    LazyColumn(Modifier.fillMaxSize()) { items(names) { Text(it, color = p.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.padding(vertical = 4.dp)) } }
+    Spacer(Modifier.height(Sp.m))
+    LazyColumn(Modifier.fillMaxSize()) { items(names) { Text(it, color = p.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.padding(vertical = Sp.xs)) } }
   }
 }

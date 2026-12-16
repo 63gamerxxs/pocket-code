@@ -138,25 +138,25 @@ fun DocViewer(doc: Doc) {
   val ctx = androidx.compose.ui.platform.LocalContext.current
   var tab by remember(doc) { mutableStateOf(0) }
   Column(Modifier.fillMaxSize()) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       if (doc.kind == "html" || doc.kind == "markdown") { Chip("Preview", tab == 0) { tab = 0 }; Chip("Code", tab == 1) { tab = 1 } }
       Spacer(Modifier.weight(1f))
       DocActions(doc)
     }
     when {
       doc.kind == "html" && tab == 0 -> WebPane("", Modifier.fillMaxSize(), html = doc.text ?: "")
-      doc.kind == "markdown" && tab == 0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+      doc.kind == "markdown" && tab == 0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Sp.l)) {
         MdText(doc.text ?: "")
         if (doc.ext == "bin") {
-          Spacer(Modifier.height(16.dp))
+          Spacer(Modifier.height(Sp.l))
           Text("Ask Nexa to identify it", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
             Holder.s?.let { a -> a.send("What is this file, and how do I open it? " + doc.title + "\n\n" + (doc.text ?: "").take(1500) + "\n\nResearch the extension on the web if you do not know it, then try to open it.") }
-          }.padding(horizontal = 18.dp, vertical = 12.dp))
+          }.padding(horizontal = Sp.l, vertical = Sp.m))
         }
       }
       doc.kind == "image" -> {
         val bmp by produceState<Bitmap?>(null, doc) { value = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(doc.uri!!)?.use { BitmapFactory.decodeStream(it) } } }
-        bmp?.let { Image(it.asImageBitmap(), doc.title, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
+        bmp?.let { Image(it.asImageBitmap(), doc.title, Modifier.fillMaxSize().padding(Sp.s), contentScale = ContentScale.Fit) }
       }
       doc.kind == "pdf" -> PdfPages(ctx, doc.uri!!)
       doc.kind == "model3d" -> {
@@ -169,7 +169,7 @@ fun DocViewer(doc: Doc) {
           setVideoURI(doc.uri); setOnPreparedListener { it.isLooping = false; start() }
         }
       }, onRelease = { it.stopPlayback() })
-      doc.kind == "other" -> Text(doc.text ?: "", color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(20.dp))
+      doc.kind == "other" -> Text(doc.text ?: "", color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(Sp.l))
       else -> {
         val ext = if (doc.kind == "html") "html" else doc.ext
         val code = doc.text ?: ""
@@ -178,9 +178,9 @@ fun DocViewer(doc: Doc) {
           Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             val count = remember(code) { code.count { it == '\n' } + 1 }
             val nums = remember(count) { (1..count.coerceAtMost(50_000)).joinToString("\n") }
-            Row(Modifier.padding(top = 16.dp, bottom = 16.dp)) {
+            Row(Modifier.padding(top = Sp.l, bottom = Sp.l)) {
               Text(nums, color = p.muted.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp).widthIn(min = 20.dp))
+                modifier = Modifier.padding(start = Sp.m, end = Sp.m).widthIn(min = 20.dp))
               androidx.compose.foundation.text.selection.SelectionContainer {
                 Text(shown, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false,
                   modifier = Modifier.horizontalScroll(rememberScrollState()).padding(end = 64.dp))

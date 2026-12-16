@@ -1,6 +1,7 @@
 package com.nexaai.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,27 +30,27 @@ fun LinkDialog(st: AppState) {
     if (host.split('.').any { it.startsWith("xn--") }) add("The name uses look-alike characters.")
   }
   androidx.compose.ui.window.Dialog({ st.linkAsk = null }) {
-    Column(Modifier.clip(rs(24)).background(p.surface).padding(22.dp).verticalScroll(rememberScrollState())) {
+    Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp).verticalScroll(rememberScrollState())) {
       Text("Leave Nexa?", color = p.muted, fontSize = 13.sp)
-      Spacer(Modifier.height(6.dp))
+      Spacer(Modifier.height(Sp.xs))
       Text(if (web && host.isNotEmpty()) host else "Open link", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-      Spacer(Modifier.height(8.dp))
+      Spacer(Modifier.height(Sp.s))
       Text(url.take(300), color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
-      warns.forEach { w -> Spacer(Modifier.height(8.dp)); Text(w, color = p.text, fontSize = 13.5.sp, lineHeight = 19.sp) }
-      Spacer(Modifier.height(16.dp))
+      warns.forEach { w -> Spacer(Modifier.height(Sp.s)); Text(w, color = p.text, fontSize = 13.5.sp, lineHeight = 19.sp) }
+      Spacer(Modifier.height(Sp.l))
       if (web && host.isNotEmpty()) {
-        Row(Modifier.fillMaxWidth().clip(rs(16)).pressable { always = !always }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(rs(16)).pressable { always = !always }.padding(vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
           Lucide(if (always) "check" else "square", if (always) p.accent else p.muted, 20.dp)
-          Spacer(Modifier.width(10.dp))
+          Spacer(Modifier.width(Sp.s))
           Text("Always open $host in Nexa", color = p.text, fontSize = 14.sp)
         }
-        Spacer(Modifier.height(8.dp))
-        Text("Open in Nexa", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(rs(40)).background(p.accent).pressable { if (always) st.setFlag("trust:$host", true); st.openLinkIn(url) }.padding(vertical = 14.dp))
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Sp.s))
+        Text("Open in Nexa", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(rs(40)).background(p.accent).pressable { if (always) st.setFlag("trust:$host", true); st.openLinkIn(url) }.padding(vertical = Sp.m))
+        Spacer(Modifier.height(Sp.s))
       }
-      Text(if (web) "Open in browser" else "Open", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(rs(40)).background(p.text.copy(alpha = 0.08f)).pressable { st.openLinkOut(url) }.padding(vertical = 14.dp))
-      Spacer(Modifier.height(8.dp))
-      Text("Cancel", color = p.muted, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(rs(40)).pressable { st.linkAsk = null }.padding(vertical = 14.dp))
+      Text(if (web) "Open in browser" else "Open", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(rs(40)).background(p.text.copy(alpha = 0.08f)).pressable { st.openLinkOut(url) }.padding(vertical = Sp.m))
+      Spacer(Modifier.height(Sp.s))
+      Text("Cancel", color = p.muted, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(rs(40)).pressable { st.linkAsk = null }.padding(vertical = Sp.m))
     }
   }
 }

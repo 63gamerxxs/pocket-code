@@ -11,7 +11,7 @@ import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 
 class FlProv(val platform: String, val name: String, val kind: String, val keyless: Boolean, val keyCount: Int)
-class FlKey(val id: String, val platform: String, val label: String, val masked: String, val enabled: Boolean)
+class FlKey(val id: String, val platform: String, val label: String, val masked: String, val enabled: Boolean, val status: String = "")
 
 /** Talks to FreeLLMAPI's own admin API on the phone. Nexa creates the owner account itself and keeps the password in the Keystore. */
 object FlApi {
@@ -81,7 +81,7 @@ object FlApi {
     val t = call(store, "GET", "/api/keys").trim()
     val a = if (t.startsWith("[")) JSONArray(t) else JSONObject(t).let { it.optJSONArray("keys") ?: it.optJSONArray("data") ?: JSONArray() }
     return (0 until a.length()).map { val o = a.getJSONObject(it)
-      FlKey(o.opt("id").toString(), o.optString("platform"), o.optString("label"), o.optString("maskedKey", o.optString("masked_key")), o.optBoolean("enabled", true)) }
+      FlKey(o.opt("id").toString(), o.optString("platform"), o.optString("label"), o.optString("maskedKey", o.optString("masked_key")), o.optBoolean("enabled", true), (o.optString("status").ifBlank { o.optString("health") }).lowercase()) }
   }
 
   /** Models FreeLLMAPI can serve right now (needs the unified API key). */

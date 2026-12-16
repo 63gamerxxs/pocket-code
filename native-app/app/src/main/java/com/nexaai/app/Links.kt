@@ -48,13 +48,13 @@ fun RelatedLinks(trace: List<Step>) {
   var shown by remember { mutableStateOf(false) }
   LaunchedEffect(links.isNotEmpty()) { shown = links.isNotEmpty() }
   AnimatedVisibility(shown && links.isNotEmpty(), enter = fadeIn(tween(260)) + expandVertically(tween(300, easing = NxEase)), exit = fadeOut(tween(160)) + shrinkVertically(tween(200))) {
-    Column(Modifier.padding(top = 6.dp, bottom = 4.dp)) {
-      Text("Related links", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+    Column(Modifier.padding(top = Sp.xs, bottom = Sp.xs)) {
+      Text("Related links", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = Sp.s))
       Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         links.forEach { l ->
-          Column(Modifier.width(230.dp).clip(rs(20)).background(p.surface).pressable { Holder.s?.askLink(l.url) }.padding(14.dp)) {
+          Column(Modifier.width(230.dp).clip(rs(20)).background(p.surface).border(1.dp, p.line, rs(20)).pressable { Holder.s?.askLink(l.url) }.padding(Sp.m)) {
             Text(l.host, color = p.muted, fontSize = 12.sp, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Sp.xs))
             Text(l.title, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = 19.sp)
           }
         }

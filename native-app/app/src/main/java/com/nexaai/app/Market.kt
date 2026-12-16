@@ -159,22 +159,22 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
     } catch (e: CancellationException) { throw e } catch (e: Exception) { items = emptyList(); err = e.message ?: "Couldn't load this list." }
     loading = false
   }
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = Sp.l, vertical = 8.dp)) {
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = Sp.l, vertical = Sp.s)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (!LocalInWindow.current) { AppIconButton(back) { Lucide("arrow-left", p.text) }
       Text("Discover", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Sp.s))
     AppTabs(listOf("Connectors", "Skills", "Plugins", "Custom"), tab) { tab = it; shownN = 30 }
     Spacer(Modifier.height(Sp.m))
     if (tab == 3) {
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Text("Add your own", color = p.text, style = Type.title)
-        Text("Paste a command (npx, npm, uv, pip), a GitHub name like owner/repo, or the https address of a connector. Nexa looks it up first and tells you if it doesn't exist.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+        Text("Paste a command (npx, npm, uv, pip), a GitHub name like owner/repo, or the https address of a connector. Nexa looks it up first and tells you if it doesn't exist.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.m))
         Field("Command, name or link", custom) { custom = it }
         Pill("Add") { st.addCommand(custom); custom = "" }
         SectionTitle("Design skills")
-        Text("Public design skill collections on GitHub. Tap one to add its skills. Only their instructions are added.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(bottom = 8.dp))
+        Text("Public design skill collections on GitHub. Tap one to add its skills. Only their instructions are added.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(bottom = Sp.s))
         GroupCard {
           listOf(
             "leonxlnx/taste-skill" to "Taste: avoids generic, template looks",
@@ -184,7 +184,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
             "Owl-Listener/designer-skills" to "Design systems, research and UX writing"
           ).forEach { (repo, sub) -> ActionRow("sparkles", repo.substringAfter('/'), sub) { st.addCommand(repo) } }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Sp.l))
       }
       return@Column
     }
@@ -194,24 +194,24 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
       items.sortedBy(pop)
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
-      if (loading) Column(Modifier.fillMaxSize().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { repeat(5) { Skeleton() } }
-      else if (err != null || view.isEmpty()) Text(err ?: "Nothing found.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+      if (loading) Column(Modifier.fillMaxSize().padding(top = Sp.m), verticalArrangement = Arrangement.spacedBy(12.dp)) { repeat(5) { Skeleton() } }
+      else if (err != null || view.isEmpty()) Text(err ?: "Nothing found.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = Sp.m))
       else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
         items(view.take(shownN), key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
           val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> false }
           Column(Modifier.fillMaxWidth().animateItem().surfaceLook(21).padding(Sp.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               if (d.kind == 0) BrandTile(d.name, d.tag, 40.dp) else IconTile(if (d.kind == 1) "sparkles" else "puzzle", 40.dp)
-              Spacer(Modifier.width(12.dp))
+              Spacer(Modifier.width(Sp.m))
               Column(Modifier.weight(1f)) {
                 Text(d.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 if (d.tag.isNotBlank() && d.kind != 0) Text(d.tag, color = p.muted, fontSize = 12.sp, maxLines = 1)
               }
-              Spacer(Modifier.width(10.dp))
+              Spacer(Modifier.width(Sp.s))
               if (added) StatusPill("Added", "ok")
               else AppButton("Add", { if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name) }, kind = BtnKind.Secondary)
             }
-            if (d.desc.isNotEmpty()) Text(d.desc, color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.padding(top = 6.dp))
+            if (d.desc.isNotEmpty()) Text(d.desc, color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.padding(top = Sp.xs))
             val key = d.a + d.b + d.name; val isOpen = openP == key
             var cmds by remember(key) { mutableStateOf<List<String>?>(null) }
             val setup = when (d.kind) { 0 -> "Setup: sign in to " + d.a.substringAfter("://").substringBefore('/') + " when asked. Each tool asks before it runs."; 1 -> "Setup: none. Instructions only."; else -> "Setup: skills only. Scripts inside are never run. Some need a login or other plugins." }
@@ -223,7 +223,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
             AnimatedVisibility(isOpen, enter = expandVertically(tween(260, easing = NxEase)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(120))) {
               Column(Modifier.padding(top = Sp.xs)) {
                 Text(setup, color = p.muted, style = Type.caption)
-                if (!added) Text("Ask Nexa to set it up", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp).clip(rs(40)).pressable { st.starter = "Install " + (if (d.kind == 0) d.a else d.a) + " and tell me step by step what it still needs"; st.notice = "Written in your chat box. Open chat and send." }.padding(vertical = 8.dp))
+                if (!added) Text("Ask Nexa to set it up", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = Sp.xs).clip(rs(40)).pressable { st.starter = "Install " + (if (d.kind == 0) d.a else d.a) + " and tell me step by step what it still needs"; st.notice = "Written in your chat box. Open chat and send." }.padding(vertical = Sp.s))
                 if (d.kind == 2) {
                   val l = cmds
                   Spacer(Modifier.height(Sp.s))
@@ -235,7 +235,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
             }
           }
         }
-        if (shownN < view.size) item(key = "more") { LaunchedEffect(shownN) { shownN += 30 }; Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { Text("Loading more", color = p.muted, fontSize = 13.sp) } }
+        if (shownN < view.size) item(key = "more") { LaunchedEffect(shownN) { shownN += 30 }; Box(Modifier.fillMaxWidth().padding(Sp.s), contentAlignment = Alignment.Center) { Text("Loading more", color = p.muted, fontSize = 13.sp) } }
       }
     }
   }
@@ -252,13 +252,13 @@ fun Skeleton() {
   Column(Modifier.fillMaxWidth().surfaceLook(21).padding(Sp.m)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.size(40.dp).clip(rs(12)).background(br))
-      Spacer(Modifier.width(12.dp))
+      Spacer(Modifier.width(Sp.m))
       Column(Modifier.weight(1f)) { bar(Modifier.fillMaxWidth(0.5f).height(16.dp)) }
-      Spacer(Modifier.width(10.dp))
+      Spacer(Modifier.width(Sp.s))
       Box(Modifier.width(62.dp).height(36.dp).clip(rs(40)).background(br))
     }
-    bar(Modifier.padding(top = 10.dp).fillMaxWidth().height(13.dp))
-    bar(Modifier.padding(top = 6.dp).fillMaxWidth(0.7f).height(13.dp))
-    bar(Modifier.padding(top = 10.dp).fillMaxWidth(0.85f).height(12.dp))
+    bar(Modifier.padding(top = Sp.s).fillMaxWidth().height(13.dp))
+    bar(Modifier.padding(top = Sp.xs).fillMaxWidth(0.7f).height(13.dp))
+    bar(Modifier.padding(top = Sp.s).fillMaxWidth(0.85f).height(12.dp))
   }
 }

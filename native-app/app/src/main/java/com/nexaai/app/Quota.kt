@@ -69,9 +69,9 @@ fun QuotaBanner(st: AppState) {
   LaunchedEffect(q) { while (q != null) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis(); if (now >= q.resetAt) { st.quota = null; break } } }
   AnimatedVisibility(q != null, enter = expandVertically(spring(0.8f, 380f)) + fadeIn(tween(240)), exit = shrinkVertically(tween(260, easing = NxEase)) + fadeOut(tween(180))) {
     val c = q ?: return@AnimatedVisibility
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(rs(20)).background(p.recess).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Sp.m, vertical = Sp.xs).clip(rs(20)).background(p.recess).padding(start = Sp.m, top = Sp.s, bottom = Sp.s, end = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
       Lucide("clock", p.accent, 20.dp)
-      Spacer(Modifier.width(10.dp))
+      Spacer(Modifier.width(Sp.s))
       FlowRowCompat(Modifier.weight(1f)) {
         androidx.compose.material3.Text("Your usage will reset in ", color = p.text, fontSize = 14.sp)
         Roll(span(c.resetAt - now), p.accent, 14, true)

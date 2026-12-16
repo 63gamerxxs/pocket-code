@@ -114,24 +114,24 @@ fun VoiceCall(st: AppState) {
   val pulse by inf.animateFloat(1f, 1.14f, infiniteRepeatable(tween(if (mode == "thinking") 700 else 1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
   val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "spin")
 
-  Column(Modifier.fillMaxSize().background(Color(0xFF0B0B10)).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Spacer(Modifier.height(24.dp))
+  Column(Modifier.fillMaxSize().background(Color(0xFF0B0B10)).statusBarsPadding().navigationBarsPadding().padding(horizontal = Sp.l), horizontalAlignment = Alignment.CenterHorizontally) {
+    Spacer(Modifier.height(Sp.l))
     Text("Call with Nexa", color = Color(0xFFEDEDF2), fontSize = 18.sp, fontWeight = FontWeight.Medium)
-    Text(err ?: if (rec == null) "Speech recognition isn't available on this phone." else when (mode) { "thinking" -> st.activity ?: "Working"; "speaking" -> "Speaking, talk to interrupt"; "listening" -> if (muted) "Muted" else "Listening"; else -> "Connecting" }, color = Color(0xFF9A9AAD), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp), textAlign = TextAlign.Center)
-    Spacer(Modifier.height(28.dp))
+    Text(err ?: if (rec == null) "Speech recognition isn't available on this phone." else when (mode) { "thinking" -> st.activity ?: "Working"; "speaking" -> "Speaking, talk to interrupt"; "listening" -> if (muted) "Muted" else "Listening"; else -> "Connecting" }, color = Color(0xFF9A9AAD), fontSize = 14.sp, modifier = Modifier.padding(top = Sp.xs), textAlign = TextAlign.Center)
+    Spacer(Modifier.height(Sp.xl))
     Box(Modifier.size(170.dp).graphicsLayer { scaleX = pulse; scaleY = pulse; rotationZ = spin }.clip(CircleShape).background(Color(0xFFEDEDF2)).pressable { tts[0]?.stop(); speaking.value = false; if (mode == "speaking") mode = "listening" })
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(Sp.l))
     if (heard.isNotBlank()) Text(heard, color = Color(0xFFEDEDF2), fontSize = 16.sp, textAlign = TextAlign.Center, maxLines = 3)
-    Spacer(Modifier.height(18.dp))
-    Text("Live work", color = Color(0xFF9A9AAD), fontSize = 13.sp, modifier = Modifier.align(Alignment.Start).padding(bottom = 8.dp))
+    Spacer(Modifier.height(Sp.l))
+    Text("Live work", color = Color(0xFF9A9AAD), fontSize = 13.sp, modifier = Modifier.align(Alignment.Start).padding(bottom = Sp.s))
     val files = remember(st.current.msgs.lastOrNull()?.text) { Regex("\\[\\[file:(.+?)]]").findAll(st.current.msgs.joinToString("\n") { it.text }).map { it.groupValues[1] }.distinct().toList().takeLast(3) }
     LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
       items(st.steps.toList().takeLast(8).reversed()) { s ->
-        Text(s, color = Color(0xFFEDEDF2), fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(rs(14)).background(Color(0xFF181822)).padding(12.dp))
+        Text(s, color = Color(0xFFEDEDF2), fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(14)).background(Color(0xFF181822)).padding(Sp.m))
       }
       items(files) { f -> FileCard(f) }
     }
-    Row(Modifier.padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+    Row(Modifier.padding(vertical = Sp.l), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
       Box(Modifier.size(64.dp).clip(CircleShape).background(if (muted) Color(0xFFEDEDF2) else Color(0xFF232331)).pressable { muted = !muted; if (muted) rec?.stopListening() }, contentAlignment = Alignment.Center) { Lucide("mic", if (muted) Color(0xFF0B0B10) else Color(0xFFEDEDF2), 26.dp) }
       Box(Modifier.size(64.dp).clip(CircleShape).background(Color(0xFFD94F4F)).pressable { tts[0]?.stop(); rec?.cancel(); st.callOn = false }, contentAlignment = Alignment.Center) { Lucide("x", Color.White, 26.dp) }
     }

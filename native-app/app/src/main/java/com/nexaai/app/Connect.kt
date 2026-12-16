@@ -97,7 +97,7 @@ fun PermSeg(value: String, small: Boolean = false, onChange: (String) -> Unit) {
       val sel = value == k
       val bg by animateColorAsState(if (sel) p.accent else Color.Transparent, tween(220, easing = NxEase), label = "seg")
       Text(l, color = if (sel) p.onAccent else p.muted, fontSize = if (small) 12.sp else 13.sp, fontWeight = FontWeight.Medium,
-        modifier = Modifier.clip(rs(40)).background(bg).pressable { onChange(k) }.padding(horizontal = if (small) 10.dp else 12.dp, vertical = 6.dp))
+        modifier = Modifier.clip(rs(40)).background(bg).pressable { onChange(k) }.padding(horizontal = if (small) 10.dp else 12.dp, vertical = Sp.xs))
     }
   }
 }
@@ -108,12 +108,12 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
   var name by remember { mutableStateOf("") }
   var url by remember { mutableStateOf("") }
   var open by remember { mutableStateOf<String?>(null) }
-  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = Sp.s)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (!LocalInWindow.current) { androidx.compose.material3.IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Connectors", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
-    Text("Let Nexa use your apps. You sign in on the service's own website, and you choose what each tool may do.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
+    Text("Let Nexa use your apps. You sign in on the service's own website, and you choose what each tool may do.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = Sp.s))
     val ctxL = androidx.compose.ui.platform.LocalContext.current
     var locals by remember { mutableStateOf<List<LocalMcp.Item>>(emptyList()) }
     LaunchedEffect(st.connectors.size, Engine.state) { locals = withContext(kotlinx.coroutines.Dispatchers.IO) { LocalMcp.list(ctxL) }.filter { !it.installed } }
@@ -121,56 +121,56 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
       SectionTitle("Built in, runs on this phone")
       GroupCard {
         locals.forEach { it ->
-          Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+          Row(Modifier.fillMaxWidth().padding(vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
               Text(it.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
               Text(it.desc, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Sp.m))
             Text("Install", color = p.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-              modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.installLocal(it) }.padding(horizontal = 16.dp, vertical = 8.dp))
+              modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.installLocal(it) }.padding(horizontal = Sp.l, vertical = Sp.s))
           }
         }
       }
       Spacer(Modifier.height(Sp.l))
     }
-    if (st.connectors.isEmpty()) Text("No connectors yet. Pick one in Discover, or add an address below.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp))
+    if (st.connectors.isEmpty()) Text("No connectors yet. Pick one in Discover, or add an address below.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = Sp.m))
     st.connectors.forEach { c ->
       val shape = rs(16)
       val on = c.tools.isNotEmpty(); val isOpen = open == c.id
       val rot by animateFloatAsState(if (isOpen) 180f else 0f, tween(300, easing = NxEase), label = "chev")
-      Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).depth(6, shape).clip(shape).background(p.card).animateContentSize(tween(320, easing = NxEase))) {
-        Row(Modifier.fillMaxWidth().pressable { open = if (isOpen) null else c.id }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.fillMaxWidth().padding(bottom = Sp.m).depth(6, shape).clip(shape).background(p.card).animateContentSize(tween(320, easing = NxEase))) {
+        Row(Modifier.fillMaxWidth().pressable { open = if (isOpen) null else c.id }.padding(Sp.m), verticalAlignment = Alignment.CenterVertically) {
           BrandTile(c.name, c.domain, 40.dp)
-          Spacer(Modifier.width(12.dp))
+          Spacer(Modifier.width(Sp.m))
           Column(Modifier.weight(1f)) {
             Text(c.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             Text(if (on) "Connected · ${c.tools.size} tools" else "Not set up", color = p.muted, fontSize = 13.sp)
           }
           if (!on) {
             Text("Set up", color = p.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-              modifier = Modifier.padding(end = 8.dp).clip(rs(40)).background(p.accent).pressable { st.connect(c.id, null) }.padding(horizontal = 16.dp, vertical = 8.dp))
+              modifier = Modifier.padding(end = Sp.s).clip(rs(40)).background(p.accent).pressable { st.connect(c.id, null) }.padding(horizontal = Sp.l, vertical = Sp.s))
           }
           Lucide("chevron-down", p.muted, 20.dp, Modifier.rotate(rot))
         }
         AnimatedVisibility(isOpen, enter = fadeIn(tween(260, easing = NxEase)) + expandVertically(tween(320, easing = NxEase)), exit = fadeOut(tween(120)) + shrinkVertically(tween(240, easing = NxEase))) {
-          Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 14.dp)) {
+          Column(Modifier.padding(horizontal = Sp.m).padding(bottom = Sp.m)) {
             Spacer(Modifier.height(1.dp))
             if (on) {
-              Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+              Row(Modifier.fillMaxWidth().padding(vertical = Sp.m), verticalAlignment = Alignment.CenterVertically) {
                 Text("All ${c.tools.size} tools", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 PermSeg(if (c.tools.all { c.permFor(it.name) == c.permFor(c.tools[0].name) }) c.permFor(c.tools[0].name) else "", true) { st.setAllToolPerms(c, it) }
               }
               c.tools.forEachIndexed { i, t ->
                 if (i > 0) Spacer(Modifier.height(1.dp))
-                Column(Modifier.padding(vertical = 10.dp)) {
+                Column(Modifier.padding(vertical = Sp.s)) {
                   Text(t.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                  if (t.desc.isNotBlank()) Text(t.desc.trim().replace(Regex("\\s+"), " "), color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 3, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+                  if (t.desc.isNotBlank()) Text(t.desc.trim().replace(Regex("\\s+"), " "), color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 3, modifier = Modifier.padding(top = 2.dp, bottom = Sp.s))
                   PermSeg(c.permFor(t.name), true) { st.setToolPerm(c, t.name, it) }
                 }
               }
-            } else Text("Sign in to see what ${c.name} can do.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
-            Row(Modifier.padding(top = 4.dp)) {
+            } else Text("Sign in to see what ${c.name} can do.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = Sp.m))
+            Row(Modifier.padding(top = Sp.xs)) {
               AppTextButton({ st.connect(c.id, null) }, contentPadding = PaddingValues(end = 16.dp)) { Text(if (on) "Sign in again" else "Sign in", color = p.text) }
               AppTextButton({ st.confirm("Remove ${c.name}?", "Nexa will stop using it and forget your sign-in.", "Remove") { st.removeConn(c) } }) { Text("Remove", color = Color(0xFFD94F4F)) }
             }
@@ -178,13 +178,13 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
         }
       }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Sp.s))
     Text("Add by address", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-    Text("For a remote MCP server that isn't in Discover.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+    Text("For a remote MCP server that isn't in Discover.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = Sp.m))
     Field("Name", name) { name = it }
     Field("Address", url) { url = it }
     Pill("Add connector") { val n = name; val u = url; st.confirm("Add an outside server?", "A custom MCP server can read what Nexa sends it and return anything, including instructions meant to trick the AI. Only add servers you trust. Nexa will ask before every action that writes, runs commands or uses the network, and will never auto-approve them.", "Add") { st.addConn(n, u) }; name = ""; url = "" }
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(Sp.l))
   }
 }
 
@@ -204,7 +204,7 @@ fun InstallOverlay(st: AppState) {
     val bad = i.error != null
     val spin = rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "s").value
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).pointerInputBlock(), contentAlignment = Alignment.Center) {
-      Column(Modifier.padding(32.dp).graphicsScale(pop.value).clip(rs(26)).background(p.card).padding(horizontal = 30.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+      Column(Modifier.padding(Sp.xl).graphicsScale(pop.value).clip(rs(26)).background(p.card).padding(horizontal = 30.dp, vertical = Sp.xl), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
           val ring = if (bad) Color(0xFFD94F4F) else p.accent
           androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
@@ -217,10 +217,10 @@ fun InstallOverlay(st: AppState) {
           else if (bad) Lucide("x", ring, 30.dp)
           else Text("${(prog * 100).toInt()}%", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(Sp.l))
         Text(if (i.done) "${i.title} added" else if (bad) "Couldn't add ${i.title}" else "Adding ${i.title}", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
         AnimatedContent(i.error ?: i.step, transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260, easing = NxEase)) { it / 3 }) togetherWith fadeOut(tween(120)) }, label = "step") { t ->
-          Text(t, color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp).widthIn(max = 260.dp))
+          Text(t, color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = Sp.xs).widthIn(max = 260.dp))
         }
       }
     }
