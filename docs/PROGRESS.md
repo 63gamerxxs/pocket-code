@@ -206,3 +206,12 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - COMPLETED: Legal.kt folder paragraph.
 - VERIFIED: nothing yet. CI compile only. Nothing run on a device.
 - NEXT: device test of picker, diff, tile, widget.
+
+## Batch 8 (Dec 17)
+- COMPLETED: charcoal monochrome theme (121212/1E1E1E/252525/2D2D2D, text E0E0E0), rounded inputs and pill buttons, thin icons (1.5), 48dp controls.
+- COMPLETED: PlugCmd.kt. claude plugin install x@market, /plugin install, /plugin marketplace add owner/repo. Reads .claude-plugin/marketplace.json via GitHub, installs through installRepo. Runs nothing.
+- COMPLETED: Select all and project selection in the drawer, delete confirm. Browser tool asks before submitting forms or pressing buy/send/delete style buttons.
+- COMPLETED: Words.kt define_word tool (dictionaryapi.dev then Wiktionary, cached on phone). Mind.GUIDE rule: never invent, look up, say what was tried. Nbt.kt: schem, schematic, litematic, nbt summary in file preview.
+- COMPLETED: Legal.kt accuracy, words, plugin commands, forms, formats paragraphs.
+- NOT DONE: Claude mods (format unknown here; mods run in Claude Code, not importable without a spec), diff for workspace writes, tree view for shared folders, text-size animation, 3D schematic viewer, internet preview fallback beyond hex/summary, queue for several installs at once.
+- VERIFIED: CI compile only. Nothing run on a device.

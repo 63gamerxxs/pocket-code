@@ -9,7 +9,7 @@ object Sniff {
     "yml" to "YAML settings (plain text)", "yaml" to "YAML settings (plain text)", "toml" to "TOML settings (plain text)", "ini" to "INI settings (plain text)",
     "conf" to "Config file (plain text)", "cfg" to "Config file (plain text)", "properties" to "Java properties (plain text)", "log" to "Log file (plain text)",
     "env" to "Environment variables (plain text; may hold secrets)", "lock" to "Dependency lock file (plain text)", "mcmeta" to "Minecraft pack metadata (JSON)",
-    "nbt" to "Minecraft NBT data (usually gzip compressed)", "dat" to "Data file; in Minecraft this is NBT (usually gzip compressed)", "mca" to "Minecraft region file", "mcr" to "Minecraft region file",
+    "schem" to "Minecraft schematic (Sponge format, gzip NBT)", "schematic" to "Minecraft schematic (legacy MCEdit format, gzip NBT)", "litematic" to "Minecraft Litematica schematic (gzip NBT)", "nbt" to "Minecraft NBT data (usually gzip compressed)", "dat" to "Data file; in Minecraft this is NBT (usually gzip compressed)", "mca" to "Minecraft region file", "mcr" to "Minecraft region file",
     "sparkprofile" to "Spark profiler report from the Minecraft spark plugin. Binary data (not plain text). It is normally opened with the spark viewer at spark.lucko.me",
     "sparkheap" to "Spark heap summary from the Minecraft spark plugin (binary)", "sparkhealth" to "Spark health report from the Minecraft spark plugin (binary)",
     "hprof" to "Java heap dump", "sqlite" to "SQLite database", "sqlite3" to "SQLite database", "db" to "Database file (often SQLite)", "wasm" to "WebAssembly module",

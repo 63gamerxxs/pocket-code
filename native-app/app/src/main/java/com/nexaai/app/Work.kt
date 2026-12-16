@@ -57,7 +57,7 @@ object Work {
 
   // ---- tools the AI can use in code mode
   @Volatile var mediaStore: Store? = null
-  val toolNames = setOf("learn", "preview_page", "audio_info", "publish_site", "file_info", "files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_media", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image", "github", "list_extensions", "install_extension", "project_board", "exit_plan_mode")
+  val toolNames = setOf("define_word", "learn", "preview_page", "audio_info", "publish_site", "file_info", "files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_media", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image", "github", "list_extensions", "install_extension", "project_board", "exit_plan_mode")
 
   /** Tools that produce a file; the person gets a card for each. */
   val writers = setOf("make_media", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
@@ -72,6 +72,7 @@ object Work {
       .put(fn("plan_tasks", "Write down everything the person asked for as a short checklist (3 to 8 items, plain words). Call it first when a request has several parts or needs several steps. Then call task_done as each item is finished.", JSONObject().put("tasks", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "The tasks, in order")), listOf("tasks")))
       .put(fn("task_done", "Tick off one task on the checklist you wrote with plan_tasks.", JSONObject().put("number", JSONObject().put("type", "integer").put("description", "Task number, starting at 1")), listOf("number")))
       .put(fn("run_team", "Send the finished work to a team of 7 reviewers who work at the same time: Designer, Commenter, Reviewer, Gap checker (what is missing), Bug checker (what is wrong), Tester and Security checker. Use it after you create or change code or files, then apply the fixes that matter. Give the goal and the workspace files to check.", JSONObject().put("goal", s("What the work is supposed to do")).put("files", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "Workspace file paths to check, at most 8")), listOf("goal", "files")))
+      .put(fn("define_word", "Look up what a word, slang term or tech term means in real dictionaries (never guess). Remembers it for next time.", JSONObject().put("word", s("The word or short phrase")), listOf("word")))
       .put(fn("learn", "Learn a topic from real sources before you answer or build. Give the topic (and the language if it is about code). It opens the best matching page from sites such as programiz.com, geeksforgeeks.org, learnxinyminutes.com, w3schools.com, devdocs.io, developer.mozilla.org, roadmap.sh and official docs, and lists more pages to open with web_fetch. Works for hardware and other tech too.", JSONObject().put("topic", s("What to learn, for example flexbox, pointers, motherboard VRM, SQL joins")).put("language", s("Programming language or field, optional")), listOf("topic")))
       .put(fn("preview_page", "Look at a web page you made: opens an HTML file from the workspace in a hidden browser, waits for it to run and returns a measured report: layout size, headings, controls and their positions, overflow, broken images, font sizes, visible text and every console error. Use it after building any page, game or web app, rate the result against what was asked, and fix what the report shows.", JSONObject().put("path", s("Path of the .html file in the workspace")), listOf("path")))
       .put(fn("audio_info", "Listen to a sound or video file you made: returns its length, type, loudness, how much of it is silent, and warns about clipping, silence or a broken file. Exact for WAV; other formats return length and type.", JSONObject().put("path", s("Path of the audio or video file in the workspace")), listOf("path")))
@@ -119,6 +120,7 @@ object Work {
 
   /** What the person will be asked to approve, in plain words. */
   fun describe(name: String, a: JSONObject) = when (name) {
+    "define_word" -> "Look up: ${a.optString("word").take(40)}"
     "learn" -> "Learn: ${a.optString("topic").take(60)}"
     "preview_page" -> "Preview ${a.optString("path").takeLast(60)}"
     "audio_info" -> "Listen to ${a.optString("path").takeLast(60)}"
@@ -160,6 +162,7 @@ object Work {
 
   fun call(name: String, a: JSONObject): String = try {
     when (name) {
+      "define_word" -> Words.define(Holder.s!!.store, a.optString("word"))
       "learn" -> Mind.learn(a.optString("topic"), a.optString("language"))
       "preview_page" -> { val f = resolve(a.optString("path"), root); if (f == null || !f.isFile) "No such file in the workspace." else AgentBrowser.testPage(f) }
       "audio_info" -> { val f = resolve(a.optString("path"), root); if (f == null) "That path is outside the workspace." else Hear.inspect(f) }

@@ -89,6 +89,7 @@ class AppState(val store: Store, private val app: Context) {
   /** Takes anything a person would paste to install a tool (npx, npm, uv, pip, a GitHub name or a link), finds the package and its source repository, and adds it. */
   fun addCommand(input: String) {
     val t = input.trim(); if (t.isEmpty()) return
+    PlugCmd.match(t)?.let { installPluginCmd(it); return }
     val gh = Regex("(?:https?://github\\.com/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?/?").matchEntire(t)
     if (gh != null && !t.startsWith("@")) { installRepo(gh.groupValues[1], gh.groupValues[2], "", gh.groupValues[2]); return }
     if (t.startsWith("https://")) { val h = t.substringAfter("://").substringBefore('/'); addConn(h, t, h); return }
@@ -652,6 +653,18 @@ class AppState(val store: Store, private val app: Context) {
     upSkill(Skill(slug(name), name.trim(), "", body.trim()))
   }
   /** Installs the skills in a repository folder. If the folder also has script files, asks first and says they never run. */
+  /** claude plugin install x@market, /plugin marketplace add owner/repo */
+  fun installPluginCmd(m: MatchResult) {
+    val verb = m.groupValues[1].lowercase().replace(Regex("\\s+"), " "); val arg = m.groupValues[2]
+    notice = "Looking up $arg"
+    scope.launch {
+      if (verb == "marketplace add") { notice = withContext(Dispatchers.IO) { PlugCmd.addMarket(store, arg) }; return@launch }
+      val r = withContext(Dispatchers.IO) { PlugCmd.resolve(store, arg) }
+      if (r.err != null) { notice = r.err; return@launch }
+      installRepo(r.owner, r.repo, r.root, r.name)
+    }
+  }
+
   fun installRepo(owner: String, repo: String, root: String, name: String) {
     if (install != null) return
     val ins = Install(name); install = ins; ins.step = "Reading $owner/$repo"; ins.progress = 0.08f
@@ -1028,7 +1041,7 @@ class AppState(val store: Store, private val app: Context) {
         else -> ""
       }
     }
-    if (Regex("(?i)^\\s*(npx|npm\\s+(i|install)|pnpm\\s+(add|dlx)|uvx?\\s+(tool\\s+install|run)?|pip3?\\s+install|pipx\\s+install|bunx)\\s+\\S+").containsMatchIn(text.lines().first())) addCommand(text.lines().first())
+    if (Regex("(?i)^\\s*(npx|/?(claude\\s+)?plugins?\\s+(install|add|marketplace\\s+add)|npm\\s+(i|install)|pnpm\\s+(add|dlx)|uvx?\\s+(tool\\s+install|run)?|pip3?\\s+install|pipx\\s+install|bunx)\\s+\\S+").containsMatchIn(text.lines().first())) addCommand(text.lines().first())
     editBackup = null
     if (!incognito) store.sent = store.sent + 1
     val imgs = files.filter { it.dataUrl != null }
@@ -1212,6 +1225,16 @@ class AppState(val store: Store, private val app: Context) {
                 if (nobodyHere()) noticeNo = true else {
                   val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Before Nexa browses: the text of web pages it opens goes to the AI provider you chose, so it can answer. Pages behind a login, a CAPTCHA or a paywall are never opened. Continue?", listOf("Continue", "Not now"), false, d); try { d.await() } finally { choice = null } }
                   if (r != null && r.startsWith("Continue")) setFlag("ack_web", true) else noticeNo = true
+                }
+              }
+              if (!noticeNo && call.name == "browser") {
+                val act = args.optString("action"); val what = args.optString("text") + " " + args.optString("selector")
+                val risky = (act == "type" && args.optBoolean("submit")) || (act == "click" && Regex("(?i)(submit|pay|buy|purchase|order|checkout|place|confirm|send|delete|remove|sign ?up|register|subscribe|agree|accept|donate)").containsMatchIn(what))
+                if (risky) {
+                  if (nobodyHere()) noticeNo = true else {
+                    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Nexa wants to " + (if (act == "type") "type into a field and submit a form" else "click \"" + args.optString("text").take(40).ifBlank { args.optString("selector").take(40) } + "\"") + " on a web page. This may send information or confirm something. Allow it?", listOf("Allow", "Do not allow"), false, d); try { d.await() } finally { choice = null } }
+                    if (r == null || !r.startsWith("Allow")) noticeNo = true
+                  }
                 }
               }
               var ok = (!askOn && call.name != "publish_site") || !Work.needsApproval(call.name) || (call.name in localAllowed && call.name != "publish_site")

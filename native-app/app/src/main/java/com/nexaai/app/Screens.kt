@@ -254,6 +254,7 @@ fun Home(st: AppState) {
   val scope = rememberCoroutineScope()
   var selecting by remember { mutableStateOf(false) }
   val picked = remember { mutableStateListOf<String>() }
+  val pickedP = remember { mutableStateListOf<String>() }
   SideEffect { Browse.openBrowser = { st.openWin(Win("browser", "browser", "Browser", "globe")) } }
   var screen by remember { mutableStateOf(0) }
   var settingsTab by remember { mutableStateOf(0) }
@@ -273,7 +274,7 @@ fun Home(st: AppState) {
     when {
       st.wins.isNotEmpty() -> st.wins.last().id.let { id -> if (id !in st.closing) st.closing.add(id) }
       drawer.isOpen -> scope.launch { drawer.close() }
-      selecting -> { selecting = false; picked.clear() }
+      selecting -> { selecting = false; picked.clear(); pickedP.clear() }
       else -> screen = 0
     }
   }
@@ -292,8 +293,8 @@ fun Home(st: AppState) {
           var open by remember(pr.id) { mutableStateOf(false) }
           val inside = st.chats.filter { it.project == pr.id }
           Column(Modifier.fillMaxWidth().animateContentSize(tween(360, easing = NxEase))) {
-            Row(Modifier.fillMaxWidth().clip(rs(14)).pressable { open = !open }.padding(start = Sp.m, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-              Lucide("folder", p.muted, 18.dp); Spacer(Modifier.width(Sp.m))
+            Row(Modifier.fillMaxWidth().clip(rs(14)).background(if (pr.id in pickedP) p.recess else androidx.compose.ui.graphics.Color.Transparent).pressableLong({ selecting = true; if (pr.id !in pickedP) pickedP.add(pr.id) }) { if (selecting) { if (pr.id in pickedP) pickedP.remove(pr.id) else pickedP.add(pr.id) } else open = !open }.padding(start = Sp.m, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+              Lucide(if (selecting && pr.id in pickedP) "check" else "folder", if (pr.id in pickedP) p.text else p.muted, 18.dp); Spacer(Modifier.width(Sp.m))
               Text(pr.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
               var pmenu by remember { mutableStateOf(false) }
               Box {
@@ -329,10 +330,12 @@ fun Home(st: AppState) {
           }
         }
         androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.expandVertically(tween(320, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(200, easing = NxEase)) + androidx.compose.animation.shrinkVertically(tween(280, easing = NxEase))) { Row(Modifier.fillMaxWidth().padding(top = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, p.text, 0.12f)).pressable { selecting = false; picked.clear() }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(DangerRed.copy(alpha = if (picked.isEmpty()) 0.3f else 1f)).pressable {
-            if (picked.isNotEmpty()) { val ids = picked.toList(); st.deleteMany(ids); selecting = false; picked.clear()  }
-          }, contentAlignment = Alignment.Center) { Text("Delete" + if (picked.isEmpty()) "" else " (" + picked.size + ")", color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, p.text, 0.12f)).pressable { val all = shown.map { it.id } + st.chats.filter { st.projectOf(it) != null }.map { it.id }; if (picked.size >= all.distinct().size && pickedP.size >= st.projects.size) { picked.clear(); pickedP.clear() } else { picked.clear(); picked.addAll(all.distinct()); pickedP.clear(); pickedP.addAll(st.projects.map { it.id }) } }, contentAlignment = Alignment.Center) { Text("All", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+          Spacer(Modifier.width(Sp.s))
+          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, p.text, 0.12f)).pressable { selecting = false; picked.clear(); pickedP.clear() }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(DangerRed.copy(alpha = if (picked.isEmpty() && pickedP.isEmpty()) 0.3f else 1f)).pressable {
+            if (picked.isNotEmpty() || pickedP.isNotEmpty()) { val ids = picked.toList(); val pids = pickedP.toList(); st.confirm("Delete selected?", "" + ids.size + " chat(s) and " + pids.size + " project(s) are removed. Chats inside a project stay.", "Delete") { st.deleteMany(ids); st.projects.filter { it.id in pids }.forEach { st.deleteProject(it) } }; selecting = false; picked.clear(); pickedP.clear() }
+          }, contentAlignment = Alignment.Center) { Text("Delete" + if (picked.isEmpty() && pickedP.isEmpty()) "" else " (" + (picked.size + pickedP.size) + ")", color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
         } }
         Spacer(Modifier.height(Sp.s))
         Row(Modifier.fillMaxWidth().height(52.dp).clip(rs(40)).background(p.accent).pressable { st.newChat(); screen = 0; scope.launch { drawer.close() } }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
