@@ -197,3 +197,12 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Nested helpers: a helper may delegate up to 3 sub-helpers, one level, 14 helpers per swarm.
 - Memory graph fix: Android app folder is a symlink (/data/user/0 -> /data/data); the MCP host guard now allows both forms and still denies symlink escapes. Stop errors now carry the reason.
 - Not done yet: padding sweep of every screen, status pills in the API key list, files and models screens.
+
+## Batch 7 (Dec 16)
+- COMPLETED: card-number masking (Luhn), 1.5 s gap between page loads, stop at login/CAPTCHA/code/paywall pages (Web.kt).
+- COMPLETED: Folders.kt. Shared folders via ACTION_OPEN_DOCUMENT_TREE (up to 6, persisted grants). Tools folders_list, folders_read, folders_write. Secret files refused, secret-looking content refused, no deletes. Every write shows a diff (DiffDialog) and needs Approve. Off in unattended runs.
+- COMPLETED: first-use notices. Folders (before the picker) and web (before first browse, via ChoiceReq).
+- COMPLETED: Quick.kt. Quick Settings tile and home widget open a new chat with the composer focused.
+- COMPLETED: Legal.kt folder paragraph.
+- VERIFIED: nothing yet. CI compile only. Nothing run on a device.
+- NEXT: device test of picker, diff, tile, widget.

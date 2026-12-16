@@ -123,6 +123,7 @@ fun BehaviorTab(st: AppState) {
   Spacer(Modifier.height(Sp.l))
   var rules by remember { mutableStateOf(st.store.str("rules")) }
   var hooks by remember { mutableStateOf(st.store.str("hooks")) }
+  FoldersSection(st)
   ScheduledSection(st)
   Spacer(Modifier.height(Sp.l))
   Text("Permission rules", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)

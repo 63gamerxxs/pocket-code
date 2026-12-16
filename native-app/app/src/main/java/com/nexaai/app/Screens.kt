@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
@@ -98,6 +99,7 @@ fun Root(st: AppState) {
     if (st.ghDialog) androidx.compose.ui.window.Dialog({ st.ghCancel() }) { Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp)) { GithubPanel(st, false) } }
     ChoiceDialog(st)
     LinkDialog(st)
+    DiffDialog(st)
     st.ask?.let { a ->
       androidx.compose.ui.window.Dialog({ st.answer(2) }) {
         Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp)) {
@@ -515,6 +517,8 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val btnBg = p.recess
     var focused by remember { mutableStateOf(false) }
     val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
+    val quickFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(st.quickSeq) { if (st.quickSeq > 0) { kotlinx.coroutines.delay(350); try { quickFocus.requestFocus() } catch (_: Exception) {} } }
     val expanded = focused
     androidx.activity.compose.BackHandler(enabled = focused) { focusMgr.clearFocus() }
     // The box goes back to its small size when the keyboard closes.
@@ -529,7 +533,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = Sp.l, bottom = Sp.l), contentAlignment = Alignment.CenterStart) {
           if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = Sp.s))
-          BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = Sp.s).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
+          BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = Sp.s).focusRequester(quickFocus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
         }
         Spacer(Modifier.height(rowGap))

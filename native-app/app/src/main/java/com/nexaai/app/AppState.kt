@@ -182,6 +182,11 @@ class AppState(val store: Store, private val app: Context) {
   val activity: String? get() = curRun?.activity
   var ask by mutableStateOf<AskReq?>(null)
   var choice by mutableStateOf<ChoiceReq?>(null)
+  /** File change waiting for Approve or Reject. */
+  var diff by mutableStateOf<DiffReq?>(null)
+  /** Bumped when the quick tile or widget opens the app, so the composer takes focus. */
+  var quickSeq by mutableStateOf(0)
+  fun quickAsk() { newChat(); quickSeq++ }
   /** Link waiting for the person's confirmation before it leaves the app or opens a page. */
   var linkAsk by mutableStateOf<String?>(null)
   fun hostOf(url: String): String = try { Uri.parse(url).host.orEmpty().lowercase() } catch (e: Exception) { "" }
@@ -1065,6 +1070,7 @@ class AppState(val store: Store, private val app: Context) {
         if (!flag("publish")) addAll(listOf("publish_site", "github"))
       }
       for (i in 0 until lt.length()) { val o = lt.get(i); val n = (o as? JSONObject)?.optJSONObject("function")?.optString("name").orEmpty(); if (n !in off) tools.put(o) }
+      if (!unat) Folders.defs(store).forEach { tools.put(it) }
     }
     rn.job = scope.launch(if (unat) Unattended() else kotlin.coroutines.EmptyCoroutineContext) {
       val sb = StringBuilder()
@@ -1180,15 +1186,41 @@ class AppState(val store: Store, private val app: Context) {
               }
               rn.trace[ti] = Step("tool", Work.describe(call.name, args), (args.toString().take(400) + "\n\n" + result).take(1500), "ok"); syncTrace(rn)
             }
+            else if (call.name in Folders.names) {
+              val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
+              val desc = Folders.describe(call.name, args)
+              rn.activity = desc; val ti = rn.trace.size; rn.trace.add(Step("tool", desc, "", "run")); syncTrace(rn)
+              result = if (nobodyHere()) "Nobody is here. Folder tools are off while nobody can approve." else try { when (call.name) {
+                "folders_list" -> withContext(Dispatchers.IO) { Folders.list(app, store, args) }
+                "folders_read" -> withContext(Dispatchers.IO) { Folders.read(app, store, args) }
+                else -> {
+                  val w = withContext(Dispatchers.IO) { Folders.prepare(app, store, args) }
+                  if (w.error != null || w.req == null) w.error ?: "Nothing to write." else {
+                    if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa wants to change a file", w.rel.takeLast(80))
+                    rn.activity = "Waiting for your approval"
+                    val okd = dialogLock.withLock { diff = w.req; try { w.req.answer.await() } finally { diff = null } }
+                    if (okd) withContext(Dispatchers.IO) { Folders.commit(app, w) } else "The person rejected this change. Do not retry it unchanged. Ask what to change."
+                  }
+                }
+              } } catch (e: CancellationException) { throw e } catch (e: Exception) { "Failed: ${e.message}" }
+              rn.trace[ti] = Step("tool", desc, result.take(1200), if (result.startsWith("Failed")) "err" else "ok"); syncTrace(rn)
+            }
             else if (call.name in Work.toolNames) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
+              var noticeNo = false
+              if (call.name in setOf("browser", "web_fetch", "web_search") && !flag("ack_web", false)) {
+                if (nobodyHere()) noticeNo = true else {
+                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Before Nexa browses: the text of web pages it opens goes to the AI provider you chose, so it can answer. Pages behind a login, a CAPTCHA or a paywall are never opened. Continue?", listOf("Continue", "Not now"), false, d); try { d.await() } finally { choice = null } }
+                  if (r != null && r.startsWith("Continue")) setFlag("ack_web", true) else noticeNo = true
+                }
+              }
               var ok = (!askOn && call.name != "publish_site") || !Work.needsApproval(call.name) || (call.name in localAllowed && call.name != "publish_site")
               var hookStop: String? = null
               val rule = Rules.decide(store.str("rules"), call.name, args)
               if (rule?.first == "allow" && Work.needsApproval(call.name) && call.name != "publish_site") ok = true
               if (rule?.first == "ask") ok = false
               if (!ok && !nobodyHere()) dialogLock.withLock { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
-              if (!ok) result = "The user did not allow this action."
+              if (!ok || noticeNo) result = "The user did not allow this action."
               else { rn.activity = Work.describe(call.name, args); val ti = rn.trace.size; rn.trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(rn); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
               val blocked = if (rule?.first == "deny") "Rule: blocked by your rule \"${rule.second}\". Do not try another way around it. Tell the person." else if (flag("plan", false) && !rn.planOk && (call.name in Work.writers || call.name == "shell_run" || call.name == "publish_site")) "Plan mode is on. Do not change anything yet. Read what you need, write the plan, call exit_plan_mode with it and wait for approval." else if (call.name in Work.writers && pidOf(rn).isNotEmpty()) claimedByOther(pidOf(rn), chatTitle(rn), Work.outPath(args)) else null
               if (blocked == null) { val hb = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Hooks.run(store.str("hooks"), "before", call.name, Work.root) } }; if (hb.second) hookStop = "A before-hook failed, so the action did not run:\n" + hb.first }

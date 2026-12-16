@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
   private fun handle(i: Intent?) {
+    if (i?.action == QuickTile.ACTION) { st.quickAsk(); i.action = null; return }
     val u = i?.data ?: return
     if (u.scheme == "nexaai" && (u.host == "oauth" || u.query?.contains("code=") == true)) st.onRedirect(u)
   }
