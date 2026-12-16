@@ -33,7 +33,7 @@ Assistant and screen text
 If you choose Nexa as your phone's digital assistant, holding the home button or using your phone's assistant gesture opens Nexa over the current app. When it opens, Android can hand Nexa the text shown on your screen if your phone's Use text from screen setting is on and Share screen text is on in Nexa. That text is used only to answer your request and is sent to your AI provider with your message. Password fields are skipped and known secrets are removed. Nexa does not read your screen at any other time, does not store it, and does not use it for anything else. Nexa does not use Android's Accessibility service and does not draw over other apps. You can change the default assistant or turn off Share screen text at any time.
 
 Notifications and background work
-Notifications tell you when Nexa finishes, has a question or finished researching. A foreground service keeps Nexa working while you use other apps and shows a notification while it does. Phone actions such as alarms, timers, dialling, drafting a message, maps and settings pages open other apps for you to confirm. Nexa does not read your contacts, messages, call history or location, and does not send messages or make calls by itself.
+Notifications tell you when Nexa finishes, has a question or finished researching. A foreground service keeps Nexa working while you use other apps and shows a notification while it does. If you approve scheduled tasks, Nexa wakes at the times you set, even when the app is closed, and uses your internet and AI quota to do the job you wrote. You can turn this off at any time and every task stops. Phone actions such as alarms, timers, dialling, drafting a message, maps and settings pages open other apps for you to confirm. Nexa does not read your contacts, messages, call history or location, and does not send messages or make calls by itself.
 
 Children
 Nexa is not for children under 13 and does not knowingly collect information from them. Where the law of your country sets a higher minimum age, you must be at least that age. If you think a child is using Nexa, contact us and uninstall the app.
@@ -149,7 +149,7 @@ Age
 You must be at least 13, or older if your country sets a higher age. If you are under the age of majority where you live, use Nexa with a parent or guardian's permission.
 
 Your data and choices
-Your chats, files and settings stay on your phone. You can export or delete them in Settings at any time. See the Privacy Policy for what leaves your phone and why.
+Your chats, files and settings are saved on your phone. You can export or delete them in Settings at any time. Messages you send are processed by the AI provider you choose, so that part leaves your phone. See the Privacy Policy for what leaves your phone and why.
 
 Safety
 Nexa is not an emergency service and cannot call for help. In an emergency, contact your local emergency number. Nexa can be wrong about health, legal, money and safety topics. For these, speak to a qualified person.
@@ -257,7 +257,7 @@ The full licence text of each component is available from the project pages abov
 
 
 const val RDP = """Why this page exists
-Nexa runs on your phone and keeps your data there. If you find a way to break that, to get around the safeguards, or to read something you should not be able to, we want to hear about it first so it can be fixed before it hurts anyone.
+Nexa runs on your phone and saves your data there. No app can promise perfect security. If you find a way to break that, to get around the safeguards, or to read something you should not be able to, we want to hear about it first so it can be fixed before it hurts anyone.
 
 How to report
 Write to 63gamerxd@gmail.com with a short title, what you found, the steps to repeat it, the app version and the phone model. Do not include other people's personal data. Do not send provider keys, tokens or passwords.
