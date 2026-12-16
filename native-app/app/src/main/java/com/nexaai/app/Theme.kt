@@ -31,8 +31,8 @@ val LocalPal = compositionLocalOf { palFor(false, 0) }
 @Composable
 fun rs(base: Int): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(nexaRadius(base).dp)
 
-/** Corners follow the Fibonacci steps 8, 13, 21. Anything 40 or more stays a full circle or pill. */
-fun nexaRadius(base: Int): Int = when { base >= 40 -> base; base >= 22 -> 21; base >= 14 -> 13; base >= 9 -> 13; else -> 8 }
+/** Corners follow the Fibonacci steps 8, 13, 21. Only 48 and up stays a full circle (avatars, round icon buttons). Buttons and chips are 13dp rounded rectangles, not pills. */
+fun nexaRadius(base: Int): Int = when { base >= 48 -> base; base >= 40 -> 13; base >= 22 -> 21; base >= 14 -> 13; base >= 9 -> 13; else -> 8 }
 
 /** Blends two colours in OKLab, so gradients stay clean in the middle instead of going grey. */
 fun oklabMix(a: Color, b: Color, t: Float): Color {

@@ -512,7 +512,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
     }
     val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-    val inputBg = p.recess.copy(alpha = 0.6f)
+    val inputBg = p.recess
     val btnBg = p.recess
     var focused by remember { mutableStateOf(false) }
     val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
@@ -526,7 +526,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 104.dp, spring(0.8f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 58.dp else 0.dp, spring(0.8f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).shadow(if (p.dark) 0.dp else 8.dp, androidx.compose.foundation.shape.RoundedCornerShape(32.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).background(inputBg).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).shadow(if (p.dark) 0.dp else 8.dp, androidx.compose.foundation.shape.RoundedCornerShape(21.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(21.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(21.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = 16.dp, bottom = 16.dp), contentAlignment = Alignment.CenterStart) {
           if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = 10.dp))
@@ -636,7 +636,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
         atts.forEach { (n, t) -> AttachmentCard(n, t) }
       }
       var umenu by remember { mutableStateOf(false) }
-      if (body.isNotEmpty()) Box { Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.surface).pressableLong({ umenu = true }) { }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+      if (body.isNotEmpty()) Box { Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.card).border(1.dp, p.line, shape).pressableLong({ umenu = true }) { }.padding(horizontal = Sp.l, vertical = Sp.m)) {
         Text(body, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = 8.dp))
       }

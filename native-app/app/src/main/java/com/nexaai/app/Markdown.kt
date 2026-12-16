@@ -175,16 +175,20 @@ fun CodeBlock(lang: String, code: String) {
   val shown = if (cut) all.take(50).joinToString("\n") else code.trimEnd()
   val tone = if (p.dark) Color.White else Color.Black
   val maximize = { open(Doc(if (isHtml) "Preview" else "code.$ext", if (isHtml) "html" else "text", code, null, null, ext)) }
-  Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(rs(20)).background(p.recess)) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(lang.ifEmpty { "code" } + "  ·  " + all.size + (if (all.size == 1) " line" else " lines"), color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-      Box(Modifier.size(40.dp).clip(rs(40)).pressable { clip.setText(AnnotatedString(code)); Holder.s?.notice = "Code copied" }, contentAlignment = Alignment.Center) { Lucide("copy", p.muted, 18.dp) }
-      Box(Modifier.size(40.dp).clip(rs(40)).pressable(maximize), contentAlignment = Alignment.Center) { Lucide("maximize", p.muted, 18.dp) }
+  // Code always sits on a recessed dark surface, in light and in dark mode.
+  val codeBg = Color(0xFF090C10); val codeLine = Color(0xFF30363D); val codeText = Color(0xFFE6EDF3); val codeMuted = Color(0xFF8B949E)
+  val shapeC = rs(21)
+  Column(Modifier.fillMaxWidth().padding(vertical = Sp.xs).clip(shapeC).background(codeBg).border(1.dp, codeLine, shapeC)) {
+    Row(Modifier.fillMaxWidth().padding(start = Sp.m, end = Sp.xs, top = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+      Text(lang.ifEmpty { "code" }, color = codeMuted, style = Type.caption, modifier = Modifier.clip(rs(8)).border(1.dp, codeLine, rs(8)).padding(horizontal = Sp.s, vertical = 2.dp))
+      Spacer(Modifier.width(Sp.s)); Text(all.size.toString() + (if (all.size == 1) " line" else " lines"), color = codeMuted, style = Type.caption, modifier = Modifier.weight(1f))
+      Box(Modifier.size(44.dp).clip(rs(40)).pressable { clip.setText(AnnotatedString(code)); Holder.s?.notice = "Code copied" }, contentAlignment = Alignment.Center) { Lucide("copy", codeMuted, 18.dp) }
+      Box(Modifier.size(44.dp).clip(rs(40)).pressable(maximize), contentAlignment = Alignment.Center) { Lucide("maximize", codeMuted, 18.dp) }
     }
-    Column(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-      Text(highlightCode(shown, l, p.dark), fontSize = 13.sp, lineHeight = 19.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = p.text, softWrap = false)
+    Column(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = Sp.m, end = Sp.m, bottom = Sp.m)) {
+      Text(highlightCode(shown, l, true), fontSize = 13.sp, lineHeight = 19.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = codeText, softWrap = false)
     }
-    if (cut) Text("${all.size - 50} more lines. Open to see everything.", color = p.muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().pressable(maximize).padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+    if (cut) Text("${all.size - 50} more lines. Open to see everything.", color = codeMuted, style = Type.caption, modifier = Modifier.fillMaxWidth().pressable(maximize).padding(start = Sp.m, end = Sp.m, bottom = Sp.m))
   }
 }
 
