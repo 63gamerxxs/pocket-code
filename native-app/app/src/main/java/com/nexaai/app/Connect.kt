@@ -5,7 +5,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -172,8 +171,8 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
               }
             } else Text("Sign in to see what ${c.name} can do.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
             Row(Modifier.padding(top = 4.dp)) {
-              TextButton({ st.connect(c.id, null) }, contentPadding = PaddingValues(end = 16.dp)) { Text(if (on) "Sign in again" else "Sign in", color = p.text) }
-              TextButton({ st.confirm("Remove ${c.name}?", "Nexa will stop using it and forget your sign-in.", "Remove") { st.removeConn(c) } }) { Text("Remove", color = Color(0xFFD94F4F)) }
+              AppTextButton({ st.connect(c.id, null) }, contentPadding = PaddingValues(end = 16.dp)) { Text(if (on) "Sign in again" else "Sign in", color = p.text) }
+              AppTextButton({ st.confirm("Remove ${c.name}?", "Nexa will stop using it and forget your sign-in.", "Remove") { st.removeConn(c) } }) { Text("Remove", color = Color(0xFFD94F4F)) }
             }
           }
         }

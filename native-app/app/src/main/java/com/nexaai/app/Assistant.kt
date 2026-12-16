@@ -314,11 +314,11 @@ fun AssistantSettings(st: AppState) {
   @Composable fun sw(title: String, sub: String, on: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title, color = p.text, fontSize = 16.sp); Text(sub, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
-      Switch(on, change, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+      AppToggle(on, change)
     }
   }
   Column(Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.8f).dp).verticalScroll(rememberScrollState())) {
-    Box(Modifier.size(52.dp).clip(rs(18)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)), contentAlignment = Alignment.Center) { Lucide("mic", p.text, 28.dp) }
+    Box(Modifier.size(52.dp).clip(rs(18)).background(p.recess), contentAlignment = Alignment.Center) { Lucide("mic", p.text, 28.dp) }
     Spacer(Modifier.height(14.dp))
     Text("Assistant", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     Text("Hold the home button (or your phone's assistant gesture) and Nexa slides up over any app, like Google Assistant or Siri. Talk or type. Nexa can search, research, make files, set alarms and timers, open apps, and see your screen if you allow it.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
@@ -337,6 +337,6 @@ fun AssistantSettings(st: AppState) {
       Column(Modifier.weight(1f)) { Text("Microphone", color = p.text, fontSize = 16.sp); Text(if (micOk) "Allowed" else "Not allowed", color = p.muted, fontSize = 12.sp) }
       Text(if (micOk) "Manage" else "Allow", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { if (micOk) { try { ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } } else mic.launch(android.Manifest.permission.RECORD_AUDIO) }.padding(horizontal = 16.dp, vertical = 9.dp))
     }
-    TextButton({ st.assistDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }
+    AppTextButton({ st.assistDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }
   }
 }

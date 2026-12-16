@@ -42,7 +42,16 @@ class MainActivity : ComponentActivity() {
     handle(intent)
   }
 
-  override fun onStart() { super.onStart(); AppFlags.fg = true; }
+  override fun onStart() { super.onStart(); AppFlags.fg = true; checkSched() }
+  /** Every time the app opens: confirm the background-task approvals still hold, and put the alarms back. If one fails, everything is switched off and the person is asked again. */
+  private fun checkSched() {
+    try {
+      val s = Store(applicationContext)
+      if (Sched.load(s).none { it.on }) return
+      val bad = Sched.load(s).firstNotNullOfOrNull { t -> if (t.on) Sched.gate(applicationContext, s, t) else null }
+      if (bad != null) Sched.shutOff(applicationContext, s, bad) else Sched.arm(applicationContext, s)
+    } catch (_: Exception) {}
+  }
   override fun onStop() { super.onStop(); AppFlags.fg = false }
 
   override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }

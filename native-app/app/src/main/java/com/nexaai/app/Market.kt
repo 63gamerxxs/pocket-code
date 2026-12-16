@@ -145,38 +145,29 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
   var items by remember { mutableStateOf<List<DItem>>(emptyList()) }
   var loading by remember { mutableStateOf(true) }
   var err by remember { mutableStateOf<String?>(null) }
-  var cat by remember { mutableStateOf("All") }
   var shownN by remember { mutableStateOf(30) }
   var openP by remember { mutableStateOf<String?>(null) }
   var custom by remember { mutableStateOf("") }
-  val cats = listOf("All", "Popular", "Developer", "Productivity", "Design", "Data", "Communication", "Finance", "Search", "Custom")
-  val kw = mapOf("Developer" to listOf("git", "code", "dev", "api", "sdk", "database", "sql", "deploy", "cloud", "test", "docker", "lint"), "Productivity" to listOf("notion", "calendar", "task", "todo", "docs", "note", "project", "asana", "linear", "jira", "drive", "mail"),
-    "Design" to listOf("design", "figma", "canva", "image", "ui", "css", "svg", "video", "art", "color"), "Data" to listOf("data", "analytics", "sheet", "csv", "chart", "report", "database", "vector", "graph"),
-    "Communication" to listOf("slack", "chat", "email", "gmail", "message", "discord", "teams", "sms", "whatsapp"), "Finance" to listOf("stripe", "payment", "finance", "invoice", "bank", "stock", "crypto", "accounting"),
-    "Search" to listOf("search", "web", "browser", "crawl", "scrape", "fetch", "research", "docs", "wiki"))
   val famous = listOf("github", "google", "gmail", "drive", "slack", "notion", "figma", "linear", "jira", "atlassian", "stripe", "canva", "asana", "context7", "playwright", "supabase", "vercel", "sentry", "cloudflare", "postgres", "filesystem", "memory", "sequential", "puppeteer", "brave", "fetch", "zapier", "airtable", "hubspot")
   LaunchedEffect(tab, q) {
+    if (tab == 3) { loading = false; return@LaunchedEffect }
     if (q.isNotEmpty()) delay(400)
     loading = true; err = null
     try {
-      items = when (tab) { 0 -> Market.connectorsAll(q); 1 -> Market.skills(q); else -> Market.plugins(q) }
+      items = when (tab) { 0 -> Market.connectorsAll(q); 1 -> Market.skills(q); 2 -> Market.plugins(q); else -> emptyList() }
       shownN = 30
     } catch (e: CancellationException) { throw e } catch (e: Exception) { items = emptyList(); err = e.message ?: "Couldn't load this list." }
     loading = false
   }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = Sp.l, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      if (!LocalInWindow.current) { androidx.compose.material3.IconButton(back) { Lucide("arrow-left", p.text) }
+      if (!LocalInWindow.current) { AppIconButton(back) { Lucide("arrow-left", p.text) }
       Text("Discover", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
     Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("Connectors", "Skills", "Plugins").forEachIndexed { i, l -> Chip(l, tab == i, Modifier.weight(1f)) { tab = i } }
-    }
-    Spacer(Modifier.height(10.dp))
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { cats.forEach { c -> Chip(c, cat == c) { cat = c; shownN = 30 } } }
-    Spacer(Modifier.height(10.dp))
-    if (cat == "Custom") {
+    AppTabs(listOf("Connectors", "Skills", "Plugins", "Custom"), tab) { tab = it; shownN = 30 }
+    Spacer(Modifier.height(Sp.m))
+    if (tab == 3) {
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Text("Add your own", color = p.text, style = Type.title)
         Text("Paste a command (npx, npm, uv, pip), a GitHub name like owner/repo, or the https address of a connector. Nexa looks it up first and tells you if it doesn't exist.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
@@ -198,11 +189,9 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
       return@Column
     }
     SearchBox("Search", q) { q = it }
-    val view = remember(items, cat) {
-      val base = if (cat == "All" || cat == "Popular") items else items.filter { d -> val t = (d.name + " " + d.desc + " " + d.tag).lowercase(); kw[cat].orEmpty().any { t.contains(it) } }
+    val view = remember(items) {
       val pop = { d: DItem -> val n = d.name.lowercase(); famous.indexOfFirst { n.contains(it) }.let { if (it < 0) 999 else it } }
-      val sorted = base.sortedBy(pop)
-      if (cat == "Popular") sorted.filter { pop(it) < 999 } else sorted
+      items.sortedBy(pop)
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
       if (loading) Column(Modifier.fillMaxSize().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { repeat(5) { Skeleton() } }
@@ -210,8 +199,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
       else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
         items(view.take(shownN), key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
           val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> false }
-          val shape = rs(24)
-          Column(Modifier.fillMaxWidth().animateItem().clip(shape).background(p.surface).padding(Sp.m)) {
+          Column(Modifier.fillMaxWidth().animateItem().surfaceLook(21).padding(Sp.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               if (d.kind == 0) BrandTile(d.name, d.tag, 40.dp) else IconTile(if (d.kind == 1) "sparkles" else "puzzle", 40.dp)
               Spacer(Modifier.width(12.dp))
@@ -220,29 +208,28 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
                 if (d.tag.isNotBlank() && d.kind != 0) Text(d.tag, color = p.muted, fontSize = 12.sp, maxLines = 1)
               }
               Spacer(Modifier.width(10.dp))
-              if (added) Text("Added", color = p.muted, fontSize = 14.sp)
-              else Text("Add", color = p.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
-                if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name)
-              }.padding(horizontal = 18.dp, vertical = 8.dp))
+              if (added) StatusPill("Added", "ok")
+              else AppButton("Add", { if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name) }, kind = BtnKind.Secondary)
             }
             if (d.desc.isNotEmpty()) Text(d.desc, color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.padding(top = 6.dp))
+            val key = d.a + d.b + d.name; val isOpen = openP == key
+            var cmds by remember(key) { mutableStateOf<List<String>?>(null) }
             val setup = when (d.kind) { 0 -> "Setup: sign in to " + d.a.substringAfter("://").substringBefore('/') + " when asked. Each tool asks before it runs."; 1 -> "Setup: none. Instructions only."; else -> "Setup: skills only. Scripts inside are never run. Some need a login or other plugins." }
-            Text(setup, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
-            if (!added) Text("Ask Nexa to set it up", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp).clip(rs(40)).pressable { st.starter = "Install " + (if (d.kind == 0) d.a else d.a) + " and tell me step by step what it still needs"; st.notice = "Written in your chat box. Open chat and send." }.padding(vertical = 8.dp))
-            if (d.kind == 2) {
-              val key = d.a + d.b + d.name; val isOpen = openP == key
-              var cmds by remember(key) { mutableStateOf<List<String>?>(null) }
-              LaunchedEffect(isOpen) { if (isOpen && cmds == null) cmds = withContext(Dispatchers.IO) { try { Gh.scan(d.a.substringBefore('/'), d.a.substringAfter('/'), null, d.b).skills.map { it.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { it } } } catch (e: Exception) { emptyList() } } }
-              Row(Modifier.padding(top = 8.dp).clip(rs(40)).pressable { openP = if (isOpen) null else key }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (isOpen) "Hide commands" else "Show commands", color = p.muted, fontSize = 13.sp); Spacer(Modifier.width(4.dp))
-                Lucide(if (isOpen) "chevron-up" else "chevron-down", p.muted, 16.dp)
-              }
-              AnimatedVisibility(isOpen, enter = expandVertically(tween(260, easing = NxEase)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(120))) {
-                Column(Modifier.padding(top = 4.dp)) {
+            if (d.kind == 2) LaunchedEffect(isOpen) { if (isOpen && cmds == null) cmds = withContext(Dispatchers.IO) { try { Gh.scan(d.a.substringBefore('/'), d.a.substringAfter('/'), null, d.b).skills.map { it.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { it } } } catch (e: Exception) { emptyList() } } }
+            Row(Modifier.padding(top = Sp.s).clip(rs(8)).pressable { openP = if (isOpen) null else key }.padding(vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+              Text(if (isOpen) "Hide details" else "Details", color = p.muted, style = Type.secondary); Spacer(Modifier.width(Sp.xs))
+              Lucide(if (isOpen) "chevron-up" else "chevron-down", p.muted, 16.dp)
+            }
+            AnimatedVisibility(isOpen, enter = expandVertically(tween(260, easing = NxEase)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(120))) {
+              Column(Modifier.padding(top = Sp.xs)) {
+                Text(setup, color = p.muted, style = Type.caption)
+                if (!added) Text("Ask Nexa to set it up", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp).clip(rs(40)).pressable { st.starter = "Install " + (if (d.kind == 0) d.a else d.a) + " and tell me step by step what it still needs"; st.notice = "Written in your chat box. Open chat and send." }.padding(vertical = 8.dp))
+                if (d.kind == 2) {
                   val l = cmds
-                  if (l == null) Text("Looking inside the plugin", color = p.muted, fontSize = 13.sp)
-                  else if (l.isEmpty()) Text("This plugin lists no separate commands.", color = p.muted, fontSize = 13.sp)
-                  else l.distinct().forEach { Text("/" + it, color = p.text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 3.dp)) }
+                  Spacer(Modifier.height(Sp.s))
+                  if (l == null) Text("Looking inside the plugin", color = p.muted, style = Type.secondary)
+                  else if (l.isEmpty()) Text("This plugin lists no separate commands.", color = p.muted, style = Type.secondary)
+                  else l.distinct().forEach { Text("/" + it, color = p.text, style = Type.secondary, modifier = Modifier.padding(vertical = 3.dp)) }
                 }
               }
             }
@@ -262,7 +249,7 @@ fun Skeleton() {
   val x by tr.animateFloat(-1f, 2f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing)), label = "x")
   val br = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.text.copy(alpha = 0.06f), p.text.copy(alpha = 0.12f), p.text.copy(alpha = 0.06f)), startX = 800f * (x - 0.5f), endX = 800f * (x + 0.5f))
   @Composable fun bar(m: Modifier) { Box(m.clip(rs(8)).background(br)) }
-  Column(Modifier.fillMaxWidth().clip(rs(24)).background(p.surface).padding(Sp.m)) {
+  Column(Modifier.fillMaxWidth().surfaceLook(21).padding(Sp.m)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.size(40.dp).clip(rs(12)).background(br))
       Spacer(Modifier.width(12.dp))

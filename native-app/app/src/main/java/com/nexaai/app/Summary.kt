@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -61,7 +60,7 @@ private fun Dot(state: Int, n: Int, size: Int = 28) {
   Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) {
     when (state) {
       2 -> { Box(Modifier.size(size.dp).clip(rs(size)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, (size * 0.6f).toInt().dp) } }
-      1 -> { CircularProgressIndicator(Modifier.size(size.dp), color = p.accent, strokeWidth = 2.dp); Text(n.toString(), color = p.text, fontSize = (size * 0.42f).sp, fontWeight = FontWeight.Medium) }
+      1 -> { AppSpinner(Modifier.size(size.dp), color = p.accent, strokeWidth = 2.dp); Text(n.toString(), color = p.text, fontSize = (size * 0.42f).sp, fontWeight = FontWeight.Medium) }
       3 -> { Box(Modifier.size(size.dp).clip(rs(size)).background(DangerRed), contentAlignment = Alignment.Center) { Lucide("x", androidx.compose.ui.graphics.Color.White, (size * 0.6f).toInt().dp) } }
       else -> Box(Modifier.size(size.dp).clip(rs(size)).border(2.dp, p.muted.copy(alpha = 0.4f), rs(size)))
     }
@@ -78,7 +77,7 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
   val openSet = remember { mutableStateMapOf<Int, Boolean>() }
   LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     if (plan.isNotEmpty()) item {
-      Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(20)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.06f)).padding(horizontal = 16.dp, vertical = 14.dp)) {
+      Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(rs(20)).background(p.recess).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text("Tasks", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         plan.forEach { (done, t) ->
           Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -124,7 +123,7 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
     }
     if (hosts.isNotEmpty()) item {
       Spacer(Modifier.height(10.dp)); Text("Sites used", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
-      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { hosts.forEach { h -> Row(Modifier.clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.08f)).pressable { Holder.s?.askLink("https://" + h.removePrefix("https://").removePrefix("http://")) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Text(h, color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("external-link", p.muted, 13.dp) } } }
+      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { hosts.forEach { h -> Row(Modifier.clip(rs(40)).background(p.recess).pressable { Holder.s?.askLink("https://" + h.removePrefix("https://").removePrefix("http://")) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Text(h, color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(6.dp)); Lucide("external-link", p.muted, 13.dp) } } }
     }
   }
 }

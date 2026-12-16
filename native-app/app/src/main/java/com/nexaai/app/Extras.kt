@@ -119,19 +119,6 @@ fun Modifier.pressableLong(onLong: (() -> Unit)?, onClick: () -> Unit): Modifier
     })
 }
 
-/** Text field colours with no outline: a soft filled box that follows the theme. */
-@Composable
-fun flatColors(p: Pal) = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-  focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.07f), unfocusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.05f),
-  focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent)
-
-/** Filled text field colours: no outline, no label cut-out, so the small label sits on one even background. */
-@Composable
-fun flatTextColors(p: Pal) = androidx.compose.material3.TextFieldDefaults.colors(
-  focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent, errorIndicatorColor = Color.Transparent,
-  focusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.07f), unfocusedContainerColor = androidx.compose.ui.graphics.lerp(p.surface, p.text, 0.05f),
-  focusedLabelColor = p.muted, unfocusedLabelColor = p.muted, focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent)
-
 object AppFlags { @Volatile var fg = true; @Volatile var haptics = true }
 
 object Notify {

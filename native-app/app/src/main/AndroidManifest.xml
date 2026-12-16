@@ -7,6 +7,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
   <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
   <uses-permission android:name="android.permission.FLASHLIGHT"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
   <application android:enableOnBackInvokedCallback="true" android:label="Nexa" android:icon="@mipmap/ic_launcher" android:allowBackup="false"
     android:networkSecurityConfig="@xml/network_security" android:theme="@style/Theme.Nexa">
@@ -14,6 +15,8 @@
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="nexaai"/></intent-filter>
     </activity>
+      <receiver android:name=".SchedReceiver" android:exported="false"/>
+    <receiver android:name=".SchedBoot" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
       <service android:name=".KeepAlive" android:exported="false" android:foregroundServiceType="dataSync"/>
     <activity android:name=".AssistActivity" android:exported="true" android:theme="@style/Theme.Nexa.Assist" android:launchMode="singleTask" android:taskAffinity="" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" android:label="Nexa">
       <intent-filter><action android:name="android.intent.action.ASSIST"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>

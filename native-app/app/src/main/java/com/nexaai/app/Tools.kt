@@ -1,7 +1,5 @@
 package com.nexaai.app
 
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.text.withStyle
 import android.annotation.SuppressLint
 import android.webkit.WebView
@@ -17,10 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
@@ -109,7 +104,7 @@ fun ShellScreen(st: AppState) {
       Spacer(Modifier.width(8.dp))
       BasicTextField(input, { input = it }, Modifier.weight(1f).padding(vertical = 14.dp), textStyle = mono, cursorBrush = SolidColor(p.accent), singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send, autoCorrect = false, capitalization = KeyboardCapitalization.None), keyboardActions = KeyboardActions(onSend = { exec() }))
-      IconButton({ exec() }) { Lucide("arrow-up", if (running) p.muted else p.text, 20.dp) }
+      AppIconButton({ exec() }) { Lucide("arrow-up", if (running) p.muted else p.text, 20.dp) }
     }
   }
 }
@@ -139,13 +134,13 @@ fun CodeWindow(st: AppState) {
 
   Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      IconButton({ tree = !tree }) { Lucide("panel-left", if (tree) p.accent else p.text, 22.dp) }
+      AppIconButton({ tree = !tree }) { Lucide("panel-left", if (tree) p.accent else p.text, 22.dp) }
       Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         tabs.toList().forEach { f ->
           val sel = f.path == active?.path
           Row(Modifier.clip(rs(40)).background(if (sel) p.surface else Color.Transparent).pressable { active = f }.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(f.name, color = if (sel) p.text else p.muted, fontSize = 14.sp, maxLines = 1)
-            IconButton({ val i = tabs.indexOf(f); tabs.remove(f); if (active?.path == f.path) active = tabs.getOrNull((i - 1).coerceAtLeast(0)) }, Modifier.size(32.dp)) { Lucide("x", p.muted, 14.dp) }
+            AppIconButton({ val i = tabs.indexOf(f); tabs.remove(f); if (active?.path == f.path) active = tabs.getOrNull((i - 1).coerceAtLeast(0)) }, Modifier.size(32.dp)) { Lucide("x", p.muted, 14.dp) }
           }
         }
       }
@@ -155,9 +150,9 @@ fun CodeWindow(st: AppState) {
         Column(Modifier.width(176.dp).fillMaxHeight().padding(start = 6.dp).clip(rs(16)).background(p.surface)) {
           Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Project", color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
-            IconButton({ creating = false; newName = "" }, Modifier.size(34.dp)) { Lucide("file-plus", p.text, 18.dp) }
-            IconButton({ creating = true; newName = "" }, Modifier.size(34.dp)) { Lucide("folder-plus", p.text, 18.dp) }
-            IconButton({ version++ }, Modifier.size(34.dp)) { Lucide("refresh-cw", p.text, 16.dp) }
+            AppIconButton({ creating = false; newName = "" }, Modifier.size(34.dp)) { Lucide("file-plus", p.text, 18.dp) }
+            AppIconButton({ creating = true; newName = "" }, Modifier.size(34.dp)) { Lucide("folder-plus", p.text, 18.dp) }
+            AppIconButton({ version++ }, Modifier.size(34.dp)) { Lucide("refresh-cw", p.text, 16.dp) }
           }
           if (rows.isEmpty()) Text("Empty. Ask Nexa in code mode, or add a file with the buttons above.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(12.dp))
           LazyColumn(Modifier.fillMaxSize()) {
@@ -180,13 +175,13 @@ fun CodeWindow(st: AppState) {
     }
   }
   creating?.let { isDir ->
-    AlertDialog(onDismissRequest = { creating = null }, title = { Text(if (isDir) "New folder" else "New file") }, text = { Field("Name", newName) { newName = it } },
-      confirmButton = { TextButton({
+    AppDialog(onDismissRequest = { creating = null }, title = { Text(if (isDir) "New folder" else "New file") }, text = { Field("Name", newName) { newName = it } },
+      confirmButton = { AppTextButton({
         val base = if (dirTarget.isDirectory) dirTarget else Work.root
         val t = Work.resolve(newName.trim(), base)
         if (t != null && newName.isNotBlank()) { if (isDir) t.mkdirs() else { t.parentFile?.mkdirs(); t.createNewFile(); openFile(t) }; if (base.path !in expanded) expanded.add(base.path); version++ } else st.notice = "That name isn't allowed"
         creating = null
-      }) { Text("Create") } }, dismissButton = { TextButton({ creating = null }) { Text("Cancel") } })
+      }) { Text("Create") } }, dismissButton = { AppTextButton({ creating = null }) { Text("Cancel") } })
   }
 }
 
@@ -286,19 +281,19 @@ fun BrowserPane() {
       Box(Modifier.size(34.dp).clip(rs(34)).background(p.surface).pressable { newTab("https://www.google.com") }, contentAlignment = Alignment.Center) { Lucide("plus", p.text, 18.dp) }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      IconButton({ cur.web.goBack() }, Modifier.size(44.dp)) { Lucide("arrow-left", p.text, 20.dp) }
-      IconButton({ cur.web.goForward() }, Modifier.size(44.dp)) { Lucide("arrow-right", p.text, 20.dp) }
-      IconButton({ cur.web.reload() }, Modifier.size(44.dp)) { Lucide("refresh-cw", p.text, 18.dp) }
+      AppIconButton({ cur.web.goBack() }, Modifier.size(44.dp)) { Lucide("arrow-left", p.text, 20.dp) }
+      AppIconButton({ cur.web.goForward() }, Modifier.size(44.dp)) { Lucide("arrow-right", p.text, 20.dp) }
+      AppIconButton({ cur.web.reload() }, Modifier.size(44.dp)) { Lucide("refresh-cw", p.text, 18.dp) }
       Box(Modifier.weight(1f).padding(horizontal = 4.dp).clip(rs(40)).background(p.surface).padding(horizontal = 14.dp, vertical = 11.dp)) {
         BasicTextField(address, { address = it }, textStyle = TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(p.accent), singleLine = true,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri, autoCorrect = false, capitalization = KeyboardCapitalization.None), keyboardActions = KeyboardActions(onGo = { if (address.isNotBlank()) cur.web.loadUrl(urlFor(address)) }))
       }
-      if (Holder.s?.vtKey.isNullOrBlank()) IconButton({ Holder.s?.notice = "Link scanning is off. Add a VirusTotal key in Settings to turn it on." }, Modifier.size(34.dp)) { Lucide("shield-off", p.muted.copy(alpha = 0.7f), 17.dp) }
-      IconButton({ BrowserData.toggle(ctx, cur.title, cur.url); mark++ }, Modifier.size(44.dp)) { Lucide("star", if (remember(mark, cur.url) { BrowserData.isBookmarked(ctx, cur.url) }) p.accent else p.text, 20.dp) }
+      if (Holder.s?.vtKey.isNullOrBlank()) AppIconButton({ Holder.s?.notice = "Link scanning is off. Add a VirusTotal key in Settings to turn it on." }, Modifier.size(34.dp)) { Lucide("shield-off", p.muted.copy(alpha = 0.7f), 17.dp) }
+      AppIconButton({ BrowserData.toggle(ctx, cur.title, cur.url); mark++ }, Modifier.size(44.dp)) { Lucide("star", if (remember(mark, cur.url) { BrowserData.isBookmarked(ctx, cur.url) }) p.accent else p.text, 20.dp) }
       Box {
-        IconButton({ menu = true }, Modifier.size(44.dp)) { Lucide("ellipsis", p.text, 20.dp) }
-        DropdownMenu(menu, { menu = false }) {
-          @Composable fun item(icon: String, label: String, go: () -> Unit) = DropdownMenuItem({ Row(verticalAlignment = Alignment.CenterVertically) { Lucide(icon, p.text, 18.dp); Spacer(Modifier.width(12.dp)); Text(label, color = p.text) } }, { menu = false; go() })
+        AppIconButton({ menu = true }, Modifier.size(44.dp)) { Lucide("ellipsis", p.text, 20.dp) }
+        AppMenu(menu, { menu = false }) {
+          @Composable fun item(icon: String, label: String, go: () -> Unit) = AppMenuItem({ Row(verticalAlignment = Alignment.CenterVertically) { Lucide(icon, p.text, 18.dp); Spacer(Modifier.width(12.dp)); Text(label, color = p.text) } }, { menu = false; go() })
           item("home", "Home (Google)") { cur.web.loadUrl("https://www.google.com") }
           item("search", "Find in page") { finding = true }
           item("bookmark", "Bookmarks") { panel = "bm" }
@@ -316,9 +311,9 @@ fun BrowserPane() {
     }
     if (finding) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(rs(30)).background(p.surface).padding(start = 14.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.weight(1f).padding(vertical = 10.dp)) { if (findQ.isEmpty()) Text("Find in page", color = p.muted, fontSize = 14.sp); BasicTextField(findQ, { findQ = it; if (it.isEmpty()) cur.web.clearMatches() else cur.web.findAllAsync(it) }, textStyle = TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(p.accent), singleLine = true) }
-      IconButton({ cur.web.findNext(false) }, Modifier.size(36.dp)) { Lucide("chevron-up", p.text, 18.dp) }
-      IconButton({ cur.web.findNext(true) }, Modifier.size(36.dp)) { Lucide("chevron-down", p.text, 18.dp) }
-      IconButton({ finding = false; findQ = ""; cur.web.clearMatches() }, Modifier.size(36.dp)) { Lucide("x", p.text, 18.dp) }
+      AppIconButton({ cur.web.findNext(false) }, Modifier.size(36.dp)) { Lucide("chevron-up", p.text, 18.dp) }
+      AppIconButton({ cur.web.findNext(true) }, Modifier.size(36.dp)) { Lucide("chevron-down", p.text, 18.dp) }
+      AppIconButton({ finding = false; findQ = ""; cur.web.clearMatches() }, Modifier.size(36.dp)) { Lucide("x", p.text, 18.dp) }
     }
     if (cur.loading) Box(Modifier.fillMaxWidth().height(2.dp).background(p.accent)) else Spacer(Modifier.height(2.dp))
     Box(Modifier.fillMaxSize()) {
@@ -330,7 +325,7 @@ fun BrowserPane() {
       if (pf > 0.01f) run {
         val rows = remember(panel, mark, pf > 0.5f) { if (panel == "bm") BrowserData.bookmarks(ctx) else BrowserData.history(ctx) }
         Column(Modifier.fillMaxSize().graphicsLayer { translationX = (1f - pf) * size.width; alpha = pf.coerceIn(0f, 1f) }.background(p.bg).padding(14.dp)) {
-          Row(verticalAlignment = Alignment.CenterVertically) { Text(if (panel == "bm") "Bookmarks" else "History", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); IconButton({ panel = "" }) { Lucide("x", p.text, 20.dp) } }
+          Row(verticalAlignment = Alignment.CenterVertically) { Text(if (panel == "bm") "Bookmarks" else "History", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ panel = "" }) { Lucide("x", p.text, 20.dp) } }
           if (rows.isEmpty()) Text(if (panel == "bm") "No bookmarks yet. Tap the star to save a page." else "No pages yet.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
           androidx.compose.foundation.lazy.LazyColumn { items(rows) { (ti, u) ->
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(rs(16)).background(p.card).pressable { cur.web.loadUrl(u); panel = "" }.padding(12.dp)) { Text(ti, color = p.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); Text(u, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
@@ -341,7 +336,7 @@ fun BrowserPane() {
       if (lf > 0.01f) run {
         Column(Modifier.fillMaxSize().graphicsLayer { translationX = (1f - lf) * size.width; alpha = lf.coerceIn(0f, 1f) }.background(p.bg).padding(14.dp)) {
 
-          Row(verticalAlignment = Alignment.CenterVertically) { Text("What Nexa looked up", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); IconButton({ showLog = false }) { Lucide("x", p.text, 20.dp) } }
+          Row(verticalAlignment = Alignment.CenterVertically) { Text("What Nexa looked up", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ showLog = false }) { Lucide("x", p.text, 20.dp) } }
           Text("Only real searches and pages from this session.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 10.dp))
           if (Browse.log.isEmpty()) Text("Nothing yet. When Nexa searches or opens a page in code mode, it appears here.", color = p.muted, fontSize = 14.sp)
           androidx.compose.foundation.lazy.LazyColumn {
@@ -375,15 +370,15 @@ fun WorkPane(st: AppState) {
         Text("Work", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
         Text(if (st.busy) "Nexa is working" else "Files in your project. Swipe right to go back to the chat.", color = p.muted, fontSize = 13.sp)
       }
-      IconButton({ tick++ }) { Lucide("refresh-cw", p.text, 20.dp) }
+      AppIconButton({ tick++ }) { Lucide("refresh-cw", p.text, 20.dp) }
     }
     val s = sel
     AnimatedVisibility(s != null && s.exists(), enter = expandVertically(spring(0.8f, 320f)) + fadeIn(), exit = shrinkVertically(tween(220)) + fadeOut()) {
       s?.let { f -> Column(Modifier.fillMaxWidth().height(340.dp).padding(horizontal = 12.dp).clip(rs(20)).background(p.card)) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
           Text(f.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
-          IconButton({ st.view(Docs.fromFile(ctx, f)) }) { Lucide("maximize", p.text, 18.dp) }
-          IconButton({ sel = null }) { Lucide("x", p.text, 18.dp) }
+          AppIconButton({ st.view(Docs.fromFile(ctx, f)) }) { Lucide("maximize", p.text, 18.dp) }
+          AppIconButton({ sel = null }) { Lucide("x", p.text, 18.dp) }
         }
         Box(Modifier.weight(1f)) { key(f.path) { DocViewer(Docs.fromFile(ctx, f)) } }
       } }

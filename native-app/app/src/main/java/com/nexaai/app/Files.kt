@@ -161,7 +161,7 @@ fun DocViewer(doc: Doc) {
       doc.kind == "pdf" -> PdfPages(ctx, doc.uri!!)
       doc.kind == "model3d" -> {
         val page by produceState<String?>(null, doc) { value = withContext(Dispatchers.IO) { try { val b = ctx.contentResolver.openInputStream(doc.uri!!)?.use { it.readBytes() }; if (b == null) "<body style='background:#0b0b0e;color:#8d8d99;font-family:sans-serif;padding:20px'>Couldn't read this file." else if (b.size > 15_000_000) "<body style='background:#0b0b0e;color:#8d8d99;font-family:sans-serif;padding:20px'>This model is larger than 15 MB, which is too big to show here." else Viewer3D.page(android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP), doc.ext) } catch (e: Exception) { "<body>Couldn't open this model." } } }
-        page?.let { WebPane("", Modifier.fillMaxSize(), html = it) } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = p.accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp)) }
+        page?.let { WebPane("", Modifier.fillMaxSize(), html = it) } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { AppSpinner(color = p.accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp)) }
       }
       doc.kind == "video" -> AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         android.widget.VideoView(c).apply {

@@ -130,7 +130,7 @@ class AppState(val store: Store, private val app: Context) {
     val a = try { JSONObject(raw.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
     val script = a.optString("script"); if (script.isBlank()) return "No script was given."
     val ins = a.optJSONArray("inputs")?.let { j -> (0 until j.length()).map { j.getString(it) } } ?: emptyList()
-    val choice = when (runWhere) { 1 -> 0; 2 -> 1; else -> dialogLock.withLock { val d = CompletableDeferred<Int>(); renderReq = RenderReq(script, ins, d); try { d.await() } finally { renderReq = null } } }
+    val choice = when (if (nobodyHere()) 99 else runWhere) { 99 -> 2; 1 -> 0; 2 -> 1; else -> dialogLock.withLock { val d = CompletableDeferred<Int>(); renderReq = RenderReq(script, ins, d); try { d.await() } finally { renderReq = null } } }
     if (choice == 2) return "The user chose not to render this."
     val where = if (choice == 0) "on the phone" else "on GitHub"
     var ti = -1
@@ -238,6 +238,8 @@ class AppState(val store: Store, private val app: Context) {
   var fontPick by mutableStateOf(store.fontPick)
   fun pickFont(v: String) { store.fontPick = v; fontPick = v }
   init { AppFlags.haptics = store.flag("haptics", true); Work.mediaStore = store }
+  var schedWarn by mutableStateOf(store.str("sched_warn"))
+  var nextUnattended = false
   var notifyOn by mutableStateOf(store.notify)
   fun pickNotify(v: Boolean) { notifyOn = v; store.notify = v }
   /** Code mode is on only while the terminal chat, Code & files or the browser is open. */
@@ -582,6 +584,7 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   private suspend fun askUser(c: Connector, tool: String, args: JSONObject): Int {
+    if (nobodyHere()) return 2
     val d = CompletableDeferred<Int>(); ask = AskReq(c.name, tool, args.toString().take(300), d)
     try { return d.await() } finally { ask = null }
   }
@@ -790,29 +793,41 @@ class AppState(val store: Store, private val app: Context) {
     if (parts.isEmpty()) return "No tasks given."
     val hp = projectOf(current)?.id.orEmpty()
     val ht = JSONArray().also { a -> val all = Work.tools(); for (i in 0 until all.length()) { val o = all.getJSONObject(i); if (o.getJSONObject("function").getString("name") in helperTools) a.put(o) } }
-    val gate = kotlinx.coroutines.sync.Semaphore(3)
+    val gate = kotlinx.coroutines.sync.Semaphore(3); val subGate = kotlinx.coroutines.sync.Semaphore(3); val budget = java.util.concurrent.atomic.AtomicInteger(parts.size)
     val done = StringBuilder()
     val phases = parts.groupBy { it.optInt("phase", 1).coerceIn(1, 3) }.toSortedMap()
     for ((_, group) in phases) {
       val prior = done.toString().take(9000)
-      val out = runGroup(group, ctx + (if (prior.isNotBlank()) "\n\nResults from earlier phases:\n$prior" else ""), hp, ht, gate)
+      val out = runGroup(group, ctx + (if (prior.isNotBlank()) "\n\nResults from earlier phases:\n$prior" else ""), hp, ht, gate, 0, budget, subGate)
       done.append(out).append("\n\n")
     }
     return done.toString().trim() + "\n\nYou are the orchestrator. Read every result against the goal. Check that the pieces fit together, fix or re-delegate anything weak, then assemble and verify the whole before you answer."
   }
-  private suspend fun runGroup(parts: List<JSONObject>, ctx: String, hp: String, ht: JSONArray, gate: kotlinx.coroutines.sync.Semaphore): String {
+  /** A helper hands smaller parts to sub-helpers. One level only, at most 3 at a time, at most 14 helpers in the whole swarm. */
+  private suspend fun delegateTo(a: JSONObject, ctx: String, hp: String, ht: JSONArray, subGate: kotlinx.coroutines.sync.Semaphore, budget: java.util.concurrent.atomic.AtomicInteger): String {
+    val arr = a.optJSONArray("tasks") ?: return "No tasks given."
+    val parts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.take(3)
+    if (parts.isEmpty()) return "No tasks given."
+    val room = 14 - budget.get(); if (room <= 0) return "No more helpers: this swarm already used its 14."
+    val use = parts.take(room); budget.addAndGet(use.size)
+    return runGroup(use, ctx, hp, ht, subGate, 1, budget, null)
+  }
+  private val delegateTool: JSONObject = JSONObject().put("type", "function").put("function", JSONObject().put("name", "delegate").put("description", "Give up to 3 smaller parts of your job to sub-helpers who work at the same time. Each part needs a role and a task. They return their results to you. They cannot delegate further.")
+    .put("parameters", JSONObject().put("type", "object").put("required", JSONArray().put("tasks")).put("properties", JSONObject().put("tasks", JSONObject().put("type", "array").put("items", JSONObject().put("type", "object").put("required", JSONArray().put("task")).put("properties", JSONObject().put("role", JSONObject().put("type", "string")).put("task", JSONObject().put("type", "string"))))))))
+  private suspend fun runGroup(parts: List<JSONObject>, ctx: String, hp: String, ht: JSONArray, gate: kotlinx.coroutines.sync.Semaphore, depth: Int = 0, budget: java.util.concurrent.atomic.AtomicInteger = java.util.concurrent.atomic.AtomicInteger(0), subGate: kotlinx.coroutines.sync.Semaphore? = null): String {
+    val htHere = if (depth == 0 && subGate != null) JSONArray(ht.toString()).put(delegateTool) else ht
     return kotlinx.coroutines.coroutineScope {
       parts.map { o -> async(Dispatchers.IO) { gate.withPermit {
         val role = o.optString("role", "Agent").ifBlank { "Agent" }
         val agentBody = o.optString("agent").takeIf { it.isNotBlank() }?.let { n -> skills.firstOrNull { it.on && (it.id == slug(n) || it.name.equals(n, true)) }?.body?.take(3000) }.orEmpty()
-        val m = JSONArray().put(JSONObject().put("role", "system").put("content", agentBody + "You are the $role on a small team. Do only your part and reply with the finished result. No introduction. You may read project files, edit files other chats have not claimed, and search the web, using your tools. State exactly which files you changed. " + ctx.take(3000)))
+        val m = JSONArray().put(JSONObject().put("role", "system").put("content", agentBody + (if (depth == 0 && subGate != null) "If your part is big, call delegate to hand up to 3 smaller parts to sub-helpers. They cannot delegate further. " else "") + "You are the $role on a small team. Do only your part and reply with the finished result. No introduction. You may read project files, edit files other chats have not claimed, and search the web, using your tools. State exactly which files you changed. " + ctx.take(3000)))
           .put(JSONObject().put("role", "user").put("content", o.optString("task").take(3000)))
         val out = StringBuilder()
         try {
           var r = 0
           while (r++ < 5) {
             out.setLength(0)
-            val calls = Router.stream(store.providers, model, effort, m, ht, { out.setLength(0) }) { out.append(it) }
+            val calls = Router.stream(store.providers, model, effort, m, htHere, { out.setLength(0) }) { out.append(it) }
             if (calls.isEmpty()) break
             val tc = JSONArray(); calls.forEach { c -> tc.put(JSONObject().put("id", c.id).put("type", "function").put("function", JSONObject().put("name", c.name).put("arguments", c.args.ifBlank { "{}" }))) }
             m.put(JSONObject().put("role", "assistant").put("content", out.toString()).put("tool_calls", tc))
@@ -820,7 +835,7 @@ class AppState(val store: Store, private val app: Context) {
               val cargs = try { JSONObject(c.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val wr = c.name == "files_write" || c.name == "files_edit"
               val blockedH = if (wr && hp.isNotEmpty()) claimedByOther(hp, current.title.ifBlank { "chat" }.take(30), Work.outPath(cargs)) else null
-              val res = if (c.name !in helperTools) "Not allowed for helpers." else if (blockedH != null) "Blocked: claimed by another chat ($blockedH)." else try { synchronized(Work) { Work.useProject(hp); Work.call(c.name, JSONObject(c.args.ifBlank { "{}" })) } } catch (e: Exception) { "Failed: " + (e.message ?: "error") }
+              val res = if (c.name == "delegate" && depth == 0 && subGate != null) delegateTo(cargs, ctx, hp, ht, subGate, budget) else if (c.name !in helperTools) "Not allowed for helpers." else if (blockedH != null) "Blocked: claimed by another chat ($blockedH)." else try { synchronized(Work) { Work.useProject(hp); Work.call(c.name, JSONObject(c.args.ifBlank { "{}" })) } } catch (e: Exception) { "Failed: " + (e.message ?: "error") }
               if (wr && hp.isNotEmpty() && !res.startsWith("Blocked")) boardPost(hp, current.title.ifBlank { "chat" }.take(30) + " / helper " + role, c.name + " " + Work.outPath(cargs))
               m.put(JSONObject().put("role", "tool").put("tool_call_id", c.id).put("content", Safety.redact(res.take(6000), store.ghToken, store.vtKey)))
             }
@@ -956,6 +971,24 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
 
+  /** Runs a scheduled task in its own chat, unattended. Only Sched calls this. The chat the person has open is put back afterwards. */
+  fun runScheduled(name: String, prompt: String) {
+    if (incognito) { Notify.done(app, "Scheduled task skipped", "\"$name\" did not run because a private chat is open."); KeepAlive.stop(app); return }
+    val prev = current
+    current = Chat(title = name.take(40))
+    nextUnattended = true
+    try { send(prompt) } finally { nextUnattended = false }
+    val rn = curRun
+    val id = current.id
+    if (rn == null || !rn.unattended) { current = prev; KeepAlive.stop(app); return }
+    rn.onDone = {
+      val reply = chats.firstOrNull { it.id == id }?.msgs?.lastOrNull()?.text.orEmpty().trim().ifBlank { "Finished." }
+      Notify.done(app, "Scheduled task: $name", reply.take(110))
+    }
+    scope.launch { delay(10 * 60_000L); if (rn.busy) { rn.job?.cancel(); Notify.done(app, "Scheduled task stopped", "\"$name\" ran for 10 minutes and was stopped.") } }
+    current = prev
+  }
+
   fun send(text: String) {
     Browse.pages = 0
     Checkpoint.begin(app, current.id)
@@ -1008,12 +1041,13 @@ class AppState(val store: Store, private val app: Context) {
     val first = current.msgs.isEmpty()
     val asked = current.copy(title = if (first) t.ifEmpty { files.first().name }.take(40) else current.title, msgs = current.msgs + Msg("user", shown))
     current = asked.copy(msgs = asked.msgs + Msg("assistant", "")); upsert(current); val rn = Run(current.id); runs[current.id] = rn
+    val unat = nextUnattended; nextUnattended = false; rn.unattended = unat
     if (!incognito) store.runningChat = current.id
     KeepAlive.start(app); val logStart = Browse.log.size
     Work.useProject(if (projectOf(current) != null) current.project else "")
 
     val map = HashMap<String, Pair<Connector, Tool>>(); val tools = JSONArray()
-    (if (flag("apps")) connectors else emptyList()).filter { it.tools.isNotEmpty() }.forEach { c ->
+    (if (flag("apps") && !unat) connectors else emptyList()).filter { it.tools.isNotEmpty() }.forEach { c ->
       c.tools.filter { c.permFor(it.name) != "never" }.forEach { tl ->
         val fn = "${c.id}_${tl.name}".replace(Regex("[^A-Za-z0-9_-]"), "_").take(64)
         map[fn] = c to tl
@@ -1025,13 +1059,14 @@ class AppState(val store: Store, private val app: Context) {
     run {
       val lt = Work.tools(codeMode)
       val off = buildSet<String> {
+        if (unat) addAll(listOf("shell_run", "publish_site", "github", "download_file", "browser", "preview_page", "run_agents", "run_team", "render"))
         if (!flag("web")) addAll(listOf("web_search", "web_fetch", "browser", "download_file", "learn", "image_search"))
         if (!flag("shell")) add("shell_run")
         if (!flag("publish")) addAll(listOf("publish_site", "github"))
       }
       for (i in 0 until lt.length()) { val o = lt.get(i); val n = (o as? JSONObject)?.optJSONObject("function")?.optString("name").orEmpty(); if (n !in off) tools.put(o) }
     }
-    rn.job = scope.launch {
+    rn.job = scope.launch(if (unat) Unattended() else kotlin.coroutines.EmptyCoroutineContext) {
       val sb = StringBuilder()
       try {
         val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt(forced, matched, t)))
@@ -1113,9 +1148,10 @@ class AppState(val store: Store, private val app: Context) {
               result = when (call.name) {
                 "ask_user" -> {
                   val oa = args.optJSONArray("options"); val opts = if (oa == null) emptyList() else (0 until oa.length()).map { oa.optString(it) }.filter { it.isNotBlank() }.take(6)
+                  if (nobodyHere()) "Nobody is here to answer. Choose a sensible default and say which." else {
                   rn.activity = "Waiting for your answer"; if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa has a question", args.optString("question"))
                   val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(args.optString("question"), opts, args.optBoolean("multiple"), d); try { d.await() } finally { choice = null } }
-                  if (r == null) "The user skipped the question. Choose a sensible default and say which." else "The user answered: $r"
+                  if (r == null) "The user skipped the question. Choose a sensible default and say which." else "The user answered: $r" }
                 }
                 "use_skill" -> { val n = args.optString("name"); val sk = skills.firstOrNull { it.on && (it.id == slug(n) || it.name.equals(n, true)) }; if (sk == null) "No installed skill called $n. Installed: " + skills.filter { it.on }.joinToString { it.id } else "Follow this skill:\n" + sk.body.take(8000) }
                 "save_skill" -> { val n = slug(args.optString("name")); val b = args.optString("body"); if (n.isBlank() || b.isBlank()) "Needs a name and instructions." else { addSkills(listOf(Skill(n, n, args.optString("description").take(200), b.take(8000)))); "Saved. The user can run it with /$n." } }
@@ -1132,10 +1168,10 @@ class AppState(val store: Store, private val app: Context) {
                 "install_extension" -> { val l = args.optString("link").trim(); if (l.isBlank()) "Give a link or command." else { withContext(Dispatchers.Main) { addCommand(l) }; delay(1500); var w = 0; while (install != null && w < 40) { delay(500); w++ }; "Install requested for $l. Result: ${notice ?: "see list"}.\n" + listExtensions() + "\nNext: call use_skill on the new skill, read what it needs (logins, API keys, other skills, plugins or connectors), compare with the list above and tell the person exactly what is done and what they still must do. If they say install everything, install each missing piece with install_extension." } }
                 "project_board" -> projectBoard(rn, args)
                 "exit_plan_mode" -> {
-                  val plan = args.optString("plan").take(2500); rn.activity = "Waiting for your approval"
+                  val plan = args.optString("plan").take(2500); if (nobodyHere()) "Not approved: nobody is here to approve. Make no changes." else { rn.activity = "Waiting for your approval"
                   if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa has a plan", plan.take(120))
                   val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Plan:\n$plan", listOf("Approve the plan", "Change the plan"), false, d); try { d.await() } finally { choice = null } }
-                  if (r != null && r.startsWith("Approve")) { rn.planOk = true; "Approved. Carry out the plan now." } else "Not approved" + (if (r != null) ": $r" else "") + ". Ask what to change, then call exit_plan_mode again."
+                  if (r != null && r.startsWith("Approve")) { rn.planOk = true; "Approved. Carry out the plan now." } else "Not approved" + (if (r != null) ": $r" else "") + ". Ask what to change, then call exit_plan_mode again." }
                 }
                 "run_team" -> runTeam(args)
                 "view_image" -> viewImage(args.optString("source"), seeQueue)
@@ -1151,7 +1187,7 @@ class AppState(val store: Store, private val app: Context) {
               val rule = Rules.decide(store.str("rules"), call.name, args)
               if (rule?.first == "allow" && Work.needsApproval(call.name) && call.name != "publish_site") ok = true
               if (rule?.first == "ask") ok = false
-              if (!ok) dialogLock.withLock { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
+              if (!ok && !nobodyHere()) dialogLock.withLock { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
               if (!ok) result = "The user did not allow this action."
               else { rn.activity = Work.describe(call.name, args); val ti = rn.trace.size; rn.trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(rn); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
               val blocked = if (rule?.first == "deny") "Rule: blocked by your rule \"${rule.second}\". Do not try another way around it. Tell the person." else if (flag("plan", false) && !rn.planOk && (call.name in Work.writers || call.name == "shell_run" || call.name == "publish_site")) "Plan mode is on. Do not change anything yet. Read what you need, write the plan, call exit_plan_mode with it and wait for approval." else if (call.name in Work.writers && pidOf(rn).isNotEmpty()) claimedByOther(pidOf(rn), chatTitle(rn), Work.outPath(args)) else null
@@ -1219,6 +1255,8 @@ class AppState(val store: Store, private val app: Context) {
           val urls = Browse.log.drop(logStart).filter { it.kind == "Visit" }.map { it.target }.distinct().filter { Safety.privateBlock(it) == null }.take(4)
           if (urls.isNotEmpty() && !AppFlags.fg) Notify.done(app, "Nexa finished researching", "Read " + urls.size + " page(s).")
         }
+        if (error == null && flag("chime", true) && !rn.unattended) Chime.play()
+        rn.onDone?.invoke()
         if (notifyOn && !AppFlags.fg) Notify.done(app, "Nexa finished", gen(rn).msgs.lastOrNull()?.text.orEmpty().ifBlank { "Your reply is ready" })
       }
     }
@@ -1230,9 +1268,15 @@ private val readOnlyTools = setOf("files_read", "files_list", "files_search")
 
 object Holder { var s: AppState? = null }
 
+/** Marks a coroutine as an unattended run (a scheduled task). Anything that would show a dialog is refused instead. */
+class Unattended : kotlin.coroutines.AbstractCoroutineContextElement(Key) { companion object Key : kotlin.coroutines.CoroutineContext.Key<Unattended> }
+private suspend fun nobodyHere(): Boolean = kotlin.coroutines.coroutineContext[Unattended.Key] != null
+
 
 /** The work one chat has going right now. Each chat gets its own, so chats do not wait for each other. */
 class Run(val chatId: String) {
+  var unattended = false
+  var onDone: (() -> Unit)? = null
   var planOk = false
   var job: Job? = null
   val trace = mutableStateListOf<Step>()

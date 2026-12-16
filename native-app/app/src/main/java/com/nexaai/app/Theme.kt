@@ -21,7 +21,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-class Pal(val bg: Color, val surface: Color, val text: Color, val muted: Color, val line: Color, val accent: Color, val onAccent: Color, val dark: Boolean, val card: Color = bg)
+/** One palette. bg = page, card/surface = elevated (cards, dialogs, top bar), recess = inputs and code, line = borders. Status pairs are colour on tint. */
+class Pal(val bg: Color, val surface: Color, val text: Color, val muted: Color, val line: Color, val accent: Color, val onAccent: Color, val dark: Boolean, val card: Color = bg,
+  val recess: Color = bg, val ok: Color = Color.Unspecified, val okBg: Color = Color.Unspecified, val warn: Color = Color.Unspecified, val warnBg: Color = Color.Unspecified, val err: Color = Color.Unspecified, val errBg: Color = Color.Unspecified)
 
 val LocalPal = compositionLocalOf { palFor(false, 0) }
 
@@ -29,8 +31,8 @@ val LocalPal = compositionLocalOf { palFor(false, 0) }
 @Composable
 fun rs(base: Int): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(nexaRadius(base).dp)
 
-/** Nexa corners are rounder than the stock look: cards grow by a quarter, buttons and chips are full pills. */
-fun nexaRadius(base: Int): Int = when { base >= 48 -> base; base >= 40 -> 40; base >= 14 -> base + base / 4; else -> base }
+/** Corners follow the Fibonacci steps 8, 13, 21. Anything 40 or more stays a full circle or pill. */
+fun nexaRadius(base: Int): Int = when { base >= 40 -> base; base >= 22 -> 21; base >= 14 -> 13; base >= 9 -> 13; else -> 8 }
 
 /** Blends two colours in OKLab, so gradients stay clean in the middle instead of going grey. */
 fun oklabMix(a: Color, b: Color, t: Float): Color {
@@ -60,11 +62,13 @@ fun Modifier.fadeEdges(size: Dp = 22.dp): Modifier = this
     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = this.size.height - f, endY = this.size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, this.size.height - f), size = androidx.compose.ui.geometry.Size(this.size.width, f), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
   }
 
-/** One modern palette, light and dark. mode: 0 follows the phone, 1 light, 2 dark. No custom colours. */
+/** Two palettes, light and dark. mode: 0 follows the phone, 1 light, 2 dark. */
 fun palFor(systemDark: Boolean, mode: Int): Pal {
   val dark = when (mode) { 1 -> false; 2 -> true; else -> systemDark }
-  return if (dark) Pal(bg = Color(0xFF0B0B0E), surface = Color(0xFF1A1A21), text = Color(0xFFF3F3F6), muted = Color(0xFF8D8D99), line = Color(0x14FFFFFF), accent = Color(0xFFF2F2F4), onAccent = Color(0xFF0B0B0E), dark = true, card = Color(0xFF121217))
-  else Pal(bg = Color(0xFFF5F5F7), surface = Color(0xFFEBEBEF), text = Color(0xFF0E0E12), muted = Color(0xFF6A6A75), line = Color(0x14000000), accent = Color(0xFF131316), onAccent = Color(0xFFFFFFFF), dark = false, card = Color.White)
+  return if (dark) Pal(bg = Color(0xFF0D1117), surface = Color(0xFF161B22), text = Color(0xFFE6EDF3), muted = Color(0xFF8B949E), line = Color(0xFF30363D), accent = Color(0xFFA78BFA), onAccent = Color(0xFF0D1117), dark = true, card = Color(0xFF161B22),
+    recess = Color(0xFF090C10), ok = Color(0xFF3FB950), okBg = Color(0xFF12261E), warn = Color(0xFFD29922), warnBg = Color(0xFF271E11), err = Color(0xFFF85149), errBg = Color(0xFF2B1418))
+  else Pal(bg = Color(0xFFF8FAFC), surface = Color(0xFFFFFFFF), text = Color(0xFF0F172A), muted = Color(0xFF64748B), line = Color(0xFFE2E8F0), accent = Color(0xFF7C3AED), onAccent = Color(0xFFFFFFFF), dark = false, card = Color(0xFFFFFFFF),
+    recess = Color(0xFFF1F5F9), ok = Color(0xFF16A34A), okBg = Color(0xFFDCFCE7), warn = Color(0xFFD97706), warnBg = Color(0xFFFEF3C7), err = Color(0xFFDC2626), errBg = Color(0xFFFEE2E2))
 }
 
 @Composable
@@ -72,20 +76,24 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
   val t0 = palFor(isSystemInDarkTheme(), mode)
   // Colours glide to the new theme instead of snapping, so switching light and dark never flashes.
   val sp = androidx.compose.animation.core.tween<Color>(520, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-  val p = Pal(
-    androidx.compose.animation.animateColorAsState(t0.bg, sp, label = "bg").value, androidx.compose.animation.animateColorAsState(t0.surface, sp, label = "sf").value,
-    androidx.compose.animation.animateColorAsState(t0.text, sp, label = "tx").value, androidx.compose.animation.animateColorAsState(t0.muted, sp, label = "mu").value,
-    androidx.compose.animation.animateColorAsState(t0.line, sp, label = "ln").value, androidx.compose.animation.animateColorAsState(t0.accent, sp, label = "ac").value,
-    androidx.compose.animation.animateColorAsState(t0.onAccent, sp, label = "oa").value, t0.dark, androidx.compose.animation.animateColorAsState(t0.card, sp, label = "cd").value)
-  val hi = if (p.dark) p.surface else p.card
-  val cs = if (p.dark) darkColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.card, onSurface = p.text, onBackground = p.text, surfaceContainerHigh = hi, surfaceContainer = hi, surfaceVariant = p.surface, outlineVariant = p.line)
-  else lightColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, surface = p.card, onSurface = p.text, onBackground = p.text, surfaceContainerHigh = hi, surfaceContainer = hi, surfaceVariant = p.surface, outlineVariant = p.line)
+  @Composable fun g(c: Color, n: String) = androidx.compose.animation.animateColorAsState(c, sp, label = n).value
+  val p = Pal(g(t0.bg, "bg"), g(t0.surface, "sf"), g(t0.text, "tx"), g(t0.muted, "mu"), g(t0.line, "ln"), g(t0.accent, "ac"), g(t0.onAccent, "oa"), t0.dark, g(t0.card, "cd"),
+    g(t0.recess, "rc"), g(t0.ok, "ok"), g(t0.okBg, "okb"), g(t0.warn, "wn"), g(t0.warnBg, "wnb"), g(t0.err, "er"), g(t0.errBg, "erb"))
+  // Every Material slot maps to an app colour, so no default purple or grey can leak through, and no tonal tint is drawn.
+  val cs = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(
+    primary = p.accent, onPrimary = p.onAccent, primaryContainer = p.recess, onPrimaryContainer = p.text,
+    secondary = p.accent, onSecondary = p.onAccent, secondaryContainer = p.recess, onSecondaryContainer = p.text,
+    tertiary = p.accent, onTertiary = p.onAccent, tertiaryContainer = p.recess, onTertiaryContainer = p.text,
+    background = p.bg, onBackground = p.text, surface = p.card, onSurface = p.text, surfaceVariant = p.recess, onSurfaceVariant = p.muted,
+    surfaceTint = Color.Transparent, inverseSurface = p.text, inverseOnSurface = p.bg, inversePrimary = p.accent,
+    outline = p.line, outlineVariant = p.line, scrim = Color.Black, error = p.err, onError = p.onAccent, errorContainer = p.errBg, onErrorContainer = p.err,
+    surfaceBright = p.card, surfaceDim = p.bg, surfaceContainerLowest = p.card, surfaceContainerLow = p.card, surfaceContainer = p.card, surfaceContainerHigh = p.card, surfaceContainerHighest = p.card)
   val view = androidx.compose.ui.platform.LocalView.current
   if (!view.isInEditMode) SideEffect {
     val w = (view.context as? android.app.Activity)?.window
     if (w != null) { val c = androidx.core.view.WindowCompat.getInsetsController(w, view); c.isAppearanceLightStatusBars = !p.dark; c.isAppearanceLightNavigationBars = !p.dark }
   }
-  val shapes = Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
+  val shapes = Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(8.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(13.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(21.dp), extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(21.dp))
   val ff = when (Holder.s?.fontPick) { "system" -> androidx.compose.ui.text.font.FontFamily.SansSerif; "serif" -> androidx.compose.ui.text.font.FontFamily.Serif; else -> androidx.compose.ui.text.font.FontFamily.Default }
   CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = NexaTypography) { androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontFamily = ff), content) } }
 }

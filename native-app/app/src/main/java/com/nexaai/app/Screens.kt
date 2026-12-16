@@ -75,19 +75,20 @@ fun Root(st: AppState) {
       var tok by remember(c.id) { mutableStateOf("") }
       val ctxT = androidx.compose.ui.platform.LocalContext.current
       val page = if (c.url.contains("githubcopilot.com")) "https://github.com/settings/personal-access-tokens/new" else null
-      AlertDialog(onDismissRequest = { st.tokenFor = null }, title = { Text("Connect ${c.name}") },
+      AppDialog(onDismissRequest = { st.tokenFor = null }, title = { Text("Connect ${c.name}") },
         text = { Column {
           Text("${c.name} doesn't let apps sign in automatically. Create an access token on its website, copy it, and paste it here. Nexa keeps it encrypted on this phone.", color = p.muted, fontSize = 14.sp, lineHeight = 21.sp)
-          if (page != null) TextButton({ st.askLink(page) }, contentPadding = PaddingValues(vertical = 8.dp)) { Text("Open GitHub token page", color = p.text) }
+          if (page != null) AppTextButton({ st.askLink(page) }, contentPadding = PaddingValues(vertical = 8.dp)) { Text("Open GitHub token page", color = p.text) }
           Field("Access token", tok, secret = true) { tok = it }
         } },
-        confirmButton = { TextButton({ st.saveToken(c, tok) }) { Text("Connect") } }, dismissButton = { TextButton({ st.tokenFor = null }) { Text("Cancel") } })
+        confirmButton = { AppTextButton({ st.saveToken(c, tok) }) { Text("Connect") } }, dismissButton = { AppTextButton({ st.tokenFor = null }) { Text("Cancel") } })
     }
+    SchedWarnDialog(st)
     CrashInfo.text?.let { t ->
-      AlertDialog(onDismissRequest = { CrashInfo.text = null }, title = { Text("Nexa closed unexpectedly") },
+      AppDialog(onDismissRequest = { CrashInfo.text = null }, title = { Text("Nexa closed unexpectedly") },
         text = { Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = 320.dp)) { Text(t, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } },
-        confirmButton = { val cb = androidx.compose.ui.platform.LocalClipboardManager.current; TextButton({ cb.setText(androidx.compose.ui.text.AnnotatedString(t)); CrashInfo.text = null }) { Text("Copy") } },
-        dismissButton = { TextButton({ CrashInfo.text = null }) { Text("Close") } })
+        confirmButton = { val cb = androidx.compose.ui.platform.LocalClipboardManager.current; AppTextButton({ cb.setText(androidx.compose.ui.text.AnnotatedString(t)); CrashInfo.text = null }) { Text("Copy") } },
+        dismissButton = { AppTextButton({ CrashInfo.text = null }) { Text("Close") } })
     }
     st.confirmReq?.let { c -> ConfirmMorph(c, { st.confirmReq = null }, { st.confirmReq = null; c.onYes() }) }
     st.renderReq?.let { RenderChoice(st, it) }
@@ -108,7 +109,7 @@ fun Root(st: AppState) {
           Pill("Allow once") { st.answer(0) }
           Spacer(Modifier.height(10.dp))
           Pill("Always allow") { st.answer(1) }
-          TextButton({ st.answer(2) }, Modifier.fillMaxWidth()) { Text("Deny", color = p.text) }
+          AppTextButton({ st.answer(2) }, Modifier.fillMaxWidth()) { Text("Deny", color = p.text) }
         }
       }
     }
@@ -133,7 +134,7 @@ fun DocDialog(title: String, body: String, onClose: () -> Unit) {
     val numbered = title != "Credits and licences"
     Column(Modifier.fillMaxSize().background(p.bg).statusBarsPadding().navigationBarsPadding()) {
       Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClose) { Lucide("arrow-left", p.text, 24.dp) }
+        AppIconButton(onClose) { Lucide("arrow-left", p.text, 24.dp) }
         Text(title, color = p.text, style = Type.title, modifier = Modifier.weight(1f), maxLines = 1)
       }
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Sp.l)) {
@@ -215,7 +216,7 @@ fun NamePrompt(st: AppState) {
     Box(Modifier.fillMaxWidth().height(54.dp).clip(rs(40)).background(if (name.isNotBlank() && !busy) p.accent else p.muted.copy(alpha = 0.4f)).pressable {
       if (name.isNotBlank() && !busy) { busy = true; st.saveName(name.trim()) { why -> busy = false; err = why } }
     }, contentAlignment = Alignment.Center) { Text(if (busy) "Checking" else "Continue", color = p.onAccent, fontSize = 17.sp, fontWeight = FontWeight.Medium) }
-    TextButton({ st.store.nameAsked = true; st.needName = false }, Modifier.align(Alignment.CenterHorizontally)) { Text("Skip for now", color = p.muted) }
+    AppTextButton({ st.store.nameAsked = true; st.needName = false }, Modifier.align(Alignment.CenterHorizontally)) { Text("Skip for now", color = p.muted) }
   }
 }
 
@@ -238,8 +239,8 @@ fun FreeLlmWindow(st: AppState) {
         Text("Your API key", color = p.muted, fontSize = 12.sp)
         Text(key?.let { if (show) it else "•".repeat(14) + it.takeLast(4) } ?: (err ?: "Loading"), color = p.text, fontSize = 14.sp, maxLines = 1, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
       }
-      IconButton({ show = !show }) { Lucide(if (show) "eye-off" else "eye", p.text, 20.dp) }
-      IconButton({ key?.let { clip.setText(androidx.compose.ui.text.AnnotatedString(it)); st.notice = "API key copied" } }) { Lucide("copy", p.text, 20.dp) }
+      AppIconButton({ show = !show }) { Lucide(if (show) "eye-off" else "eye", p.text, 20.dp) }
+      AppIconButton({ key?.let { clip.setText(androidx.compose.ui.text.AnnotatedString(it)); st.notice = "API key copied" } }) { Lucide("copy", p.text, 20.dp) }
     }
     if (token != null) WebPane("http://127.0.0.1:3001/", Modifier.fillMaxSize(), hosts = setOf("127.0.0.1", "localhost"), token = token)
   }
@@ -278,7 +279,7 @@ fun Home(st: AppState) {
   ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = screen == 0, drawerContent = {
     ModalDrawerSheet(drawerContainerColor = p.surface, drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp), modifier = Modifier.width(310.dp)) {
       Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Logo(36.dp); Spacer(Modifier.width(12.dp)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); IconButton({ scope.launch { drawer.close() } }) { Lucide("x", p.text, 22.dp) } }
+        Row(verticalAlignment = Alignment.CenterVertically) { Logo(36.dp); Spacer(Modifier.width(12.dp)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ scope.launch { drawer.close() } }) { Lucide("x", p.text, 22.dp) } }
         Spacer(Modifier.height(16.dp))
         SearchBox("Search", q) { q = it }
         Spacer(Modifier.height(18.dp))
@@ -296,7 +297,7 @@ fun Home(st: AppState) {
               var pmenu by remember { mutableStateOf(false) }
               Box {
                 Box(Modifier.size(44.dp).clip(rs(40)).pressable { pmenu = true }, contentAlignment = Alignment.Center) { Lucide("ellipsis", p.muted, 20.dp) }
-                DropdownMenu(pmenu, { pmenu = false }, shape = rs(18), containerColor = androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)) {
+                AppMenu(pmenu, { pmenu = false }, shape = rs(18), containerColor = p.recess) {
                   MenuRow("plus", "New chat", false) { pmenu = false; st.newChat(pr.id); screen = 0; scope.launch { drawer.close() } }
                   MenuRow("pencil", "Rename or edit", false) { pmenu = false; editing = pr; pName = pr.name; pIns = pr.instructions }
                   MenuRow("folder", "Open workspace", false) { pmenu = false; Work.useProject(pr.id); st.openWin(Win("code", "code", "Workspace", "folder")); scope.launch { drawer.close() } }
@@ -342,8 +343,8 @@ fun Home(st: AppState) {
           Box(Modifier.size(40.dp).clip(rs(48)).background(p.accent), contentAlignment = Alignment.Center) { Text((st.store.name.firstOrNull()?.uppercase() ?: "?"), color = p.onAccent, fontSize = 18.sp, fontWeight = FontWeight.Medium) }
           Spacer(Modifier.width(12.dp))
           Column(Modifier.weight(1f)) { Text(st.store.name.ifBlank { "Your profile" }, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text("Add what you like", color = p.muted, fontSize = 13.sp) }
-          IconButton({ st.openWin(Win("gws", "gws", "All workspaces", "folder")); scope.launch { drawer.close() } }) { Lucide("folder", p.text, 22.dp) }
-          IconButton({ settingsTab = 0; screen = 1; scope.launch { drawer.close() } }) { Lucide("sliders-horizontal", p.text, 22.dp) }
+          AppIconButton({ st.openWin(Win("gws", "gws", "All workspaces", "folder")); scope.launch { drawer.close() } }) { Lucide("folder", p.text, 22.dp) }
+          AppIconButton({ settingsTab = 0; screen = 1; scope.launch { drawer.close() } }) { Lucide("sliders-horizontal", p.text, 22.dp) }
         }
       }
     }
@@ -380,10 +381,10 @@ fun Home(st: AppState) {
             .offset { androidx.compose.ui.unit.IntOffset(dx.value.toInt(), (dy.value - lift).toInt()) }
             .graphicsLayer { val v = pop.value; translationX = (1f - v.coerceAtMost(1f)) * (size.width + 30.dp.toPx()); scaleX = 0.55f + 0.45f * v; scaleY = 0.55f + 0.45f * v; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f); alpha = (v * 3f).coerceIn(0f, 1f) }
             .pointerInput(Unit) { detectDragGestures(onDragEnd = { scope.launch { val tx = if (dx.value < -maxX / 2f) -maxX else 0f; launch { dx.animateTo(tx, spring(0.8f, 320f)) } } }) { c, d -> c.consume(); scope.launch { dx.snapTo((dx.value + d.x).coerceIn(-maxX, 0f)); dy.snapTo((dy.value + d.y).coerceIn(-maxY, maxY)) } } }
-            .depth(12, rs(24)).clip(rs(24)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.16f)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            .depth(12, rs(24)).clip(rs(24)).background(p.recess).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(Triple("folder", "code", "Workspace"), Triple("terminal", "shell", "Shell"), Triple("globe", "browser", "Browser")).forEachIndexed { i, (ic, id, ttl) ->
               val on = st.wins.any { it.id == id }
-              Box(Modifier.size(44.dp).graphicsLayer { val v = itemPop[i].value; scaleX = v; scaleY = v; alpha = v.coerceIn(0f, 1f) }.clip(rs(18)).background(if (on) androidx.compose.ui.graphics.lerp(p.bg, tone, 0.3f) else androidx.compose.ui.graphics.Color.Transparent).pressable { st.toggleWin(Win(id, id, ttl, ic)) }, contentAlignment = Alignment.Center) { Lucide(ic, p.text, 22.dp) }
+              Box(Modifier.size(44.dp).graphicsLayer { val v = itemPop[i].value; scaleX = v; scaleY = v; alpha = v.coerceIn(0f, 1f) }.clip(rs(18)).background(if (on) p.recess else androidx.compose.ui.graphics.Color.Transparent).pressable { st.toggleWin(Win(id, id, ttl, ic)) }, contentAlignment = Alignment.Center) { Lucide(ic, p.text, 22.dp) }
             }
           }
         }
@@ -400,7 +401,7 @@ fun Home(st: AppState) {
             5 -> DiscoverScreen(st) { win = 0 }
             4 -> LogScreen { win = 0 }
             7 -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-              Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { IconButton({ win = 0 }) { Lucide("arrow-left", p.text, 24.dp) }; Text("FreeLLMAPI", color = p.text, style = Type.title) }
+              Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { AppIconButton({ win = 0 }) { Lucide("arrow-left", p.text, 24.dp) }; Text("FreeLLMAPI", color = p.text, style = Type.title) }
               Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalInWindow provides true) { FreeLlmWindow(st) } }
             }
             else -> KeysScreen(st) { win = 0 }
@@ -411,14 +412,14 @@ fun Home(st: AppState) {
   }
   st.wins.toList().forEachIndexed { i, w -> key(w.id) { FloatingWindow(w.title, w.icon, { st.closeWin(w.id) }, slot = i, closeNow = w.id in st.closing) { CompositionLocalProvider(LocalInWindow provides true) { WinContent(st, w) } } } }
   editing?.let { e ->
-    AlertDialog(onDismissRequest = { editing = null }, title = { Text(if (e.id.isEmpty()) "New project" else "Edit project") },
+    AppDialog(onDismissRequest = { editing = null }, title = { Text(if (e.id.isEmpty()) "New project" else "Edit project") },
       text = { Column { Field("Name", pName) { pName = it }
-        TextField(pIns, { pIns = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp), label = { Text("Instructions for every chat") }, shape = rs(14), colors = flatTextColors(p)) } },
-      confirmButton = { TextButton({ st.saveProject(e.id.ifEmpty { null }, pName, pIns); if (pName.isNotBlank()) editing = null }) { Text("Save") } }, dismissButton = { TextButton({ editing = null }) { Text("Cancel") } })
+        AppTextField(pIns, { pIns = it }, Modifier.fillMaxWidth(), label = "Instructions for every chat", minHeight = 120.dp) } },
+      confirmButton = { AppTextButton({ st.saveProject(e.id.ifEmpty { null }, pName, pIns); if (pName.isNotBlank()) editing = null }) { Text("Save") } }, dismissButton = { AppTextButton({ editing = null }) { Text("Cancel") } })
   }
   renaming?.let { c ->
-    AlertDialog(onDismissRequest = { renaming = null }, title = { Text("Rename chat") }, text = { Field("Name", newName) { newName = it } },
-      confirmButton = { TextButton({ st.rename(c, newName); renaming = null }) { Text("Save") } }, dismissButton = { TextButton({ renaming = null }) { Text("Cancel") } })
+    AppDialog(onDismissRequest = { renaming = null }, title = { Text("Rename chat") }, text = { Field("Name", newName) { newName = it } },
+      confirmButton = { AppTextButton({ st.rename(c, newName); renaming = null }) { Text("Save") } }, dismissButton = { AppTextButton({ renaming = null }) { Text("Cancel") } })
   }
 }
 
@@ -492,7 +493,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     }
     var picker by remember { mutableStateOf(false) }
     var effMenu by remember { mutableStateOf(false) }
-    if (picker) AlertDialog(onDismissRequest = { picker = false }, title = { Text("Model") }, text = { ModelPicker(st) }, confirmButton = { TextButton({ picker = false }) { Text("Done") } })
+    if (picker) AppDialog(onDismissRequest = { picker = false }, title = { Text("Model") }, text = { ModelPicker(st) }, confirmButton = { AppTextButton({ picker = false }) { Text("Done") } })
     AnimatedVisibility(st.editBackup != null, enter = expandVertically(spring(0.85f, 420f)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(140))) {
       Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Lucide("pencil", p.muted, 16.dp); Spacer(Modifier.width(8.dp))
@@ -511,8 +512,8 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
     }
     val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-    val inputBg = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.09f).copy(alpha = 0.6f)
-    val btnBg = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.2f)
+    val inputBg = p.recess.copy(alpha = 0.6f)
+    val btnBg = p.recess
     var focused by remember { mutableStateOf(false) }
     val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
     val expanded = focused
@@ -560,9 +561,9 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
               Text(st.model.substringAfterLast('/').take(16).ifBlank { "auto" }.replaceFirstChar { it.uppercase() }, color = p.text, fontSize = 14.sp, maxLines = 1)
               Text("  " + st.effort.replaceFirstChar { it.uppercase() }, color = p.muted, fontSize = 14.sp, maxLines = 1)
             }
-            DropdownMenu(effMenu, { effMenu = false }, shape = rs(20), containerColor = p.card) {
-              listOf("auto", "low", "medium", "high").forEach { e -> DropdownMenuItem({ Text(e.replaceFirstChar { it.uppercase() }, color = if (st.effort == e) p.accent else p.text) }, { st.pickEffort(e); effMenu = false }) }
-              DropdownMenuItem({ Text("Choose model", color = p.text) }, { effMenu = false; picker = true })
+            AppMenu(effMenu, { effMenu = false }, shape = rs(20), containerColor = p.card) {
+              listOf("auto", "low", "medium", "high").forEach { e -> AppMenuItem({ Text(e.replaceFirstChar { it.uppercase() }, color = if (st.effort == e) p.accent else p.text) }, { st.pickEffort(e); effMenu = false }) }
+              AppMenuItem({ Text("Choose model", color = p.text) }, { effMenu = false; picker = true })
             }
           }
         }
@@ -639,7 +640,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
         Text(body, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = 8.dp))
       }
-        DropdownMenu(umenu, { umenu = false }, shape = rs(18), containerColor = androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)) {
+        AppMenu(umenu, { umenu = false }, shape = rs(18), containerColor = p.recess) {
           MenuRow("pencil", "Edit", false) { umenu = false; Holder.s?.editFrom(m, body) }
           MenuRow("refresh-cw", "Resend", false) { umenu = false; Holder.s?.let { if (!it.busy) it.send(body) } }
           MenuRow("copy", "Copy", false) { umenu = false; clip.setText(androidx.compose.ui.text.AnnotatedString(body)) }
@@ -816,8 +817,9 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         val permNotif = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
         GroupCard {
           ActionRow("activity", "Tell me when work is done", "Sends a notification if Nexa finishes while the app is in the background.", trailing = {
-            Switch(st.notifyOn, { v -> st.pickNotify(v); if (v && android.os.Build.VERSION.SDK_INT >= 33) permNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+            AppToggle(st.notifyOn, { v -> st.pickNotify(v); if (v && android.os.Build.VERSION.SDK_INT >= 33) permNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS) })
           })
+          ChoiceRow(st, "chime", true, "volume-2", "Play a sound when Nexa finishes", "A short soft chime when a reply is done. It follows your phone's volume and silent mode.")
           ChoiceRow(st, "notifyAsk", true, "bell", "Tell me when Nexa needs my answer", "Sends a notification when Nexa asks you a question while the app is in the background.")
         }
       }
@@ -831,13 +833,13 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
           Spacer(Modifier.height(24.dp))
           Text("GitHub", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
           Text("Connected as ${st.ghUser}. Nexa can read your repositories and run code on GitHub.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
-          TextButton({ st.ghSignOut() }, contentPadding = PaddingValues(0.dp)) { Text("Disconnect GitHub", color = p.text) }
+          AppTextButton({ st.ghSignOut() }, contentPadding = PaddingValues(0.dp)) { Text("Disconnect GitHub", color = p.text) }
         }
         Spacer(Modifier.height(24.dp))
         YourData(st)
         Spacer(Modifier.height(28.dp))
         GroupCard { ActionRow("info", "Legal and policies", "Terms, privacy, usage, copyright") { tab = 8 } }
-        TextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+        AppTextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
       5 -> BehaviorTab(st)
       else -> UsageTab(st)
@@ -858,9 +860,8 @@ fun Field(label: String, value: String, secret: Boolean = false, onChange: (Stri
   // Back closes the keyboard and leaves the field, so focus can never trap the person (some Android 8 phones re-open it).
   androidx.activity.compose.BackHandler(enabled = has) { kb?.hide(); fm.clearFocus() }
   LaunchedEffect(imeB > 0, has) { if (imeB > 0) imeSeen = true else if (imeSeen) { imeSeen = false; if (has) fm.clearFocus() } }
-  TextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 12.dp).onFocusChanged { has = it.isFocused }, label = { Text(label) }, singleLine = true, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, shape = rs(14),
-    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { kb?.hide(); fm.clearFocus() }),
-    colors = flatTextColors(p))
+  AppTextField(value, onChange, Modifier.fillMaxWidth().padding(bottom = 13.dp).onFocusChanged { has = it.isFocused }, label = label, singleLine = true, secret = secret,
+    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { kb?.hide(); fm.clearFocus() }))
 }
 
 @Composable
@@ -877,7 +878,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
   var body by remember { mutableStateOf("") }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      if (!LocalInWindow.current) { IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
+      if (!LocalInWindow.current) { AppIconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Skills", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
     if (part != 2) Text("Skills are instructions Nexa follows. They never run code.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
@@ -890,9 +891,9 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
             Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             if (s.desc.isNotEmpty()) Text(s.desc, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
           }
-          Switch(s.on, { st.toggleSkill(s) })
+          AppToggle(s.on, { st.toggleSkill(s) })
         }
-        TextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+        AppTextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
       }
     }
     if (part != 1) CliPlugins(st)
@@ -906,8 +907,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
     Text("Write your own", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(12.dp))
     Field("Name", name) { name = it }
-    TextField(body, { body = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 120.dp), label = { Text("Instructions") }, shape = rs(14),
-      colors = flatTextColors(p))
+    AppTextField(body, { body = it }, Modifier.fillMaxWidth().padding(bottom = 13.dp), label = "Instructions", minHeight = 120.dp)
     Pill("Save skill") { st.addSkill(name, body); name = ""; body = "" }
     }
     Spacer(Modifier.height(24.dp))
@@ -920,15 +920,15 @@ fun LogScreen(back: () -> Unit) {
   val ctx = androidx.compose.ui.platform.LocalContext.current
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = Sp.l, vertical = 8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      if (!LocalInWindow.current) { IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
+      if (!LocalInWindow.current) { AppIconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Terminal", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)) } else Spacer(Modifier.weight(1f))
-      TextButton({ Log.clear() }) { Text("Clear", color = p.text) }
+      AppTextButton({ Log.clear() }) { Text("Clear", color = p.text) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
       Box(Modifier.size(10.dp).clip(rs(48)).background(when (Engine.state) { "ready" -> androidx.compose.ui.graphics.Color(0xFF2F9E6B); "error" -> androidx.compose.ui.graphics.Color(0xFFD94F4F); else -> p.muted }))
       Spacer(Modifier.width(10.dp))
       Text("FreeLLMAPI: ${Engine.message}", color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-      if (Engine.state == "error") TextButton({ Engine.restartApp(ctx) }) { Text("Restart app", color = p.text) }
+      if (Engine.state == "error") AppTextButton({ Engine.restartApp(ctx) }) { Text("Restart app", color = p.text) }
     }
     Text("Keys and sign-in tokens are never written here.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
     val shape = rs(14)
@@ -993,7 +993,7 @@ fun KeysScreen(st: AppState, back: () -> Unit) {
   }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = Sp.l, vertical = 8.dp)) {
     if (!LocalInWindow.current) Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton(back) { Lucide("arrow-left", p.text) }
+      AppIconButton(back) { Lucide("arrow-left", p.text) }
       Text("Provider keys", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     }
     Text("Add keys from free AI providers. FreeLLMAPI on this phone uses them and picks the best one for each reply.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 8.dp))
@@ -1011,7 +1011,7 @@ fun KeysScreen(st: AppState, back: () -> Unit) {
                 Text(provs.firstOrNull { it.platform == k.platform }?.name ?: k.platform, color = p.text, fontSize = 15.sp, maxLines = 1)
                 Text(k.masked.ifEmpty { "Key saved" }, color = p.muted, fontSize = 12.sp, maxLines = 1)
               }
-              IconButton({ st.confirm("Delete this key?", "Nexa will stop using this ${k.platform} key.", "Delete") {
+              AppIconButton({ st.confirm("Delete this key?", "Nexa will stop using this ${k.platform} key.", "Delete") {
                 scope.launch { try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.deleteKey(st.store, k.id) }; refresh++ } catch (e: Exception) { st.notice = e.message ?: "Couldn't delete the key" } } } }) { Lucide("trash", p.muted, 18.dp) }
             }
           }
@@ -1032,20 +1032,20 @@ fun KeysScreen(st: AppState, back: () -> Unit) {
   val ctxK = androidx.compose.ui.platform.LocalContext.current
   val clipK = androidx.compose.ui.platform.LocalClipboardManager.current
   adding?.let { pr ->
-    AlertDialog(onDismissRequest = { adding = null }, title = { Text("Add ${pr.name} key") },
+    AppDialog(onDismissRequest = { adding = null }, title = { Text("Add ${pr.name} key") },
       text = { if (pr.keyless) Text("This provider works without a key.") else Column {
         val site = ProviderUrls.map[pr.platform]
         Text("1. Open ${pr.name} and sign in.\n2. Create an API key and copy it.\n3. Come back and paste it here.", color = p.muted, fontSize = 14.sp, lineHeight = 21.sp)
         Row(Modifier.padding(vertical = 8.dp)) {
-          if (site != null) TextButton({ st.askLink(site) }, contentPadding = PaddingValues(end = 12.dp)) { Text("Open ${pr.name}", color = p.text) }
-          TextButton({ clipK.getText()?.text?.trim()?.let { keyText = it } }) { Text("Paste", color = p.text) }
+          if (site != null) AppTextButton({ st.askLink(site) }, contentPadding = PaddingValues(end = 12.dp)) { Text("Open ${pr.name}", color = p.text) }
+          AppTextButton({ clipK.getText()?.text?.trim()?.let { keyText = it } }) { Text("Paste", color = p.text) }
         }
         Field("API key", keyText, secret = true) { keyText = it } } },
-      confirmButton = { TextButton({
+      confirmButton = { AppTextButton({
         val k = keyText; adding = null
         scope.launch { try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.addKey(st.store, pr.platform, k) }; refresh++; st.notice = "${pr.name} added" } catch (e: Exception) { st.notice = e.message ?: "Couldn't add the key" } }
       }) { Text(if (pr.keyless) "Enable" else "Add") } },
-      dismissButton = { TextButton({ adding = null }) { Text("Cancel") } })
+      dismissButton = { AppTextButton({ adding = null }) { Text("Cancel") } })
   }
 }
 
@@ -1103,7 +1103,7 @@ fun UsageTab(st: AppState) {
   SectionTitle("On this phone")
   Row(horizontalArrangement = Arrangement.spacedBy(Sp.s)) {
     listOf("Chats" to st.chats.size.toString(), "Sent" to st.store.sent.toString(), "Replies" to st.store.replies.toString()).forEach { (k, v) ->
-      Column(Modifier.weight(1f).clip(rs(24)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.06f)).padding(Sp.l)) {
+      Column(Modifier.weight(1f).clip(rs(24)).background(p.recess).padding(Sp.l)) {
         Text(v, color = p.text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         Text(k, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = Sp.xs))
       }
@@ -1127,16 +1127,15 @@ fun MemoryTab(st: AppState) {
   var about by remember { mutableStateOf(st.about) }
   var mem by remember { mutableStateOf(st.memory) }
   SectionTitle("About you")
-  TextField(about, { about = it; st.saveAbout(it) }, Modifier.fillMaxWidth().heightIn(min = 96.dp), label = { Text("For example: I'm a nurse who likes short answers") }, shape = rs(24),
-    colors = flatTextColors(p))
+  AppTextField(about, { about = it; st.saveAbout(it) }, Modifier.fillMaxWidth(), placeholder = "For example: I'm a nurse who likes short answers", minHeight = 96.dp)
   Text("Nexa reads this at the start of every chat.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(start = Sp.s, top = Sp.s))
   SectionTitle("Behaviour")
   GroupCard {
     ActionRow("globe", "Related links", "After a reply, search the web for pages about your question and list them. Your question is sent to DuckDuckGo.", trailing = {
-      Switch(st.relatedOn, { st.pickRelated(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+      AppToggle(st.relatedOn, { st.pickRelated(it) })
     })
     ActionRow("folder", "Memory", "Nexa keeps what you tell it, in every chat, until you delete or change it.", trailing = {
-      Switch(st.memOn, { st.pickMemOn(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+      AppToggle(st.memOn, { st.pickMemOn(it) })
     })
   }
   SectionTitle("Notes")
@@ -1192,7 +1191,7 @@ fun MemoryTab(st: AppState) {
         var v by remember(line) { mutableStateOf(line) }
         Row(Modifier.fillMaxWidth().clip(rsIn(24, 8)).padding(start = Sp.m, top = 2.dp, bottom = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
           BasicTextField(v, { n -> v = n.replace("\n", " "); commit(lines.toMutableList().also { it[i] = v.trim() }) }, Modifier.weight(1f).padding(vertical = Sp.m), textStyle = TextStyle(color = p.text, fontSize = 15.sp, lineHeight = 21.sp), cursorBrush = SolidColor(p.accent))
-          IconButton({ commit(lines.toMutableList().also { it.removeAt(i) }) }) { Lucide("trash", p.muted, 20.dp) }
+          AppIconButton({ commit(lines.toMutableList().also { it.removeAt(i) }) }) { Lucide("trash", p.muted, 20.dp) }
         }
       }
     }
@@ -1264,9 +1263,9 @@ fun FloatingWindow(title: String, icon: String, onClose: () -> Unit, slot: Int =
         Row(Modifier.fillMaxWidth().pointerInput(mode) { if (mode == 0) detectDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { c, dd -> c.consume(); val nx = off.x + dd.x; val ny = off.y + dd.y; val loX = -12 * d; val hiX = maxOf(loX, sw - w - 12 * d); val loY = -66 * d; val hiY = maxOf(loY, sh - h - top - bottom - 66 * d); off = Offset(nx.coerceIn(loX, hiX), ny.coerceIn(loY, hiY)) } }.padding(start = 14.dp, end = 6.dp, top = 6.dp + (if (mode == 1) with(dens) { top.toDp() } else 0.dp), bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
           Lucide("grip", p.muted, 22.dp, stroke = 3f); Spacer(Modifier.width(12.dp))
           Text(title, color = p.text, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
-          IconButton({ mode = 2 }) { Lucide("minus", p.text, 22.dp) }
-          IconButton({ mode = if (mode == 1) 0 else 1 }) { Lucide(if (mode == 1) "shrink" else "maximize", p.text, 22.dp) }
-          IconButton(close) { Lucide("x", p.text, 22.dp) }
+          AppIconButton({ mode = 2 }) { Lucide("minus", p.text, 22.dp) }
+          AppIconButton({ mode = if (mode == 1) 0 else 1 }) { Lucide(if (mode == 1) "shrink" else "maximize", p.text, 22.dp) }
+          AppIconButton(close) { Lucide("x", p.text, 22.dp) }
         }
         Box(Modifier.fillMaxSize().padding(bottom = if (mode == 1) with(dens) { bottom.toDp() } else 0.dp)) { content() }
       }
@@ -1361,7 +1360,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
     if (selecting) Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
       if (selected) Box(Modifier.size(20.dp).clip(rs(6)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 14.dp) } else Lucide("square", p.muted, 20.dp)
     }
-    else if (st.runs[c.id]?.busy == true) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
+    else if (st.runs[c.id]?.busy == true) AppSpinner(Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
     else when (st.doneMark[c.id]) {
       "file" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 13.dp) }
       "reply" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) { Lucide("check", p.accent, 13.dp) }
@@ -1374,8 +1373,8 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
     }
     if (selecting) Spacer(Modifier.size(48.dp))
     if (!selecting) Box {
-      IconButton({ menu = true }) { Lucide("ellipsis", p.muted, 20.dp) }
-      DropdownMenu(menu, { menu = false }, shape = rs(18), containerColor = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.12f)) {
+      AppIconButton({ menu = true }) { Lucide("ellipsis", p.muted, 20.dp) }
+      AppMenu(menu, { menu = false }, shape = rs(18), containerColor = p.recess) {
         MenuRow("pencil", "Rename", false) { menu = false; onRename() }
         MenuRow("share", "Share", false) { menu = false
           val body = c.msgs.joinToString("\n\n") { (if (it.role == "user") "You: " else "Nexa: ") + it.text.replace(Regex("\\[\\[(file|img):.+?]]"), "").trim() }
@@ -1384,7 +1383,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
         if (st.projects.isNotEmpty()) MenuRow("folder", "Move to project", false) { menu = false; moveMenu = true }
         MenuRow("trash", "Delete", true) { menu = false; st.delete(c) }
       }
-      DropdownMenu(moveMenu, { moveMenu = false }, shape = rs(18), containerColor = androidx.compose.ui.graphics.lerp(p.bg, tone, 0.12f)) {
+      AppMenu(moveMenu, { moveMenu = false }, shape = rs(18), containerColor = p.recess) {
         if (st.projectOf(c) != null) MenuRow("x", "No project", false) { moveMenu = false; st.moveChat(c, "") }
         st.projects.forEach { pr -> MenuRow("folder", pr.name, false) { moveMenu = false; st.moveChat(c, pr.id) } }
       }
@@ -1422,7 +1421,7 @@ fun TraceBlock(allSteps: List<Step>, live: Boolean) {
     }
     Spacer(Modifier.width(4.dp)); Lucide("chevron-right", p.muted, 16.dp)
   }
-  if (open) androidx.compose.material3.ModalBottomSheet({ open = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = androidx.compose.ui.graphics.lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.06f), shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), contentWindowInsets = { WindowInsets(0) }) {
+  if (open) AppSheet({ open = false }) {
     ProgressSheet(steps, live, verb) { open = false }
   }
 }
@@ -1465,7 +1464,7 @@ private fun CodeBox(t: String) {
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
   androidx.compose.foundation.text.selection.SelectionContainer {
     val body = t.take(6000); val n = body.count { it == '\n' } + 1
-    Row(Modifier.fillMaxWidth().clip(rs(16)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.04f)).border(1.dp, p.muted.copy(alpha = 0.15f), rs(16)).padding(14.dp)) {
+    Row(Modifier.fillMaxWidth().clip(rs(16)).background(p.recess).border(1.dp, p.muted.copy(alpha = 0.15f), rs(16)).padding(14.dp)) {
       if (n > 1) Text((1..n).joinToString("\n"), color = p.muted.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 19.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.padding(end = 12.dp))
       Text(body, color = p.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, softWrap = n <= 1, modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()))
     }
@@ -1491,26 +1490,26 @@ fun GithubPanel(st: AppState, startup: Boolean) {
   var err by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
   Column(Modifier.fillMaxWidth()) {
-    Box(Modifier.size(52.dp).clip(rs(18)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)), contentAlignment = Alignment.Center) { Lucide("github", p.text, 28.dp) }
+    Box(Modifier.size(52.dp).clip(rs(18)).background(p.recess), contentAlignment = Alignment.Center) { Lucide("github", p.text, 28.dp) }
     Spacer(Modifier.height(16.dp))
     if (st.ghToken.isNotBlank()) {
       Text("GitHub connected", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
       Text("Signed in as " + st.ghUser + ". Render jobs run in a private repository named nexa-render in your account.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
       Pill("Disconnect") { st.ghSignOut() }
-      TextButton({ st.ghDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }
+      AppTextButton({ st.ghDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }
     } else {
       Text("Connect GitHub", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
       Text("Some things a phone can't do well, like video encoding, heavy images and command-line tools. Nexa can run them on GitHub's computers using your account. It creates a private repository named nexa-render and uses your free Actions minutes. You are asked every time before anything is sent. The token stays on this phone.", color = p.muted, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(vertical = 10.dp))
-      Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).pressable { st.askLink("https://github.com/settings/tokens/new?description=Nexa&scopes=repo,workflow") }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) { Text("1. Create a token on GitHub", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+      Box(Modifier.fillMaxWidth().clip(rs(40)).background(p.recess).pressable { st.askLink("https://github.com/settings/tokens/new?description=Nexa&scopes=repo,workflow") }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) { Text("1. Create a token on GitHub", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
       Spacer(Modifier.height(10.dp))
-      Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(horizontal = 18.dp, vertical = 14.dp)) {
+      Box(Modifier.fillMaxWidth().clip(rs(40)).background(p.recess).padding(horizontal = 18.dp, vertical = 14.dp)) {
         if (tok.isEmpty()) Text("2. Paste the token here", color = p.muted, fontSize = 15.sp)
         androidx.compose.foundation.text.BasicTextField(tok, { tok = it; err = null }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
       }
       err?.let { Text(it, color = DangerRed, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
       Spacer(Modifier.height(14.dp))
       Pill(if (busy) "Checking..." else "3. Connect") { if (!busy && tok.isNotBlank()) { busy = true; st.ghConnect(tok) { err = it; busy = false } } }
-      TextButton({ if (startup) st.ghSkip() else st.ghCancel() }, Modifier.fillMaxWidth()) { Text(if (startup) "Skip for now" else "Cancel", color = p.text) }
+      AppTextButton({ if (startup) st.ghSkip() else st.ghCancel() }, Modifier.fillMaxWidth()) { Text(if (startup) "Skip for now" else "Cancel", color = p.text) }
     }
   }
 }
@@ -1536,7 +1535,7 @@ fun RenderChoice(st: AppState, req: RenderReq) {
       }
       Spacer(Modifier.height(6.dp))
       Pill(if (sel == 0) "Run on this phone" else "Run on GitHub") { req.answer.complete(sel) }
-      TextButton({ req.answer.complete(2) }, Modifier.fillMaxWidth()) { Text("Cancel", color = p.text) }
+      AppTextButton({ req.answer.complete(2) }, Modifier.fillMaxWidth()) { Text("Cancel", color = p.text) }
     }
   }
 }
@@ -1578,20 +1577,20 @@ fun LinkSafetyPanel(st: AppState) {
   var on by remember { mutableStateOf(st.vtOn) }
   var ask by remember { mutableStateOf(st.askOn) }
   Column {
-    Box(Modifier.size(52.dp).clip(rs(18)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)), contentAlignment = Alignment.Center) { Lucide("shield", p.text, 28.dp) }
+    Box(Modifier.size(52.dp).clip(rs(18)).background(p.recess), contentAlignment = Alignment.Center) { Lucide("shield", p.text, 28.dp) }
     Spacer(Modifier.height(14.dp))
     Text("Safety checks", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     Text("Before Nexa opens any web page it checks the link with VirusTotal. If a link is flagged, Nexa picks a different site. This needs a free VirusTotal API key from virustotal.com (your profile, API key).", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Switch(on, { on = it; st.saveVt(key, it) }) }
-    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text("Ask before running commands and tools", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); Switch(ask, { ask = it; st.saveAsk(it) }) }
+    Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(on, { on = it; st.saveVt(key, it) }) }
+    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text("Ask before running commands and tools", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(ask, { ask = it; st.saveAsk(it) }) }
     Spacer(Modifier.height(8.dp))
-    Box(Modifier.fillMaxWidth().clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Box(Modifier.fillMaxWidth().clip(rs(40)).background(p.recess).padding(horizontal = 18.dp, vertical = 14.dp)) {
       if (key.isEmpty()) Text("VirusTotal API key", color = p.muted, fontSize = 15.sp)
       androidx.compose.foundation.text.BasicTextField(key, { key = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
     }
     Spacer(Modifier.height(14.dp))
     Pill("Save") { st.saveVt(key, on); st.saveAsk(ask); st.vtDialog = false }
-    TextButton({ st.vtDialog = false }, Modifier.fillMaxWidth()) { Text("Cancel", color = p.text) }
+    AppTextButton({ st.vtDialog = false }, Modifier.fillMaxWidth()) { Text("Cancel", color = p.text) }
   }
 }
 
@@ -1601,12 +1600,12 @@ fun DownloadPrompt(st: AppState, modifier: Modifier) {
   val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
   AnimatedVisibility(st.dl != null, modifier.navigationBarsPadding().padding(12.dp), enter = fadeIn(tween(240)) + slideInVertically(tween(380, easing = NxEase)) { it }, exit = fadeOut(tween(200)) + slideOutVertically(tween(300, easing = NxEase)) { it }) {
     val f = st.dl
-    Column(Modifier.fillMaxWidth().shadow(18.dp, rs(24)).clip(rs(24)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.14f)).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().shadow(18.dp, rs(24)).clip(rs(24)).background(p.recess).padding(16.dp)) {
       Text("Downloaded " + (f?.name ?: "") + ". Add to workspace?", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2)
       Spacer(Modifier.height(10.dp))
       Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("General", color = p.onAccent, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.addDownload("", "General") }.padding(horizontal = 16.dp, vertical = 10.dp))
-        st.projects.forEach { pr -> Text(pr.name, color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.2f)).pressable { st.addDownload(pr.id, pr.name) }.padding(horizontal = 16.dp, vertical = 10.dp)) }
+        st.projects.forEach { pr -> Text(pr.name, color = p.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clip(rs(40)).background(p.recess).pressable { st.addDownload(pr.id, pr.name) }.padding(horizontal = 16.dp, vertical = 10.dp)) }
         Text("Not now", color = p.muted, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).pressable { st.dl = null }.padding(horizontal = 12.dp, vertical = 10.dp))
       }
     }
@@ -1656,7 +1655,7 @@ fun ExtensionsScreen(st: AppState, back: () -> Unit) {
   var cat by remember { mutableStateOf(0) }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-      IconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
+      AppIconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Skills & plugins", color = p.text, style = Type.title, modifier = Modifier.weight(1f))
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

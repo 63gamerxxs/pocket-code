@@ -44,10 +44,11 @@ function start(opts) {
   const PRELOAD = path.join(dir, 'mcp-worker.js');
   fs.writeFileSync(PRELOAD, `'use strict';
 const { workerData: W } = require('worker_threads'); const path = require('path'); const fs = require('fs'); const Module = require('module');
-const allow = [W.base, W.tmp, ...W.roots].map((p) => path.resolve(p));
 const rp = fs.realpathSync.native || fs.realpathSync; const ex = fs.existsSync;
+// Android's app folder is a symlink (/data/user/0 -> /data/data), so allow both the plain and the real form of every allowed folder.
+const allow = [...new Set([W.base, W.tmp, ...W.roots].flatMap((p) => { const a = path.resolve(p); let b = a; try { b = rp(a); } catch (_) {} return [a, b]; }))];
 const sys = /^\\/(usr\\/|system\\/|apex\\/|etc\\/(ssl|localtime|hosts)|dev\\/(null|zero|urandom|random)|proc\\/(self|cpuinfo|meminfo))/;
-const ok = (p) => { try { if (p instanceof URL) p = require('url').fileURLToPath(p); if (Buffer.isBuffer(p)) p = p.toString(); if (typeof p !== 'string') return true; const r = path.resolve(ex(p) ? rp(p) : p); return allow.some((a) => r === a || r.startsWith(a + path.sep)) || sys.test(r); } catch (_) { return false; } };
+const ok = (p) => { try { if (p instanceof URL) p = require('url').fileURLToPath(p); if (Buffer.isBuffer(p)) p = p.toString(); if (typeof p !== 'string') return true; const plain = path.resolve(p); const r = ex(p) ? rp(p) : plain; const hit = (x) => allow.some((a) => x === a || x.startsWith(a + path.sep)); return (ex(p) ? hit(r) : hit(plain)) || sys.test(r); } catch (_) { return false; } };
 const deny = (p) => { const e = new Error('EACCES: Nexa does not let this server use ' + p); e.code = 'EACCES'; return e; };
 const names = ['readFile','writeFile','appendFile','readdir','mkdir','rm','rmdir','unlink','rename','copyFile','stat','lstat','open','opendir','access','realpath','truncate','chmod','utimes','symlink','link','readlink','mkdtemp','cp'];
 for (const k of names) {
@@ -85,9 +86,10 @@ try { Module.runMain(); } catch (e) { console.error(String((e && e.stack) || e))
         try { const m = JSON.parse(line); if (m.id !== undefined && m.id !== null && s.pending.has(m.id)) { s.pending.get(m.id)(m); s.pending.delete(m.id); } } catch (_) { log('[mcp ' + s.id + '] ' + line.slice(0, 200)); }
       }
     });
-    w.stderr.on('data', (d) => log('[mcp ' + s.id + '] ' + String(d).trim().slice(0, 300)));
-    w.on('exit', () => { s.worker = null; s.ready = false; for (const [, f] of s.pending) f({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'The server stopped' } }); s.pending.clear(); });
-    w.on('error', (e) => log('[mcp ' + s.id + '] ' + (e && e.message)));
+    s.last = '';
+    w.stderr.on('data', (d) => { const t = String(d).trim(); if (t) s.last = t.split('\n')[0].slice(0, 160); log('[mcp ' + s.id + '] ' + t.slice(0, 300)); });
+    w.on('exit', (code) => { s.worker = null; s.ready = false; const why = 'The server stopped' + (s.last ? ': ' + s.last : '') + ' (code ' + code + ')'; for (const [, f] of s.pending) f({ jsonrpc: '2.0', id: null, error: { code: -32000, message: why } }); s.pending.clear(); });
+    w.on('error', (e) => { s.last = String((e && e.message) || e).slice(0, 160); log('[mcp ' + s.id + '] ' + s.last); });
     s.worker = w; return w;
   }
   const state = (id) => { if (!live.has(id)) live.set(id, { id, worker: null, pending: new Map(), buf: '', ready: false, init: null, timer: null, seq: 1 }); return live.get(id); };

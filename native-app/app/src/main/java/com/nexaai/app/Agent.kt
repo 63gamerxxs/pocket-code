@@ -105,7 +105,7 @@ fun ChoiceDialog(st: AppState) {
       Spacer(Modifier.height(4.dp))
       Field("Something else", other) { other = it }
       if (req.multi || other.isNotBlank()) Pill("Send") { st.choose(((picked.toList()) + listOfNotNull(other.trim().ifEmpty { null })).joinToString(", ").ifEmpty { null }) }
-      TextButton({ st.choose(null) }, Modifier.fillMaxWidth()) { Text("Skip", color = p.muted) }
+      AppTextButton({ st.choose(null) }, Modifier.fillMaxWidth()) { Text("Skip", color = p.muted) }
     }
   }
 }
@@ -122,13 +122,15 @@ fun BehaviorTab(st: AppState) {
   Spacer(Modifier.height(24.dp))
   var rules by remember { mutableStateOf(st.store.str("rules")) }
   var hooks by remember { mutableStateOf(st.store.str("hooks")) }
+  ScheduledSection(st)
+  Spacer(Modifier.height(Sp.l))
   Text("Permission rules", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("One per line: deny shell_run rm *, ask web_fetch *, allow files_write notes/*. A deny always wins, then ask, then allow. Safety rules stay on either way.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-  TextField(rules, { rules = it; st.store.setStr("rules", it) }, Modifier.fillMaxWidth().heightIn(min = 90.dp), label = { Text("Rules") }, shape = rs(14), colors = flatTextColors(p))
+  AppTextField(rules, { rules = it; st.store.setStr("rules", it) }, Modifier.fillMaxWidth(), label = "Rules", minHeight = 90.dp)
   Spacer(Modifier.height(Sp.l))
   Text("Hooks", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("One per line: before shell_run: nexa check, or after files_write: ls. They run in Nexa's limited shell inside the project. A failing before hook stops the action.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-  TextField(hooks, { hooks = it; st.store.setStr("hooks", it) }, Modifier.fillMaxWidth().heightIn(min = 90.dp), label = { Text("Hooks") }, shape = rs(14), colors = flatTextColors(p))
+  AppTextField(hooks, { hooks = it; st.store.setStr("hooks", it) }, Modifier.fillMaxWidth(), label = "Hooks", minHeight = 90.dp)
   Spacer(Modifier.height(24.dp))
   Text("Who Nexa is", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("Shape how Nexa acts and how it answers. This changes style only; Nexa's safety rules always stay on.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
@@ -139,19 +141,19 @@ fun BehaviorTab(st: AppState) {
   }
   Spacer(Modifier.height(18.dp))
   Text("How Nexa acts", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-  TextField(acts, { acts = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().heightIn(min = 90.dp).padding(top = 6.dp), label = { Text("Personality, attitude, how proactive") }, shape = rs(14), colors = flatTextColors(p))
+  AppTextField(acts, { acts = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().padding(top = 6.dp), label = "Personality, attitude, how proactive", minHeight = 90.dp)
   Spacer(Modifier.height(14.dp))
   Text("How Nexa answers", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-  TextField(ans, { ans = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().heightIn(min = 90.dp).padding(top = 6.dp), label = { Text("Length, tone, format, language") }, shape = rs(14), colors = flatTextColors(p))
+  AppTextField(ans, { ans = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().padding(top = 6.dp), label = "Length, tone, format, language", minHeight = 90.dp)
   Spacer(Modifier.height(18.dp))
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Text("Show sources after research", color = p.text, fontSize = 16.sp); Text("A small window with the pages Nexa read opens when it finishes researching.", color = p.muted, fontSize = 13.sp) }
-    Switch(st.researchWin, { st.saveResearchWin(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+    AppToggle(st.researchWin, { st.saveResearchWin(it) })
   }
   Spacer(Modifier.height(12.dp))
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Text("Speak replies aloud", color = p.text, fontSize = 16.sp); Text("Nexa reads its answers with its voice.", color = p.muted, fontSize = 13.sp) }
-    Switch(st.voiceReply, { st.pickVoiceReply(it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent))
+    AppToggle(st.voiceReply, { st.pickVoiceReply(it) })
   }
 }
 

@@ -6,9 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -155,7 +153,7 @@ fun WorkspaceWindow(st: AppState, global: Boolean) {
         }
         if (cwd == null) LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
           items(roots, key = { it.second.path }) { (name, dir) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(rs(16)).background(lerp(p.bg, tone, 0.06f)).pressable { rootDir = dir; cwd = dir }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(rs(16)).background(p.recess).pressable { rootDir = dir; cwd = dir }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
               Lucide("folder", p.text, 22.dp); Spacer(Modifier.width(14.dp))
               Column(Modifier.weight(1f)) { Text(name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1); Text((dir.listFiles()?.size ?: 0).toString() + " items, " + FileOps.human(FileOps.size(dir)), color = p.muted, fontSize = 12.sp) }
             }
@@ -174,7 +172,7 @@ fun WorkspaceWindow(st: AppState, global: Boolean) {
                   Text(f.name, color = p.text, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                   Text((if (f.isDirectory) (f.listFiles()?.size ?: 0).toString() + " items" else FileOps.human(f.length())) + "  ·  " + java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(java.util.Date(f.lastModified())), color = p.muted, fontSize = 12.sp)
                 }
-                if (sel.isNotEmpty()) Box(Modifier.size(22.dp).clip(rs(7)).background(if (on) p.accent else lerp(p.bg, tone, 0.18f)), contentAlignment = Alignment.Center) { if (on) Lucide("check", p.onAccent, 14.dp) }
+                if (sel.isNotEmpty()) Box(Modifier.size(22.dp).clip(rs(7)).background(if (on) p.accent else p.recess), contentAlignment = Alignment.Center) { if (on) Lucide("check", p.onAccent, 14.dp) }
               }
             }
           }
@@ -201,27 +199,27 @@ fun WorkspaceWindow(st: AppState, global: Boolean) {
     }
     // Clipboard hint
     AnimatedVisibility(WorkClip.files.isNotEmpty() && viewing == null, Modifier.align(Alignment.BottomCenter).padding(10.dp), enter = fadeIn(tween(220)) + slideInVertically(tween(300, easing = NxEase)) { it }, exit = fadeOut(tween(160)) + slideOutVertically(tween(220, easing = NxEase)) { it }) {
-      Text((if (WorkClip.cut) "Cut " else "Copied ") + WorkClip.files.size + " - open a folder and tap the clipboard button", color = p.text, fontSize = 13.sp, modifier = Modifier.clip(rs(40)).background(lerp(p.bg, tone, 0.2f)).padding(horizontal = 16.dp, vertical = 10.dp))
+      Text((if (WorkClip.cut) "Cut " else "Copied ") + WorkClip.files.size + " - open a folder and tap the clipboard button", color = p.text, fontSize = 13.sp, modifier = Modifier.clip(rs(40)).background(p.recess).padding(horizontal = 16.dp, vertical = 10.dp))
     }
   }
 
   when (dialog) {
-    "newfile", "newfolder" -> AlertDialog({ dialog = null }, title = { Text(if (dialog == "newfolder") "New folder" else "New file") }, text = { Field("Name", field) { field = it } },
-      confirmButton = { TextButton({
+    "newfile", "newfolder" -> AppDialog({ dialog = null }, title = { Text(if (dialog == "newfolder") "New folder" else "New file") }, text = { Field("Name", field) { field = it } },
+      confirmButton = { AppTextButton({
         val d = cwd; val t = if (d != null && field.isNotBlank()) File(d, field.trim()).canonicalFile else null
         if (t != null && !t.path.startsWith(rootDir!!.canonicalPath + "/")) st.notice = "That name is outside this workspace"
         else if (t != null) { try { if (dialog == "newfolder") t.mkdirs() else { t.parentFile?.mkdirs(); t.createNewFile() }; version++ } catch (e: Exception) { st.notice = "Couldn't create it" } }
         dialog = null
-      }) { Text("Create") } }, dismissButton = { TextButton({ dialog = null }) { Text("Cancel") } })
-    "rename" -> AlertDialog({ dialog = null }, title = { Text("Rename") }, text = { Field("Name", field) { field = it } },
-      confirmButton = { TextButton({
+      }) { Text("Create") } }, dismissButton = { AppTextButton({ dialog = null }) { Text("Cancel") } })
+    "rename" -> AppDialog({ dialog = null }, title = { Text("Rename") }, text = { Field("Name", field) { field = it } },
+      confirmButton = { AppTextButton({
         val f = sel.firstOrNull(); val n = field.trim()
         if (f != null && n.isNotEmpty() && !n.contains('/')) { if (!f.renameTo(File(f.parentFile, n))) st.notice = "Couldn't rename" }
         sel.clear(); version++; dialog = null
-      }) { Text("Rename") } }, dismissButton = { TextButton({ dialog = null }) { Text("Cancel") } })
-    "info" -> AlertDialog({ dialog = null; if (viewing == null) sel.clear() }, title = { Text("Info") },
+      }) { Text("Rename") } }, dismissButton = { AppTextButton({ dialog = null }) { Text("Cancel") } })
+    "info" -> AppDialog({ dialog = null; if (viewing == null) sel.clear() }, title = { Text("Info") },
       text = { Text(sel.firstOrNull()?.let { FileOps.info(it) } ?: "", fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.verticalScroll(rememberScrollState())) },
-      confirmButton = { TextButton({ dialog = null; if (viewing == null) sel.clear() }) { Text("Close") } })
+      confirmButton = { AppTextButton({ dialog = null; if (viewing == null) sel.clear() }) { Text("Close") } })
   }
 }
 
@@ -235,7 +233,7 @@ private fun ArchivePanel(st: AppState, f: File, dir: File?, changed: () -> Unit)
         val d = dir ?: f.parentFile!!; val n = try { FileOps.unzip(f, FileOps.unique(d, f.nameWithoutExtension)) } catch (e: Exception) { -1 }
         st.notice = if (n >= 0) "Extracted $n files" else "Couldn't extract"; changed()
       }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) { Text("Extract to folder", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-      Box(Modifier.weight(1f).clip(rs(40)).background(lerp(p.bg, if (p.dark) Color.White else Color.Black, 0.14f)).pressable {
+      Box(Modifier.weight(1f).clip(rs(40)).background(p.recess).pressable {
         val d = dir ?: f.parentFile!!; val n = try { FileOps.unzip(f, d) } catch (e: Exception) { -1 }
         st.notice = if (n >= 0) "Extracted $n files here" else "Couldn't extract"; changed()
       }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) { Text("Extract here", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }

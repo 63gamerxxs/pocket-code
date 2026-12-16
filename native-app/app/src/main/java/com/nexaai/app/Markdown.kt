@@ -4,7 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -176,7 +175,7 @@ fun CodeBlock(lang: String, code: String) {
   val shown = if (cut) all.take(50).joinToString("\n") else code.trimEnd()
   val tone = if (p.dark) Color.White else Color.Black
   val maximize = { open(Doc(if (isHtml) "Preview" else "code.$ext", if (isHtml) "html" else "text", code, null, null, ext)) }
-  Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(rs(20)).background(androidx.compose.ui.graphics.lerp(p.bg, tone, 0.07f))) {
+  Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(rs(20)).background(p.recess)) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(lang.ifEmpty { "code" } + "  ·  " + all.size + (if (all.size == 1) " line" else " lines"), color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
       Box(Modifier.size(40.dp).clip(rs(40)).pressable { clip.setText(AnnotatedString(code)); Holder.s?.notice = "Code copied" }, contentAlignment = Alignment.Center) { Lucide("copy", p.muted, 18.dp) }

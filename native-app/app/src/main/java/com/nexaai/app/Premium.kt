@@ -8,8 +8,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,8 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Spacing scale used everywhere: 4, 8, 12, 16, 24, 32. */
-object Sp { val xs = 4.dp; val s = 8.dp; val m = 12.dp; val l = 16.dp; val xl = 24.dp; val xxl = 32.dp }
+/** Fibonacci spacing: 5, 8, 13, 21, 34, 55. Every gap and edge in the app comes from here. */
+object Sp { val xs = 5.dp; val s = 8.dp; val m = 13.dp; val l = 21.dp; val xl = 34.dp; val xxl = 55.dp }
 
 /** Group heading: sentence case, a thin rule runs to the edge. Not an all-caps label. */
 @Composable
@@ -37,8 +35,7 @@ fun SectionTitle(text: String) {
 @Composable
 fun RoundBtn(icon: String, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
   val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-  Box(Modifier.size(44.dp).clip(rs(48)).background(lerp(p.bg, tone, 0.08f)).pressable(onClick), contentAlignment = Alignment.Center) { Lucide(icon, tint ?: p.text, 20.dp) }
+  Box(Modifier.size(44.dp).clip(rs(48)).background(p.recess).border(1.dp, p.line, rs(48)).pressable(onClick), contentAlignment = Alignment.Center) { Lucide(icon, tint ?: p.text, 20.dp) }
 }
 
 /** Content sits at the bottom of the screen and scrolls when it is taller than the screen. */
@@ -49,12 +46,10 @@ fun ScrollBottom(modifier: Modifier = Modifier, content: @Composable ColumnScope
   }
 }
 
-/** A tonal rounded block that holds rows. Rows inside get corners of (24 - 8) = 16 so the curves stay concentric. */
+/** An elevated block that holds rows: hairline border, soft shadow in light mode. Rows inside use corners of (21 - 8) so the curves stay concentric. */
 @Composable
 fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
-  val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-  Column(Modifier.fillMaxWidth().clip(rs(24)).background(lerp(p.bg, tone, 0.055f)).animateContentSize(androidx.compose.animation.core.tween(260, easing = NxEase)).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+  Column(Modifier.fillMaxWidth().surfaceLook(21).animateContentSize(androidx.compose.animation.core.tween(260, easing = NxEase)).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
 }
 
 /** A centred column that scrolls when the screen is too short, so nothing is squeezed on small phones or when the keyboard is open. */
@@ -71,8 +66,7 @@ fun ActionRow(icon: String, title: String, sub: String = "", danger: Boolean = f
   val p = LocalPal.current
   val c = if (danger) DangerRed else p.text
   Row(Modifier.fillMaxWidth().clip(rsIn(24, 8)).then(if (onClick != null) Modifier.pressable(onClick) else Modifier).padding(horizontal = Sp.m, vertical = Sp.m), verticalAlignment = Alignment.CenterVertically) {
-    val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-    Box(Modifier.size(40.dp).clip(rs(48)).background(lerp(p.bg, tone, 0.09f)), contentAlignment = Alignment.Center) { Lucide(icon, if (danger) DangerRed else p.text, 20.dp) }
+    Box(Modifier.size(40.dp).clip(rs(48)).background(p.recess), contentAlignment = Alignment.Center) { Lucide(icon, if (danger) DangerRed else p.text, 20.dp) }
     Spacer(Modifier.width(Sp.m))
     Column(Modifier.weight(1f)) {
       Text(title, color = c, style = Type.body)
@@ -120,7 +114,7 @@ fun LiveWriteCard(rn: Run?) {
   if (rn == null || rn.liveText.isEmpty()) return
   val lines = rn.liveText.lines()
   val shown = lines.takeLast(14).joinToString("\n")
-  Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(rs(24)).background(lerp(p.bg, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.06f)).animateContentSize(androidx.compose.animation.core.tween(200, easing = NxEase)).padding(Sp.m)) {
+  Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(rs(24)).background(p.recess).animateContentSize(androidx.compose.animation.core.tween(200, easing = NxEase)).padding(Sp.m)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Lucide("pencil", p.muted, 16.dp); Spacer(Modifier.width(8.dp))
       Text("Writing " + rn.liveName.takeLast(40), color = p.text, style = Type.secondary, modifier = Modifier.weight(1f))
@@ -184,11 +178,11 @@ fun WavyTitle(text: String) {
 @Composable
 fun ChoiceRow(st: AppState, key: String, def: Boolean, icon: String, title: String, sub: String) {
   val p = LocalPal.current
-  ActionRow(icon, title, sub, trailing = { Switch(st.flag(key, def), { st.setFlag(key, it) }, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent)) })
+  ActionRow(icon, title, sub, trailing = { AppToggle(st.flag(key, def), { st.setFlag(key, it) }) })
 }
 
 @Composable
 fun SwitchRow(on: Boolean, icon: String, title: String, sub: String, onChange: (Boolean) -> Unit) {
   val p = LocalPal.current
-  ActionRow(icon, title, sub, trailing = { Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent)) })
+  ActionRow(icon, title, sub, trailing = { AppToggle(on, onChange) })
 }
