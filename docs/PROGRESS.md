@@ -186,3 +186,14 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Servers need nodejs-mobile Node 18: versions pinned to SDK 1.x releases. Untested on device.
 - Claude Code parity: permission rules (deny/ask/allow per tool and target), hooks (before/after tool, run in the limited shell), checkpoints and /rewind (file tools only, last 5 steps). Settings > Nexa.
 - Not added: hooks with unrestricted shell, auto-run of unknown code, anything that bypasses safety rules.
+
+## Dec 16 batch 6: UI rebuild, scheduled tasks, chime (run 49742353322 green, compile only, never run on a device)
+- Theme: exact light/dark tokens (recess, status pairs), every Material slot mapped, no tonal tint. Fibonacci spacing (5 8 13 21 34 55) and corners (8 13 21). Buttons and chips are 13dp rounded rectangles; only 48+ stays circular.
+- Primitives.kt: AppCard, AppToggle, AppTextField, AppButton, AppTextButton, AppIconButton, AppSpinner, AppDialog, AppSheet, AppMenu, AppMenuItem, AppTabs, StatusPill. All Material Switch, AlertDialog, TextField, DropdownMenu, TextButton, IconButton, ModalBottomSheet, CircularProgressIndicator calls replaced.
+- Discover: category chip rows removed; tabs Connectors/Skills/Plugins/Custom; cards with a Details fold.
+- Code block: fixed #090C10 surface in both modes, language badge, copy icon.
+- Chime.kt: synthesized two-note sound after a reply (setting "chime", default on).
+- Sched.kt: scheduled tasks. Master approval and per-task approval are encrypted tokens; gate before each run (master, task token, notifications on); any failure switches everything off, cancels alarms, warns and asks again. Unattended runs refuse dialogs and cannot use shell, publish, browser, connectors, helpers. 10 minute cap. Boot receiver re-arms only if gates pass.
+- Nested helpers: a helper may delegate up to 3 sub-helpers, one level, 14 helpers per swarm.
+- Memory graph fix: Android app folder is a symlink (/data/user/0 -> /data/data); the MCP host guard now allows both forms and still denies symlink escapes. Stop errors now carry the reason.
+- Not done yet: padding sweep of every screen, status pills in the API key list, files and models screens.
