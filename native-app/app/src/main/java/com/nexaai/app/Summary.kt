@@ -70,7 +70,7 @@ private fun Dot(state: Int, n: Int, size: Int = 28) {
 @Composable
 fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (Int) -> Unit) {
   val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   val groups = remember(steps.size, steps.lastOrNull()?.state, steps.lastOrNull()?.detail?.length) { groupSteps(steps) }
   val plan = planOf(steps)
   val uri = androidx.compose.ui.platform.LocalUriHandler.current

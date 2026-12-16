@@ -63,11 +63,11 @@ import androidx.compose.ui.window.PopupProperties
 
 /** Elevated surface: a card, a panel. Hairline border always; a soft shadow in light mode only. */
 @Composable
-fun Modifier.surfaceLook(radius: Int = 21): Modifier {
+fun Modifier.surfaceLook(radius: Int = 21, pop: Boolean = false): Modifier {
   val p = LocalPal.current
   val shape = RoundedCornerShape(radius.dp)
   val base = if (p.dark) this else this.shadow(2.dp, shape, clip = false, ambientColor = Color(0x14000000), spotColor = Color(0x1A0F172A))
-  return base.clip(shape).background(p.card).border(1.dp, p.line, shape)
+  return base.clip(shape).background(if (pop) p.pop else p.card).border(1.dp, p.line, shape)
 }
 
 @Composable
@@ -80,7 +80,7 @@ fun AppCard(modifier: Modifier = Modifier, padding: Dp = Sp.l, radius: Int = 21,
 fun AppToggle(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
   val p = LocalPal.current
   val track by animateColorAsState(if (checked) p.accent else p.line, tween(220, easing = NxEase), label = "tt")
-  val thumb by animateColorAsState(if (checked) p.onAccent else if (p.dark) p.muted else Color.White, tween(220, easing = NxEase), label = "th")
+  val thumb by animateColorAsState(if (checked) p.onAccent else p.muted, tween(220, easing = NxEase), label = "th")
   val x by animateDpAsState(if (checked) 18.dp else 3.dp, spring(0.8f, 520f), label = "tx")
   Box(modifier.size(width = 46.dp, height = 44.dp).alpha(if (enabled) 1f else 0.4f)
     .clickable(enabled = enabled && onCheckedChange != null, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Switch) { onCheckedChange?.invoke(!checked) },
@@ -106,10 +106,10 @@ fun AppTextField(
   val src = remember { MutableInteractionSource() }
   val focused by src.collectIsFocusedAsState()
   val border by animateColorAsState(if (focused) p.accent else p.line, tween(180, easing = NxEase), label = "fb")
-  val shape = RoundedCornerShape(13.dp)
+  val shape = RoundedCornerShape(24.dp)
   Column(modifier) {
     if (label != null) Text(label, color = p.muted, style = Type.caption, modifier = Modifier.padding(start = 2.dp, bottom = Sp.xs))
-    Box(Modifier.fillMaxWidth().heightIn(min = maxOf(minHeight, 48.dp)).clip(shape).border(1.dp, border, shape).padding(horizontal = Sp.m, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+    Box(Modifier.fillMaxWidth().heightIn(min = maxOf(minHeight, 48.dp)).clip(shape).border(1.dp, border, shape).padding(horizontal = Sp.l, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
       if (value.isEmpty() && placeholder != null) Text(placeholder, color = p.muted.copy(alpha = 0.7f), style = textStyle)
       BasicTextField(value, onValueChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = singleLine, interactionSource = src,
         textStyle = textStyle.copy(color = p.text), cursorBrush = SolidColor(p.accent),
@@ -125,7 +125,7 @@ enum class BtnKind { Primary, Secondary, Ghost, Danger }
 @Composable
 fun AppButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: BtnKind = BtnKind.Primary, enabled: Boolean = true, icon: String? = null) {
   val p = LocalPal.current
-  val shape = RoundedCornerShape(13.dp)
+  val shape = RoundedCornerShape(50)
   val bg = when (kind) { BtnKind.Primary -> p.accent; BtnKind.Danger -> p.errBg; else -> Color.Transparent }
   val fg = when (kind) { BtnKind.Primary -> p.onAccent; BtnKind.Danger -> p.err; BtnKind.Ghost -> p.muted; else -> p.text }
   val mod = modifier.heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.4f).clip(shape).background(bg)
@@ -187,7 +187,7 @@ fun AppDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Uni
     CompositionLocalProvider(LocalContentColor provides p.text) {
       Column(modifier.padding(horizontal = Sp.l).widthIn(max = 420.dp).fillMaxWidth()
         .graphicsLayer { alpha = a.value; val s = 0.96f + 0.04f * a.value; scaleX = s; scaleY = s }
-        .surfaceLook(21).padding(Sp.l)) {
+        .surfaceLook(21, pop = true).padding(Sp.l)) {
         if (title != null) { CompositionLocalProvider(LocalContentColor provides p.text) { ProvideTitle(title) }; Spacer(Modifier.height(Sp.m)) }
         if (text != null) { Box(Modifier.weight(1f, fill = false)) { text() }; Spacer(Modifier.height(Sp.l)) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Sp.xs, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
@@ -249,7 +249,7 @@ fun AppMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier 
   Popup(MenuPos(margin), onDismissRequest, PopupProperties(focusable = true)) {
     CompositionLocalProvider(LocalContentColor provides p.text) {
       Column(modifier.padding(vertical = Sp.xs).graphicsLayer { alpha = a.value; val s = 0.95f + 0.05f * a.value; scaleX = s; scaleY = s }
-        .widthIn(min = 160.dp, max = 280.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).surfaceLook(13).padding(vertical = Sp.xs), content = content)
+        .widthIn(min = 160.dp, max = 280.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).surfaceLook(21, pop = true).padding(vertical = Sp.xs), content = content)
     }
   }
 }

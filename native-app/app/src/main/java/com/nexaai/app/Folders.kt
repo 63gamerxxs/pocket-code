@@ -233,20 +233,20 @@ fun DiffDialog(st: AppState) {
   val r = st.diff ?: return
   val p = LocalPal.current
   androidx.compose.ui.window.Dialog({ r.answer.complete(false) }) {
-    Column(Modifier.clip(rs(21)).background(p.surface).border(1.dp, p.line, rs(21)).padding(Sp.l)) {
+    Column(Modifier.clip(rs(21)).background(p.pop).border(1.dp, p.line, rs(21)).padding(Sp.l)) {
       Text(if (r.isNew) "Create a file?" else "Change a file?", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
       Spacer(Modifier.height(Sp.s))
       Text("${r.folder}/${r.path}", color = p.muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
       Spacer(Modifier.height(Sp.xs))
       Text("+${r.added} added, -${r.removed} removed. Nothing changes until you approve.", color = p.muted, fontSize = 13.sp)
       Spacer(Modifier.height(Sp.m))
-      LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp).clip(rs(13)).background(Color(0xFF090C10)).border(1.dp, Color(0xFF30363D), rs(13)).padding(vertical = Sp.s)) {
+      LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp).clip(rs(13)).background(Color(0xFF181818)).border(1.dp, Color(0xFF313338), rs(13)).padding(vertical = Sp.s)) {
         items(r.lines.size) { i ->
           val (k, t) = r.lines[i]
-          val bg = when (k) { '+' -> Color(0x3328A745); '-' -> Color(0x33F85149); else -> Color.Transparent }
+          val bg = when (k) { '+' -> Color(0x334ADE80); '-' -> Color(0x33F87171); else -> Color.Transparent }
           Row(Modifier.fillMaxWidth().background(bg).padding(horizontal = Sp.s, vertical = 1.dp)) {
-            Text(if (k == ' ') "  " else "$k ", color = when (k) { '+' -> Color(0xFF3FB950); '-' -> Color(0xFFF85149); else -> Color(0xFF8B949E) }, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-            Text(t.ifEmpty { " " }, color = Color(0xFFE6EDF3), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+            Text(if (k == ' ') "  " else "$k ", color = when (k) { '+' -> Color(0xFF4ADE80); '-' -> Color(0xFFF87171); else -> Color(0xFFA0A0A0) }, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+            Text(t.ifEmpty { " " }, color = Color(0xFFE0E0E0), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
           }
         }
       }

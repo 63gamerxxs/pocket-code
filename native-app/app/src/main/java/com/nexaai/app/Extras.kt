@@ -52,7 +52,7 @@ fun highlightShell(code: String, p: Pal): AnnotatedString {
   val cmd = if (dark) Color(0xFF7FD6A0) else Color(0xFF1F7A4D)
   val flag = if (dark) Color(0xFF8AB4F8) else Color(0xFF2B5FC4)
   val str = if (dark) Color(0xFFF2C46D) else Color(0xFF9A6700)
-  val vr = if (dark) Color(0xFFD7A8FF) else Color(0xFF7A3FC0)
+  val vr = if (dark) Color(0xFFB0B8C4) else Color(0xFF4B5563)
   return buildAnnotatedString {
     code.lines().forEachIndexed { idx, line ->
       if (idx > 0) append('\n')

@@ -101,7 +101,7 @@ private fun inline(s: String, p: Pal): AnnotatedString = buildAnnotatedString {
 fun RichText(text: AnnotatedString, color: Color, fontSize: TextUnit, lineHeight: TextUnit, modifier: Modifier = Modifier, fontWeight: FontWeight? = null) {
   val p = LocalPal.current
   var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-  val chip = if (p.dark) Color(0xFF3A3A3C) else Color(0xFFE8E6E3)
+  val chip = p.recess
   val spans = remember(text) { text.getStringAnnotations("code", 0, text.length) }
   Text(text, color = color, fontSize = fontSize, lineHeight = lineHeight, fontWeight = fontWeight, onTextLayout = { layout = it }, modifier = modifier.drawBehind {
     val l = layout ?: return@drawBehind
@@ -173,10 +173,10 @@ fun CodeBlock(lang: String, code: String) {
   val all = code.trimEnd().lines()
   val cut = all.size > 50
   val shown = if (cut) all.take(50).joinToString("\n") else code.trimEnd()
-  val tone = if (p.dark) Color.White else Color.Black
+  val tone = p.text
   val maximize = { open(Doc(if (isHtml) "Preview" else "code.$ext", if (isHtml) "html" else "text", code, null, null, ext)) }
   // Code always sits on a recessed dark surface, in light and in dark mode.
-  val codeBg = Color(0xFF090C10); val codeLine = Color(0xFF30363D); val codeText = Color(0xFFE6EDF3); val codeMuted = Color(0xFF8B949E)
+  val codeBg = Color(0xFF181818); val codeLine = Color(0xFF313338); val codeText = Color(0xFFE0E0E0); val codeMuted = Color(0xFF8B949E)
   val shapeC = rs(21)
   Column(Modifier.fillMaxWidth().padding(vertical = Sp.xs).clip(shapeC).background(codeBg).border(1.dp, codeLine, shapeC)) {
     Row(Modifier.fillMaxWidth().padding(start = Sp.m, end = Sp.xs, top = Sp.xs), verticalAlignment = Alignment.CenterVertically) {

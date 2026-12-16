@@ -93,7 +93,7 @@ object FileOps {
 fun WorkspaceWindow(st: AppState, global: Boolean) {
   val p = LocalPal.current
   val ctx = androidx.compose.ui.platform.LocalContext.current
-  val tone = if (p.dark) Color.White else Color.Black
+  val tone = p.text
   val roots = remember(global, st.projects.toList()) { if (global) listOf("General" to Work.dirFor("")) + st.projects.map { it.name to Work.dirFor(it.id) } else emptyList() }
   var rootDir by remember { mutableStateOf<File?>(if (global) null else Work.root) }
   var cwd by remember { mutableStateOf<File?>(if (global) null else Work.root) }

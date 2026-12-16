@@ -12,7 +12,7 @@ private class Hue(dark: Boolean) {
   val comment = if (dark) Color(0xFF7D8590) else Color(0xFF8A8F98)
   val string = if (dark) Color(0xFF9ECE6A) else Color(0xFF3C8A3E)
   val number = if (dark) Color(0xFFFF9E64) else Color(0xFFC2570C)
-  val keyword = if (dark) Color(0xFFBB9AF7) else Color(0xFF7C3AED)
+  val keyword = if (dark) Color(0xFF8AB4F8) else Color(0xFF2B5FC4)
   val type = if (dark) Color(0xFF7DCFFF) else Color(0xFF0B7FAB)
   val tag = if (dark) Color(0xFFF7768E) else Color(0xFFD1344F)
   val attr = if (dark) Color(0xFFE0AF68) else Color(0xFF9A6700)

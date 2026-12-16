@@ -403,7 +403,7 @@ fun WorkPane(st: AppState) {
 
 /** Colours for shell output: prompts, errors, successes, and standard colour codes from programs. */
 fun shellColor(line: String, p: Pal): androidx.compose.ui.text.AnnotatedString {
-  val green = androidx.compose.ui.graphics.Color(0xFF3DDC84); val red = androidx.compose.ui.graphics.Color(0xFFFF6B6B); val cyan = androidx.compose.ui.graphics.Color(0xFF22C3E6); val amber = androidx.compose.ui.graphics.Color(0xFFFFC53D); val violet = androidx.compose.ui.graphics.Color(0xFFB9A8FF)
+  val green = androidx.compose.ui.graphics.Color(0xFF4ADE80); val red = androidx.compose.ui.graphics.Color(0xFFF87171); val cyan = androidx.compose.ui.graphics.Color(0xFF22C3E6); val amber = androidx.compose.ui.graphics.Color(0xFFFFC53D); val violet = androidx.compose.ui.graphics.Color(0xFFB9A8FF)
   if (line.contains("\u001B[")) {
     return androidx.compose.ui.text.buildAnnotatedString {
       var color = p.text; var bold = false; var i = 0

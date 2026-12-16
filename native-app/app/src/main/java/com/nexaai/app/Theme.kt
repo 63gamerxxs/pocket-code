@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 
 /** One palette. bg = page, card/surface = elevated (cards, dialogs, top bar), recess = inputs and code, line = borders. Status pairs are colour on tint. */
 class Pal(val bg: Color, val surface: Color, val text: Color, val muted: Color, val line: Color, val accent: Color, val onAccent: Color, val dark: Boolean, val card: Color = bg,
-  val recess: Color = bg, val ok: Color = Color.Unspecified, val okBg: Color = Color.Unspecified, val warn: Color = Color.Unspecified, val warnBg: Color = Color.Unspecified, val err: Color = Color.Unspecified, val errBg: Color = Color.Unspecified)
+  val recess: Color = bg, val ok: Color = Color.Unspecified, val okBg: Color = Color.Unspecified, val warn: Color = Color.Unspecified, val warnBg: Color = Color.Unspecified, val err: Color = Color.Unspecified, val errBg: Color = Color.Unspecified, val pop: Color = card)
 
 val LocalPal = compositionLocalOf { palFor(false, 0) }
 
@@ -32,7 +32,7 @@ val LocalPal = compositionLocalOf { palFor(false, 0) }
 fun rs(base: Int): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(nexaRadius(base).dp)
 
 /** Corners follow the Fibonacci steps 8, 13, 21. Only 48 and up stays a full circle (avatars, round icon buttons). Buttons and chips are 13dp rounded rectangles, not pills. */
-fun nexaRadius(base: Int): Int = when { base >= 48 -> base; base >= 40 -> 13; base >= 22 -> 21; base >= 14 -> 13; base >= 9 -> 13; else -> 8 }
+fun nexaRadius(base: Int): Int = when { base >= 48 -> base; base >= 40 -> 24; base >= 22 -> 21; base >= 14 -> 13; base >= 9 -> 13; else -> 8 }
 
 /** Blends two colours in OKLab, so gradients stay clean in the middle instead of going grey. */
 fun oklabMix(a: Color, b: Color, t: Float): Color {
@@ -65,10 +65,10 @@ fun Modifier.fadeEdges(size: Dp = 22.dp): Modifier = this
 /** Two palettes, light and dark. mode: 0 follows the phone, 1 light, 2 dark. */
 fun palFor(systemDark: Boolean, mode: Int): Pal {
   val dark = when (mode) { 1 -> false; 2 -> true; else -> systemDark }
-  return if (dark) Pal(bg = Color(0xFF0D1117), surface = Color(0xFF161B22), text = Color(0xFFE6EDF3), muted = Color(0xFF8B949E), line = Color(0xFF30363D), accent = Color(0xFFA78BFA), onAccent = Color(0xFF0D1117), dark = true, card = Color(0xFF161B22),
-    recess = Color(0xFF090C10), ok = Color(0xFF3FB950), okBg = Color(0xFF12261E), warn = Color(0xFFD29922), warnBg = Color(0xFF271E11), err = Color(0xFFF85149), errBg = Color(0xFF2B1418))
-  else Pal(bg = Color(0xFFF8FAFC), surface = Color(0xFFFFFFFF), text = Color(0xFF0F172A), muted = Color(0xFF64748B), line = Color(0xFFE2E8F0), accent = Color(0xFF7C3AED), onAccent = Color(0xFFFFFFFF), dark = false, card = Color(0xFFFFFFFF),
-    recess = Color(0xFFF1F5F9), ok = Color(0xFF16A34A), okBg = Color(0xFFDCFCE7), warn = Color(0xFFD97706), warnBg = Color(0xFFFEF3C7), err = Color(0xFFDC2626), errBg = Color(0xFFFEE2E2))
+  return if (dark) Pal(bg = Color(0xFF121212), surface = Color(0xFF1E1E1E), text = Color(0xFFE0E0E0), muted = Color(0xFFA0A0A0), line = Color(0xFF313338), accent = Color(0xFFE0E0E0), onAccent = Color(0xFF121212), dark = true, card = Color(0xFF1E1E1E),
+    recess = Color(0xFF252525), ok = Color(0xFF4ADE80), okBg = Color(0xFF14281D), warn = Color(0xFFFACC15), warnBg = Color(0xFF2A2410), err = Color(0xFFF87171), errBg = Color(0xFF2D1A1A), pop = Color(0xFF2D2D2D))
+  else Pal(bg = Color(0xFFFAFAFA), surface = Color(0xFFFFFFFF), text = Color(0xFF1F1F1F), muted = Color(0xFF666666), line = Color(0xFFE3E3E3), accent = Color(0xFF1F1F1F), onAccent = Color(0xFFFFFFFF), dark = false, card = Color(0xFFFFFFFF),
+    recess = Color(0xFFF0F0F0), ok = Color(0xFF15803D), okBg = Color(0xFFDCFCE7), warn = Color(0xFFA16207), warnBg = Color(0xFFFEF3C7), err = Color(0xFFB91C1C), errBg = Color(0xFFFEE2E2), pop = Color(0xFFFFFFFF))
 }
 
 @Composable
@@ -78,7 +78,7 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
   val sp = androidx.compose.animation.core.tween<Color>(520, easing = androidx.compose.animation.core.FastOutSlowInEasing)
   @Composable fun g(c: Color, n: String) = androidx.compose.animation.animateColorAsState(c, sp, label = n).value
   val p = Pal(g(t0.bg, "bg"), g(t0.surface, "sf"), g(t0.text, "tx"), g(t0.muted, "mu"), g(t0.line, "ln"), g(t0.accent, "ac"), g(t0.onAccent, "oa"), t0.dark, g(t0.card, "cd"),
-    g(t0.recess, "rc"), g(t0.ok, "ok"), g(t0.okBg, "okb"), g(t0.warn, "wn"), g(t0.warnBg, "wnb"), g(t0.err, "er"), g(t0.errBg, "erb"))
+    g(t0.recess, "rc"), g(t0.ok, "ok"), g(t0.okBg, "okb"), g(t0.warn, "wn"), g(t0.warnBg, "wnb"), g(t0.err, "er"), g(t0.errBg, "erb"), g(t0.pop, "pp"))
   // Every Material slot maps to an app colour, so no default purple or grey can leak through, and no tonal tint is drawn.
   val cs = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(
     primary = p.accent, onPrimary = p.onAccent, primaryContainer = p.recess, onPrimaryContainer = p.text,

@@ -213,7 +213,7 @@ fun NamePrompt(st: AppState) {
     Text("A first name or nickname. It stays on this phone and you can change it later.", color = p.muted, fontSize = 16.sp, lineHeight = 23.sp, modifier = Modifier.enter(60))
     Spacer(Modifier.height(Sp.l))
     Box(Modifier.enter(120)) { Field("Your name", name) { name = it.filter { c -> c.isLetter() || c == ' ' }.take(40); err = null } }
-    err?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFD94F4F), fontSize = 14.sp, modifier = Modifier.padding(bottom = Sp.s)) }
+    err?.let { Text(it, color = p.err, fontSize = 14.sp, modifier = Modifier.padding(bottom = Sp.s)) }
     Box(Modifier.fillMaxWidth().height(54.dp).clip(rs(40)).background(if (name.isNotBlank() && !busy) p.accent else p.muted.copy(alpha = 0.4f)).pressable {
       if (name.isNotBlank() && !busy) { busy = true; st.saveName(name.trim()) { why -> busy = false; err = why } }
     }, contentAlignment = Alignment.Center) { Text(if (busy) "Checking" else "Continue", color = p.onAccent, fontSize = 17.sp, fontWeight = FontWeight.Medium) }
@@ -329,7 +329,7 @@ fun Home(st: AppState) {
           }
         }
         androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.expandVertically(tween(320, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(200, easing = NxEase)) + androidx.compose.animation.shrinkVertically(tween(280, easing = NxEase))) { Row(Modifier.fillMaxWidth().padding(top = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, 0.12f)).pressable { selecting = false; picked.clear() }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, p.text, 0.12f)).pressable { selecting = false; picked.clear() }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
           Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(DangerRed.copy(alpha = if (picked.isEmpty()) 0.3f else 1f)).pressable {
             if (picked.isNotEmpty()) { val ids = picked.toList(); st.deleteMany(ids); selecting = false; picked.clear()  }
           }, contentAlignment = Alignment.Center) { Text("Delete" + if (picked.isEmpty()) "" else " (" + picked.size + ")", color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
@@ -356,7 +356,7 @@ fun Home(st: AppState) {
       }
       run {
         val dockOn = screen == 0 && st.projectOf(st.current) != null && !tools
-        val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+        val tone = p.text
         val dn = androidx.compose.ui.platform.LocalDensity.current
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
         val pop = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -512,7 +512,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         } else Row(Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.pending.remove(f) }.padding(start = Sp.m, end = Sp.s, top = Sp.s, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) { Text(f.name.take(22), color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(Sp.xs)); Lucide("x", p.muted, 14.dp) }
       }
     }
-    val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+    val tone = p.text
     val inputBg = p.recess
     val btnBg = p.recess
     var focused by remember { mutableStateOf(false) }
@@ -842,7 +842,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         YourData(st)
         Spacer(Modifier.height(Sp.xl))
         GroupCard { ActionRow("info", "Legal and policies", "Terms, privacy, usage, copyright") { tab = 8 } }
-        AppTextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+        AppTextButton({ st.confirm("Delete all data?", "This removes every chat, key and setting on this phone.", "Delete") { st.wipe() } }, contentPadding = PaddingValues(0.dp)) { Text("Delete all data", color = p.err) }
       }
       5 -> BehaviorTab(st)
       else -> UsageTab(st)
@@ -896,7 +896,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
           }
           AppToggle(s.on, { st.toggleSkill(s) })
         }
-        AppTextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = androidx.compose.ui.graphics.Color(0xFFD94F4F)) }
+        AppTextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = p.err) }
       }
     }
     if (part != 1) CliPlugins(st)
@@ -928,7 +928,7 @@ fun LogScreen(back: () -> Unit) {
       AppTextButton({ Log.clear() }) { Text("Clear", color = p.text) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Sp.xs)) {
-      Box(Modifier.size(10.dp).clip(rs(48)).background(when (Engine.state) { "ready" -> androidx.compose.ui.graphics.Color(0xFF2F9E6B); "error" -> androidx.compose.ui.graphics.Color(0xFFD94F4F); else -> p.muted }))
+      Box(Modifier.size(10.dp).clip(rs(48)).background(when (Engine.state) { "ready" -> androidx.compose.ui.graphics.Color(0xFF2F9E6B); "error" -> p.err; else -> p.muted }))
       Spacer(Modifier.width(Sp.s))
       Text("FreeLLMAPI: ${Engine.message}", color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
       if (Engine.state == "error") AppTextButton({ Engine.restartApp(ctx) }) { Text("Restart app", color = p.text) }
@@ -1102,7 +1102,7 @@ fun ModelPicker(st: AppState) {
 @Composable
 fun UsageTab(st: AppState) {
   val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   var rows by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
   var err by remember { mutableStateOf(false) }
   LaunchedEffect(Engine.state) {
@@ -1358,7 +1358,7 @@ object Downloads {
 fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Boolean, onToggle: () -> Unit, onLong: () -> Unit, onOpen: () -> Unit, onRename: () -> Unit) {
   val p = LocalPal.current
   val ctx = androidx.compose.ui.platform.LocalContext.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   var menu by remember { mutableStateOf(false) }
   var moveMenu by remember { mutableStateOf(false) }
   val bg by androidx.compose.animation.animateColorAsState(when { selected -> androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.4f); c.id == st.current.id -> androidx.compose.ui.graphics.lerp(p.card, tone, 0.1f); else -> androidx.compose.ui.graphics.Color.Transparent }, tween(240, easing = NxEase), label = "rowbg")
@@ -1437,7 +1437,7 @@ private fun splitDetail(d: String): Pair<String, String> { val i = d.indexOf("\n
 @Composable
 private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close: () -> Unit) {
   val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   var pick by remember { mutableStateOf(-1) }
   val hosts = remember(steps.size) { steps.flatMap { Regex("https?://([A-Za-z0-9.-]+)").findAll(it.title + " " + it.detail).map { m -> m.groupValues[1].removePrefix("www.") }.toList() }.distinct().take(12) }
   Column(Modifier.fillMaxWidth().heightIn(min = 200.dp, max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp).navigationBarsPadding()) {
@@ -1467,7 +1467,7 @@ private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close:
 @Composable
 private fun CodeBox(t: String) {
   val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   androidx.compose.foundation.text.selection.SelectionContainer {
     val body = t.take(6000); val n = body.count { it == '\n' } + 1
     Row(Modifier.fillMaxWidth().clip(rs(16)).background(p.recess).border(1.dp, p.muted.copy(alpha = 0.15f), rs(16)).padding(Sp.m)) {
@@ -1491,7 +1491,7 @@ fun GithubGate(st: AppState) {
 fun GithubPanel(st: AppState, startup: Boolean) {
   val p = LocalPal.current
   val ctx = androidx.compose.ui.platform.LocalContext.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   var tok by remember { mutableStateOf("") }
   var err by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
@@ -1523,7 +1523,7 @@ fun GithubPanel(st: AppState, startup: Boolean) {
 @Composable
 fun RenderChoice(st: AppState, req: RenderReq) {
   val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   var sel by remember { mutableStateOf(1) }
   androidx.compose.ui.window.Dialog({ req.answer.complete(2) }) {
     Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp)) {
@@ -1549,7 +1549,7 @@ fun RenderChoice(st: AppState, req: RenderReq) {
 @Composable
 fun CliPlugins(st: AppState) {
   val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   var cmd by remember { mutableStateOf("") }
   Column(Modifier.fillMaxWidth().padding(bottom = Sp.m).clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(Sp.l)) {
     Text("Add from a command", color = p.text, style = Type.title)
@@ -1578,7 +1578,7 @@ fun CliPlugins(st: AppState) {
 @Composable
 fun LinkSafetyPanel(st: AppState) {
   val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   var key by remember { mutableStateOf(st.vtKey) }
   var on by remember { mutableStateOf(st.vtOn) }
   var ask by remember { mutableStateOf(st.askOn) }
@@ -1603,7 +1603,7 @@ fun LinkSafetyPanel(st: AppState) {
 @Composable
 fun DownloadPrompt(st: AppState, modifier: Modifier) {
   val p = LocalPal.current
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   AnimatedVisibility(st.dl != null, modifier.navigationBarsPadding().padding(Sp.m), enter = fadeIn(tween(240)) + slideInVertically(tween(380, easing = NxEase)) { it }, exit = fadeOut(tween(200)) + slideOutVertically(tween(300, easing = NxEase)) { it }) {
     val f = st.dl
     Column(Modifier.fillMaxWidth().shadow(18.dp, rs(24)).clip(rs(24)).background(p.recess).padding(Sp.l)) {
@@ -1629,7 +1629,7 @@ fun MorphToast(text: String?, undo: (() -> Unit)?, modifier: Modifier, onUndo: (
   val p = LocalPal.current
   var last by remember { mutableStateOf("") }
   if (text != null) last = text
-  val tone = if (p.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+  val tone = p.text
   AnimatedVisibility(text != null, modifier.statusBarsPadding().padding(top = Sp.s, start = Sp.l, end = Sp.l),
     enter = fadeIn(tween(140)) + androidx.compose.animation.scaleIn(spring(0.62f, 420f), initialScale = 0.25f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)) + expandHorizontally(spring(0.78f, 360f), expandFrom = Alignment.CenterHorizontally),
     exit = fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(220, easing = NxEase), targetScale = 0.3f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)) + shrinkHorizontally(tween(240, easing = NxEase), shrinkTowards = Alignment.CenterHorizontally)) {

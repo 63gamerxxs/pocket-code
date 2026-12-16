@@ -172,7 +172,7 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
             } else Text("Sign in to see what ${c.name} can do.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = Sp.m))
             Row(Modifier.padding(top = Sp.xs)) {
               AppTextButton({ st.connect(c.id, null) }, contentPadding = PaddingValues(end = 16.dp)) { Text(if (on) "Sign in again" else "Sign in", color = p.text) }
-              AppTextButton({ st.confirm("Remove ${c.name}?", "Nexa will stop using it and forget your sign-in.", "Remove") { st.removeConn(c) } }) { Text("Remove", color = Color(0xFFD94F4F)) }
+              AppTextButton({ st.confirm("Remove ${c.name}?", "Nexa will stop using it and forget your sign-in.", "Remove") { st.removeConn(c) } }) { Text("Remove", color = p.err) }
             }
           }
         }
@@ -206,7 +206,7 @@ fun InstallOverlay(st: AppState) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).pointerInputBlock(), contentAlignment = Alignment.Center) {
       Column(Modifier.padding(Sp.xl).graphicsScale(pop.value).clip(rs(26)).background(p.card).padding(horizontal = 30.dp, vertical = Sp.xl), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
-          val ring = if (bad) Color(0xFFD94F4F) else p.accent
+          val ring = if (bad) p.err else p.accent
           androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val w = 6.dp.toPx(); val sz = Size(size.width - w, size.height - w); val tl = Offset(w / 2, w / 2)
             drawArc(p.line, 0f, 360f, false, tl, sz, style = Stroke(w))

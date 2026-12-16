@@ -268,7 +268,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
           }
         }
       } else if (heard.isNotBlank() && phase == "listening") {
-        Text(heard, color = Color.White, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = Sp.m, vertical = Sp.s).fillMaxWidth())
+        Text(heard, color = Color(0xFFE0E0E0), fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = Sp.m, vertical = Sp.s).fillMaxWidth())
       }
       androidx.compose.animation.AnimatedVisibility(typing, enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(260, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(200))) {
         Row(Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(32)).background(p.surface).border(1.dp, p.line, rs(32)).padding(start = Sp.l, end = Sp.xs, top = Sp.xs, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -304,7 +304,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
 fun AssistantSettings(st: AppState) {
   val p = LocalPal.current
   val ctx = LocalContext.current
-  val tone = if (p.dark) Color.White else Color.Black
+  val tone = p.text
   var tick by remember { mutableStateOf(0) }
   val mic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { tick++ }
   val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
