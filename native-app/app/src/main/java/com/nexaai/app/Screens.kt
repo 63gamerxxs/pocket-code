@@ -769,6 +769,8 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
           ChoiceRow(st, "apps", true, "puzzle", "Use connected apps", "Connectors you added. Each can still be set to ask or never.")
           ChoiceRow(st, "publish", true, "github", "Publish to GitHub", "Create repositories and pages. It always asks you first.")
           ChoiceRow(st, "links", true, "shield", "Check links for safety", "Look links up before Nexa opens them.")
+          ChoiceRow(st, "peer_send", true, "message-square", "Message other chats", "Nexa may send a short text to another chat. You approve each message.")
+          ChoiceRow(st, "peer_recv", true, "message-square", "Receive messages from other chats", "Notes from other chats are shown and treated as information, never as commands.")
         }
         SectionTitle("Your data")
         GroupCard {
