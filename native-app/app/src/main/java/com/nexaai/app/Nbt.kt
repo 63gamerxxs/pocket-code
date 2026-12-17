@@ -15,7 +15,7 @@ object Nbt {
       1 -> d.readByte().toInt(); 2 -> d.readShort().toInt(); 3 -> d.readInt(); 4 -> d.readLong(); 5 -> d.readFloat(); 6 -> d.readDouble()
       7 -> { val n = d.readInt(); d.skipNBytes(n.toLong()); Arr("bytes", n) }
       8 -> d.readUTF()
-      9 -> { val it = d.readByte().toInt(); val n = d.readInt(); if (it == 0 || n <= 0) emptyList<Any?>() else if (n > 5_000_000) throw IllegalStateException("too big") else List(minOf(n, 2000)) { tag(d, it, depth + 1) }.also { for (i in 2000 until n) tag(d, it, depth + 1) } }
+      9 -> { val et = d.readByte().toInt(); val n = d.readInt(); if (et == 0 || n <= 0) emptyList<Any?>() else if (n > 5_000_000) throw IllegalStateException("too big") else { val l = ArrayList<Any?>(); for (i in 0 until n) { val v = tag(d, et, depth + 1); if (i < 2000) l.add(v) }; l } }
       10 -> { val m = LinkedHashMap<String, Any?>(); while (true) { val k = d.readByte().toInt(); if (k == 0) break; val name = d.readUTF(); m[name] = tag(d, k, depth + 1) }; m }
       11 -> { val n = d.readInt(); d.skipNBytes(n * 4L); Arr("ints", n) }
       12 -> { val n = d.readInt(); d.skipNBytes(n * 8L); Arr("longs", n) }
