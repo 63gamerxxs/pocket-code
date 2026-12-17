@@ -577,7 +577,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         }
       }
       Row(Modifier.align(Alignment.BottomEnd).padding(Sp.s), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(rs(40)).pressable {
+        Box(Modifier.size(44.dp).clip(rs(40)).background(btnBg).pressable {
           try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, Holder.s?.store?.lang?.ifBlank { null } ?: java.util.Locale.getDefault().toLanguageTag()))
           } catch (e: Exception) { st.notice = "Voice input isn't available on this phone" }
         }, contentAlignment = Alignment.Center) { Lucide("mic", p.text, 22.dp) }
@@ -585,11 +585,11 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         val typed = text.isNotBlank() || st.pending.isNotEmpty()
         val ready = st.busyHere || typed
         val stopMode = st.busyHere && !typed
-        Box(Modifier.size(44.dp).clip(rs(48)).background(if (ready) p.accent else p.muted.copy(alpha = 0.35f), rs(48)).pressable {
+        Box(Modifier.size(44.dp).clip(rs(48)).background(if (ready) p.accent else btnBg).pressable {
           if (stopMode) st.stop() else if (st.busy && !st.busyHere) st.notice = "Nexa is still working in another chat" else if (typed) { st.send(text); text = ""; focusMgr.clearFocus() }
         }, contentAlignment = Alignment.Center) {
           AnimatedContent(stopMode, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(300, easing = NxEase), initialScale = 0.4f)) togetherWith (fadeOut(tween(110)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.4f)) }, label = "sendicon") { b ->
-            if (b) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent)) else Lucide("arrow-up", if (ready) p.onAccent else p.card, 22.dp)
+            if (b) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent)) else Lucide("arrow-up", if (ready) p.onAccent else p.muted, 22.dp)
           }
         }
       }
@@ -1384,10 +1384,10 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
     } else if (hold.value > 0f) hold.animateTo(0f, tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing))
   }
   val fillTone = p.text
-  Row(Modifier.fillMaxWidth().padding(start = (indent + 4).dp, end = Sp.xs).clip(rs(14)).background(bg).heightIn(min = 54.dp)
+  Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs).clip(rs(16)).background(bg).heightIn(min = 56.dp)
     .drawBehind { if (hold.value > 0f) drawRect(fillTone.copy(alpha = 0.16f), size = androidx.compose.ui.geometry.Size(size.width * hold.value, size.height)) }
     .pointerInput(selecting, c.id) { detectTapGestures(onPress = { if (!selecting) { pressing = true; tryAwaitRelease(); pressing = false } }, onTap = { if (selecting) onToggle() else onOpen() }) }
-    .padding(start = Sp.m, top = Sp.xs, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+    .padding(start = Sp.m + indent.dp, top = Sp.xs, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
     if (selecting) Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
       if (selected) Box(Modifier.size(20.dp).clip(rs(6)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 14.dp) } else Lucide("square", p.muted, 20.dp)
     }

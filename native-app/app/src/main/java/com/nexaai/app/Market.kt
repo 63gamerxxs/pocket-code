@@ -174,24 +174,13 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
         Text("Paste a command (npx, npm, uv, pip), a GitHub name like owner/repo, or the https address of a connector. Nexa looks it up first and tells you if it doesn't exist.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.m))
         Field("Command, name or link", custom) { custom = it }
         Pill("Add") { st.addCommand(custom); custom = "" }
-        SectionTitle("Design skills")
-        Text("Public design skill collections on GitHub. Tap one to add its skills. Only their instructions are added.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(bottom = Sp.s))
-        GroupCard {
-          listOf(
-            "leonxlnx/taste-skill" to "Taste: avoids generic, template looks",
-            "nextlevelbuilder/ui-ux-pro-max-skill" to "UI and UX rules and patterns",
-            "pbakaus/impeccable" to "Polish, critique and refine interfaces",
-            "charlie947/motion-graphics-skills" to "Motion and animation craft",
-            "Owl-Listener/designer-skills" to "Design systems, research and UX writing"
-          ).forEach { (repo, sub) -> ActionRow("sparkles", repo.substringAfter('/'), sub) { st.addCommand(repo) } }
-        }
         Spacer(Modifier.height(Sp.l))
       }
       return@Column
     }
     SearchBox("Search", q) { q = it }
     val cats = remember(items) { items.map { it.tag }.filter { it.isNotBlank() && it != "web" && it != "MCP Registry" }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key } }
-    if (cats.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Sp.s), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (cats.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Sp.m), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Chip("All", cat.isEmpty()) { cat = ""; shownN = 30 }
       cats.forEach { c -> Chip(c.replaceFirstChar { it.uppercase() }, cat == c) { cat = c; shownN = 30 } }
     }
@@ -202,7 +191,20 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
       if (loading) Column(Modifier.fillMaxSize().padding(top = Sp.m), verticalArrangement = Arrangement.spacedBy(12.dp)) { repeat(5) { Skeleton() } }
       else if (err != null || view.isEmpty()) Text(err ?: "Nothing found.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = Sp.m))
-      else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+      else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(top = Sp.m, bottom = 24.dp)) {
+        if (tab == 1 && q.isEmpty() && cat.isEmpty()) item(key = "design") {
+          Column(Modifier.fillMaxWidth().surfaceLook(21).padding(Sp.m)) {
+            Text("Design collections", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text("Public GitHub collections. Only their instructions are added.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(top = 2.dp, bottom = Sp.s))
+            listOf(
+              "leonxlnx/taste-skill" to "Avoids generic, template looks",
+              "nextlevelbuilder/ui-ux-pro-max-skill" to "UI and UX rules and patterns",
+              "pbakaus/impeccable" to "Polish, critique and refine interfaces",
+              "charlie947/motion-graphics-skills" to "Motion and animation craft",
+              "Owl-Listener/designer-skills" to "Design systems, research and UX writing"
+            ).forEach { (repo, sub) -> ActionRow("sparkles", repo.substringAfter('/'), sub) { st.addCommand(repo) } }
+          }
+        }
         items(view.take(shownN), key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
           val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> st.plugins.any { it.repo == d.a && it.root == d.b.trim('/') } || st.installs.any { it.title == d.name && !it.done && it.error == null } }
           Column(Modifier.fillMaxWidth().animateItem().surfaceLook(21).padding(Sp.m)) {
@@ -210,12 +212,12 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
               if (d.kind == 0 || d.kind == 2) BrandTile(d.name, d.tag, 40.dp) else IconTile("sparkles", 40.dp)
               Spacer(Modifier.width(Sp.m))
               Column(Modifier.weight(1f)) {
-                Text(d.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(d.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (d.tag.isNotBlank() && d.kind != 0) Text(d.tag, color = p.muted, fontSize = 12.sp, maxLines = 1)
               }
               Spacer(Modifier.width(Sp.s))
               if (added) StatusPill("Added", "ok")
-              else AppButton("Add", { if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name, d.kind == 2) }, kind = BtnKind.Secondary)
+              else Text("Add", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.recess).pressable { if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name, d.kind == 2) }.padding(horizontal = 18.dp, vertical = 9.dp))
             }
             if (d.desc.isNotEmpty()) Text(d.desc, color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.padding(top = Sp.xs))
             val key = d.a + d.b + d.name; val isOpen = openP == key

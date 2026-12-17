@@ -12,7 +12,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -109,7 +108,7 @@ fun AppTextField(
   val shape = RoundedCornerShape(24.dp)
   Column(modifier) {
     if (label != null) Text(label, color = p.muted, style = Type.caption, modifier = Modifier.padding(start = 2.dp, bottom = Sp.xs))
-    Box(Modifier.fillMaxWidth().heightIn(min = maxOf(minHeight, 48.dp)).clip(shape).border(1.dp, border, shape).padding(horizontal = Sp.l, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+    Box(Modifier.fillMaxWidth().heightIn(min = maxOf(minHeight, 48.dp)).clip(shape).background(p.recess).padding(horizontal = Sp.l, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
       if (value.isEmpty() && placeholder != null) Text(placeholder, color = p.muted.copy(alpha = 0.7f), style = textStyle)
       BasicTextField(value, onValueChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = singleLine, interactionSource = src,
         textStyle = textStyle.copy(color = p.text), cursorBrush = SolidColor(p.accent),
@@ -126,7 +125,7 @@ enum class BtnKind { Primary, Secondary, Ghost, Danger }
 fun AppButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: BtnKind = BtnKind.Primary, enabled: Boolean = true, icon: String? = null) {
   val p = LocalPal.current
   val shape = RoundedCornerShape(50)
-  val bg = when (kind) { BtnKind.Primary -> p.accent; BtnKind.Danger -> p.errBg; else -> Color.Transparent }
+  val bg = when (kind) { BtnKind.Primary -> p.accent; BtnKind.Danger -> p.errBg; BtnKind.Secondary -> p.recess; else -> Color.Transparent }
   val fg = when (kind) { BtnKind.Primary -> p.onAccent; BtnKind.Danger -> p.err; BtnKind.Ghost -> p.muted; else -> p.text }
   val mod = modifier.heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.4f).clip(shape).background(bg)
     .then(if (kind == BtnKind.Secondary) Modifier.border(1.dp, p.line, shape) else if (kind == BtnKind.Danger) Modifier.border(1.dp, p.err.copy(alpha = 0.35f), shape) else Modifier)

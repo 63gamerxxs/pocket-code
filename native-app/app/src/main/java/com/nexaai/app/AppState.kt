@@ -468,7 +468,18 @@ class AppState(val store: Store, private val app: Context) {
   }
   /** Puts one of your messages back in the box to change it. This message and every reply after it are removed, then you send the new version. */
   fun editFrom(m: Msg, body: String) {
-    if (busy) return
+    val run = curRun
+    if (run?.busy == true) {
+      // Still sending: stop the reply first, wait until it has settled, then open the message for editing.
+      val job = run.job
+      goals.remove(current.id)
+      job?.cancel()
+      scope.launch { try { job?.join() } catch (_: Exception) {}; editNow(m, body) }
+      return
+    }
+    editNow(m, body)
+  }
+  private fun editNow(m: Msg, body: String) {
     val l = current.msgs
     var i = l.indexOfFirst { it === m }
     if (i < 0) i = l.indexOfLast { it.role == "user" && it.text == m.text }
@@ -788,7 +799,7 @@ class AppState(val store: Store, private val app: Context) {
     sb.append("\n\nSources and copyright: when you summarize or take facts from a web page, include clickable markdown links to the original pages and put the ideas in your own words; never copy articles word for word. Converting or editing files: if you have no local way to do it, search the internet for a free way (for example a free online converter or an open-source tool) and use the browser or download tools, or run it on GitHub Actions when the user has connected GitHub; do not stop at saying you can't. Seeing: use view_image to look at pictures on a website, screenshots from the browser tool (action screenshot) and anything you made, then fix what looks wrong. Making media: if a connected MCP server offers a tool for the job (video, photos, audio), use it, and use the server the user names; if none is named choose the best connected one. With no MCP available make videos and pictures in code (HTML, canvas, SVG, scripts). Learn from installed skills, plugins and the user's memory. A message that starts with an unknown /command is a request in short form: work out what it means and do it.")
     sb.append(Styles.prompt(store)).append(Peers.render(current.id))
     goals[current.id]?.let { sb.append("\n\nA completion condition is set for this chat: ").append(it.cond).append(". A separate checker reads your work after each turn. Keep working until the condition is clearly met, then say how each part of it is met.") }
-    if (codeChats[current.id] == true) sb.append("\n\nNexa Code is on. Work like a careful engineer: read the project first, plan briefly, make small exact edits with files_edit, run the code or tests with shell_run to check, and report what changed and what you verified. Never leave stubs or empty files.")
+    if (codeChats[current.id] == true) sb.append("\n\nNexa Code is on. Work like a careful engineer: read the project first, plan briefly, make small exact edits with files_edit, run the code or tests with shell_run to check, and report what changed and what you verified. Never leave stubs or empty files. Work the way Claude Code works. Loop: explore (files_list, files_search, files_read), plan in plan_tasks when there are three or more steps, edit with files_edit for changes and files_write only for new files, then verify by running the code or tests, and fix what fails before you say done. Read a file before you change it. Prefer the smallest change that solves the problem and keep the existing style. Point to code as path:line. Do not add comments, features or files nobody asked for. Ask only when a wrong guess would be costly. End with two or three plain sentences: what changed, how you checked it, and anything left for the person. NEXA.md in the project folder holds the project rules; follow it, and offer /init if it is missing.")
     if (codeMode) sb.append("\n\nCode mode is on. You can work in the person's project folder with files_list, files_read, files_write and shell_run. Read files before changing them, make small edits, and say what you changed. Videos and other results you make go in the folder so the person can see them in the Work page.")
     for (f in forced) { if (sb.length > 24000) break; sb.append("\n\nThe user invoked the skill \"").append(f.name).append("\" for this message. Follow it:\n").append(f.body.take(6000)) }
     for (m in matched) { if (sb.length > 28000) break; sb.append("\n\nThis skill matches what the user is asking, so follow it: \"").append(m.name).append("\"\n").append(m.body.take(4000)) }
@@ -1197,12 +1208,13 @@ class AppState(val store: Store, private val app: Context) {
           drainSteer(rn, msgs, sb)
           rn.activity = "Thinking"
           val ri = rn.trace.size; val rTitle = rn.activity!!; rn.trace.add(Step("think", rTitle, "", "run")); syncTrace(rn)
-          val rt = StringBuilder(); val sbLen = sb.length
+          val rt = StringBuilder(); val sbLen = sb.length; var lastPost = 0L
           val calls = withContext(Dispatchers.IO) {
             Router.stream(store.providers, model, effort, msgs, tools, { rt.setLength(0); sb.setLength(sbLen); val s0 = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s0) } }, { n, partial -> LiveWrite.feed(rn, n, partial) }) { d ->
-              rt.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s) }
+              rt.append(d); sb.append(d); val nw = System.nanoTime(); if (nw - lastPost > 45_000_000L) { lastPost = nw; val s = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s) } }
             }
           }
+          run { val tail = sb.toString(); setLast(rn, tail) }
           if (calls.isEmpty()) {
             rn.trace.removeAt(ri); syncTrace(rn)
             if (rt.isBlank() && rn.steer.isEmpty() && sb.isBlank()) { if (emptyTries++ < 2) { round--; kotlinx.coroutines.delay(800L * emptyTries); continue } else throw java.io.IOException("The model sent back an empty reply three times in a row.") }

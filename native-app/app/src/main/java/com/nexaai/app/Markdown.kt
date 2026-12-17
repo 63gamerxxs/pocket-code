@@ -127,7 +127,7 @@ fun MdText(text: String) {
   val sel = TextSelectionColors(handleColor = p.accent, backgroundColor = p.accent.copy(alpha = 0.22f))
   CompositionLocalProvider(LocalTextSelectionColors provides sel) { SelectionContainer {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      parse(text).forEach { b ->
+      remember(text) { parse(text) }.forEach { b ->
         when (b) {
           is Head -> RichText(inline(b.text, p), p.text, when (b.level) { 1 -> 24.sp; 2 -> 20.sp; else -> 17.sp }, 28.sp, fontWeight = FontWeight.Medium)
           is Item -> Row(Modifier.padding(start = (b.indent * 16).dp)) {

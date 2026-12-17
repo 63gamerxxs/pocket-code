@@ -236,3 +236,13 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - COMPLETED: files_write refuses empty content (.gitkeep). GUIDE: plain words, no empty placeholder files.
 - NOT DONE: colour check against Claude's look (needs screenshots), weights tuned per screen.
 - VERIFIED: nothing yet. Compile only.
+
+## Batch 12
+- Outlines removed app-wide (Borderless.kt drops hairline borders; fields and secondary buttons now filled).
+- Composer: mic and send have fills, empty send is quiet.
+- Chat row highlight and hold fill cover the full row.
+- Edit a message while a reply is sending: stops the reply, waits, then opens the edit.
+- Discover: design collections moved from Custom to Skills; spacing, compact Add button, two-line names.
+- Nexa Code: Claude Code working loop in prompt; new /init /review /test /security-review /memory.
+- Speed: token posts throttled to ~45 ms with a final flush; markdown parse cached per text.
+- Compile-only CI. Nothing run on a device.
