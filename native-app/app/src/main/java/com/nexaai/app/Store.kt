@@ -18,6 +18,7 @@ class Store(ctx: Context) {
   fun setDraft(id: String, t: String) { if (t.isEmpty()) p.edit().remove("draft_$id").apply() else p.edit().putString("draft_$id", t).apply() }
   var providers: List<Provider> get() = providersFromJson(p.getString("providers", null)); set(v) = p.edit().putString("providers", providersToJson(v)).apply()
   var connectors: List<Connector> get() = connectorsFromJson(p.getString("connectors", null)); set(v) = p.edit().putString("connectors", connectorsToJson(v)).apply()
+  var plugins: List<PluginRec> get() = pluginsFromJson(p.getString("plugins_v1", null)); set(v) = p.edit().putString("plugins_v1", pluginsToJson(v)).apply()
   var skills: List<Skill> get() = skillsFromJson(p.getString("skills", null)); set(v) = p.edit().putString("skills", skillsToJson(v)).apply()
   var themeMode: Int get() = p.getInt("mode", 0); set(v) = p.edit().putInt("mode", v).apply()
   var flPass: String get() = Crypto.dec(p.getString("flPass", "")!!); set(v) = p.edit().putString("flPass", Crypto.enc(v)).apply()

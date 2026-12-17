@@ -178,13 +178,18 @@ object Mods {
 @Composable
 fun ModBand(st: AppState, chatId: String, onInsert: (String) -> Unit) {
   val p = LocalPal.current
-  val bands = Mods.bands(); val status = Mods.statusLine(); val goal = st.goals[chatId]
-  if (bands.isEmpty() && status.isBlank() && goal == null) return
+  val bands = Mods.bands(); val status = Mods.statusLine(); val goal = st.goals[chatId]; val code = st.codeChats[chatId] == true
+  if (bands.isEmpty() && status.isBlank() && goal == null && !code) return
   Column(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.xs)) {
     if (goal != null) Row(Modifier.fillMaxWidth().padding(bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
       Lucide("flag", p.muted, 16.dp); Spacer(Modifier.width(Sp.s))
       Text("Goal: " + goal.cond.take(70) + "  ·  turn " + goal.turns + " of " + AppState.GOAL_MAX, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.weight(1f))
       Text("Stop", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.recess).pressable { st.clearGoal(chatId) }.padding(horizontal = Sp.m, vertical = Sp.xs))
+    }
+    if (code) Row(Modifier.fillMaxWidth().padding(bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+      Lucide("terminal", p.muted, 16.dp); Spacer(Modifier.width(Sp.s))
+      Text("Nexa Code is on: files, terminal and checks", color = p.muted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
+      Text("Turn off", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.recess).pressable { st.toggleCode() }.padding(horizontal = Sp.m, vertical = Sp.xs))
     }
     bands.forEach { m ->
       Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

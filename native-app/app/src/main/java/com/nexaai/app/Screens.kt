@@ -279,7 +279,7 @@ fun Home(st: AppState) {
     }
   }
   ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = screen == 0, drawerContent = {
-    ModalDrawerSheet(drawerContainerColor = p.surface, drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp), modifier = Modifier.width(310.dp)) {
+    ModalDrawerSheet(drawerContainerColor = p.surface, drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp), modifier = Modifier.fillMaxWidth()) {
       Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(Sp.l)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Logo(36.dp); Spacer(Modifier.width(Sp.m)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ scope.launch { drawer.close() } }) { Lucide("x", p.text, 22.dp) } }
         Spacer(Modifier.height(Sp.l))
@@ -329,13 +329,12 @@ fun Home(st: AppState) {
             }
           }
         }
-        androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.expandVertically(tween(320, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(200, easing = NxEase)) + androidx.compose.animation.shrinkVertically(tween(280, easing = NxEase))) { Row(Modifier.fillMaxWidth().padding(top = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, p.text, 0.12f)).pressable { val all = shown.map { it.id } + st.chats.filter { st.projectOf(it) != null }.map { it.id }; if (picked.size >= all.distinct().size && pickedP.size >= st.projects.size) { picked.clear(); pickedP.clear() } else { picked.clear(); picked.addAll(all.distinct()); pickedP.clear(); pickedP.addAll(st.projects.map { it.id }) } }, contentAlignment = Alignment.Center) { Text("All", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-          Spacer(Modifier.width(Sp.s))
-          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(androidx.compose.ui.graphics.lerp(p.card, p.text, 0.12f)).pressable { selecting = false; picked.clear(); pickedP.clear() }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-          Box(Modifier.weight(1f).height(46.dp).clip(rs(40)).background(DangerRed.copy(alpha = if (picked.isEmpty() && pickedP.isEmpty()) 0.3f else 1f)).pressable {
+        androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.expandVertically(tween(320, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(200, easing = NxEase)) + androidx.compose.animation.shrinkVertically(tween(280, easing = NxEase))) { SegRow(Modifier.padding(top = Sp.xs)) {
+          Seg("All", first = true) { val all = shown.map { it.id } + st.chats.filter { st.projectOf(it) != null }.map { it.id }; if (picked.size >= all.distinct().size && pickedP.size >= st.projects.size) { picked.clear(); pickedP.clear() } else { picked.clear(); picked.addAll(all.distinct()); pickedP.clear(); pickedP.addAll(st.projects.map { it.id }) } }
+          Seg("Cancel") { selecting = false; picked.clear(); pickedP.clear() }
+          Seg("Delete" + if (picked.isEmpty() && pickedP.isEmpty()) "" else " (" + (picked.size + pickedP.size) + ")", tone = DangerRed, strong = picked.isNotEmpty() || pickedP.isNotEmpty()) {
             if (picked.isNotEmpty() || pickedP.isNotEmpty()) { val ids = picked.toList(); val pids = pickedP.toList(); st.confirm("Delete selected?", "" + ids.size + " chat(s) and " + pids.size + " project(s) are removed. Chats inside a project stay.", "Delete") { st.deleteMany(ids); st.projects.filter { it.id in pids }.forEach { st.deleteProject(it) } }; selecting = false; picked.clear(); pickedP.clear() }
-          }, contentAlignment = Alignment.Center) { Text("Delete" + if (picked.isEmpty() && pickedP.isEmpty()) "" else " (" + (picked.size + pickedP.size) + ")", color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+          }
         } }
         Spacer(Modifier.height(Sp.s))
         Row(Modifier.fillMaxWidth().height(52.dp).clip(rs(40)).background(p.accent).pressable { st.newChat(); screen = 0; scope.launch { drawer.close() } }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -476,19 +475,21 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     st.error?.let { LaunchedEffect(it) { kotlinx.coroutines.delay(4000); if (st.error == it) st.error = null }; Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.xs)) }
     QuotaBanner(st)
     ModBand(st, c.id) { ins -> text = if (text.isBlank()) ins else text + ins }
-    val sq = if (text.startsWith("/") && !text.contains(' ')) text.drop(1) else null
-    if (sq != null) {
+    val sqM = Regex("(?:^|\\s)/([A-Za-z0-9._-]*)$").find(text)
+    val sq = sqM?.groupValues?.get(1)
+    if (sq != null && sqM != null) {
+      val slashIdx = sqM.groups[1]!!.range.first - 1
       val hits = st.skills.filter { sq.isBlank() || it.name.contains(sq, true) || it.id.contains(sq, true) }.take(4)
-      val cmds = Cmds.every().filter { sq.isBlank() || it.name.startsWith(sq, true) }.take(if (sq.isBlank()) 6 else 5)
+      val cmds = if (slashIdx > 0) emptyList() else Cmds.every().filter { sq.isBlank() || it.name.startsWith(sq, true) }.take(if (sq.isBlank()) 6 else 5)
       Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(horizontal = Sp.m).clip(rs(20)).background(p.surface).border(1.dp, p.line, rs(20))) {
         cmds.forEach { k ->
-          Column(Modifier.fillMaxWidth().pressable { text = "/" + k.name + " " }.padding(horizontal = Sp.l, vertical = Sp.s)) {
+          Column(Modifier.fillMaxWidth().pressable { text = text.substring(0, slashIdx) + "/" + k.name + " " }.padding(horizontal = Sp.l, vertical = Sp.s)) {
             Text("/" + k.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             Text(k.desc, color = p.muted, fontSize = 13.sp, maxLines = 1)
           }
         }
         hits.forEach { s ->
-          Column(Modifier.fillMaxWidth().pressable { if (st.slashes.none { it.id == s.id }) st.slashes.add(s); text = "" }.padding(horizontal = Sp.l, vertical = Sp.s)) {
+          Column(Modifier.fillMaxWidth().pressable { if (st.slashes.none { it.id == s.id }) st.slashes.add(s); text = text.substring(0, slashIdx).trimEnd() }.padding(horizontal = Sp.l, vertical = Sp.s)) {
             Text("/" + s.id, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             if (s.desc.isNotBlank()) Text(s.desc, color = p.muted, fontSize = 13.sp, maxLines = 1)
           }
@@ -517,8 +518,8 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
     }
     val tone = p.text
-    val inputBg = p.recess
-    val btnBg = p.recess
+    val inputBg = p.surface
+    val btnBg = if (p.dark) p.pop else p.recess
     var focused by remember { mutableStateOf(false) }
     val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
     val quickFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -533,7 +534,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 104.dp, spring(0.8f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 58.dp else 0.dp, spring(0.8f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).shadow(if (p.dark) 0.dp else 8.dp, androidx.compose.foundation.shape.RoundedCornerShape(21.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(21.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(21.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).shadow(if (p.dark) 0.dp else 8.dp, androidx.compose.foundation.shape.RoundedCornerShape(30.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = Sp.l, bottom = Sp.l), contentAlignment = Alignment.CenterStart) {
           if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = Sp.s))
@@ -550,7 +551,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
           if (menu || plusA.value > 0.01f) {
             val px = with(androidx.compose.ui.platform.LocalDensity.current) { 52.dp.roundToPx() }
             androidx.compose.ui.window.Popup(alignment = Alignment.BottomStart, offset = androidx.compose.ui.unit.IntOffset(0, -px), onDismissRequest = { menu = false }, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
-              val rows = listOf(Triple("phone", "Voice call") { st.callOn = true }, Triple("image", "Add image") { pickImg.launch("image/*") }, Triple("paperclip", "Add file") { pick.launch("*/*") }, Triple("layers", "Choose model") { picker = true })
+              val rows = listOf(Triple("phone", "Voice call") { st.callOn = true }, Triple("image", "Add image") { pickImg.launch("image/*") }, Triple("paperclip", "Add file") { pick.launch("*/*") }, Triple("terminal", if (st.codeChats[c.id] == true) "Turn off Nexa Code" else "Nexa Code") { st.toggleCode() }, Triple("layers", "Choose model") { picker = true })
               Column(Modifier.width(232.dp).graphicsLayer { val v = plusA.value; scaleX = 0.4f + 0.6f * v; scaleY = 0.4f + 0.6f * v; alpha = (v * 2.5f).coerceIn(0f, 1f); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f) }
                 .shadow(18.dp, rs(28)).clip(rs(28)).background(btnBg).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 rows.forEachIndexed { i, (ic, label, go) ->
@@ -664,7 +665,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
     val fileRe = remember { Regex("\\[\\[file:(.+?)]]") }
     val parts = remember(m.text) { m.text.split(fileRe).map { it.trim() } }
     val files = remember(m.text) { fileRe.findAll(m.text).map { it.groupValues[1] }.distinct().toList() }
-    MdText(parts.filter { it.isNotEmpty() }.joinToString("\n\n"))
+    Box(Modifier.fadeInLtr("md", enabled = live)) { MdText(parts.filter { it.isNotEmpty() }.joinToString("\n\n")) }
     files.forEach { FileCard(it) }
     if (!live) RelatedLinks(m.trace)
     if (!live) Row(Modifier.padding(top = 2.dp)) {
@@ -781,7 +782,8 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
       }
       0 -> {
         SectionTitle("Appearance")
-        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m, Modifier.weight(1f)) { st.pickMode(m) } } }
+        SegRow { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEachIndexed { i, (l, m) -> Seg(l, st.themeMode == m, first = i == 0) { st.pickMode(m) } } }
+        if (false) Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m, Modifier.weight(1f)) { st.pickMode(m) } } }
         SectionTitle("Text")
         Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Default" to "", "System" to "system", "Serif" to "serif").forEach { (l, v) -> Chip(l, st.fontPick == v, Modifier.weight(1f)) { st.pickFont(v) } } }
         SectionTitle("Feel")
@@ -812,6 +814,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         SectionTitle("Extend Nexa")
         GroupCard {
           ActionRow("compass", "Discover", "Find connectors, skills and plugins") { openWin(5) }
+          ActionRow("mic", "Use Nexa as your assistant", "Hold the home button to open Nexa over any app") { st.assistDialog = true }
           ActionRow("puzzle", "Skills & plugins", "Installed connectors, skills and plugins") { openWin(3) }
         }
         SectionTitle("Accounts and safety")
@@ -892,7 +895,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
       Text("Skills", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
     if (part != 2) Text("Skills are instructions Nexa follows. They never run code.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = Sp.s))
-    if (part != 2) st.skills.forEach { s ->
+    if (part != 2) st.skills.filter { s -> st.plugins.none { s.id in it.skills } }.forEach { s ->
       val shape = rs(16)
       Column(Modifier.fillMaxWidth().padding(bottom = Sp.m).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(Sp.m)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -906,7 +909,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
         AppTextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = p.err) }
       }
     }
-    if (part != 1) CliPlugins(st)
+    if (part != 1) { PluginsList(st); CliPlugins(st) }
     if (part != 2) {
     Spacer(Modifier.height(Sp.s))
     Text("Add from GitHub", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
@@ -1369,7 +1372,22 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
   var menu by remember { mutableStateOf(false) }
   var moveMenu by remember { mutableStateOf(false) }
   val bg by androidx.compose.animation.animateColorAsState(when { selected -> androidx.compose.ui.graphics.lerp(p.card, p.accent, 0.4f); c.id == st.current.id -> androidx.compose.ui.graphics.lerp(p.card, tone, 0.1f); else -> androidx.compose.ui.graphics.Color.Transparent }, tween(240, easing = NxEase), label = "rowbg")
-  Row(Modifier.fillMaxWidth().padding(start = (indent + 4).dp, end = Sp.xs).clip(rs(14)).background(bg).heightIn(min = 54.dp).pressableLong(onLong) { if (selecting) onToggle() else onOpen() }.padding(start = Sp.m, top = Sp.xs, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+  // Holding a chat fills the row from left to right. When it is full the chat is selected. Letting go early eases the fill back out.
+  var pressing by remember { mutableStateOf(false) }
+  val hold = remember { androidx.compose.animation.core.Animatable(0f) }
+  val hf = androidx.compose.ui.platform.LocalHapticFeedback.current
+  LaunchedEffect(pressing) {
+    if (pressing) {
+      hold.animateTo(1f, tween(620, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+      if (AppFlags.haptics) hf.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+      onLong(); pressing = false; hold.snapTo(0f)
+    } else if (hold.value > 0f) hold.animateTo(0f, tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+  }
+  val fillTone = p.text
+  Row(Modifier.fillMaxWidth().padding(start = (indent + 4).dp, end = Sp.xs).clip(rs(14)).background(bg).heightIn(min = 54.dp)
+    .drawBehind { if (hold.value > 0f) drawRect(fillTone.copy(alpha = 0.16f), size = androidx.compose.ui.geometry.Size(size.width * hold.value, size.height)) }
+    .pointerInput(selecting, c.id) { detectTapGestures(onPress = { if (!selecting) { pressing = true; tryAwaitRelease(); pressing = false } }, onTap = { if (selecting) onToggle() else onOpen() }) }
+    .padding(start = Sp.m, top = Sp.xs, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
     if (selecting) Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
       if (selected) Box(Modifier.size(20.dp).clip(rs(6)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 14.dp) } else Lucide("square", p.muted, 20.dp)
     }
@@ -1377,9 +1395,9 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
     else when (st.doneMark[c.id]) {
       "file" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 13.dp) }
       "reply" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) { Lucide("check", p.accent, 13.dp) }
-      else -> Lucide("message-square", p.muted, 18.dp)
+      else -> Unit
     }
-    Spacer(Modifier.width(Sp.m))
+    if (selecting || st.runs[c.id]?.busy == true || st.doneMark[c.id] != null) Spacer(Modifier.width(Sp.m))
     Column(Modifier.weight(1f)) {
       Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
       st.projectOf(c)?.let { if (indent == 0) Text(it.name, color = p.muted, fontSize = 12.sp, maxLines = 1) }

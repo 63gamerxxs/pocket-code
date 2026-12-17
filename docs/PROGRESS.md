@@ -215,3 +215,24 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - COMPLETED: Legal.kt accuracy, words, plugin commands, forms, formats paragraphs.
 - NOT DONE: Claude mods (format unknown here; mods run in Claude Code, not importable without a spec), diff for workspace writes, tree view for shared folders, text-size animation, 3D schematic viewer, internet preview fallback beyond hex/summary, queue for several installs at once.
 - VERIFIED: CI compile only. Nothing run on a device.
+
+## Batch 9 and 10 (Dec 17): mods, styles, modes, goal, chat messages (runs 50006128483 and 50007303682 green, compile only)
+- COMPLETED: Mods.kt. Data-only mods (accent, band buttons, status, slash commands, deny/ask rules, output style, done toast). No code keys accepted; allow rules refused. Settings > Extend: permission mode, output style, mods.
+- COMPLETED: Styles (6 built in, own style, mod styles). Modes: ask, plan, auto, read only (/mode). /style.
+- COMPLETED: /goal loop. Judge call after each turn, up to 6 turns, Stop in the band. In memory only.
+- COMPLETED: Peers.kt. chats_list and chat_send tools, approval of exact text, inbound note is untrusted. Settings switches peer_send and peer_recv.
+- ALREADY THERE: voice dictation (mic button, system recognizer), parallel chats (runs per chat), rules, hooks.
+
+## Batch 11 (Dec 17): your screenshots list
+- COMPLETED: plugins now recorded (Plugins.kt PluginRec). Discover shows Added; no repeat installs. Plugin skills grouped under the plugin, removing the plugin removes them.
+- COMPLETED: install progress is a bottom tray, several at once, smooth rounded bar with percent, nothing blocked.
+- COMPLETED: slash menu works anywhere in the message (skills), built-in commands only at the start.
+- COMPLETED: message box 30dp corners, surface fill, items inside have their own fill.
+- COMPLETED: Plus Jakarta Sans variable font (OFL, docs/OFL-PlusJakartaSans.txt), weights 300-700 by priority.
+- COMPLETED: title shows one left-to-right fade, no swap at the end. Live Nexa replies fade in left to right.
+- COMPLETED: drawer full width, no chat icon, hold a chat to fill it and select, connected buttons (SegRow).
+- COMPLETED: Nexa Code per-chat toggle (+ menu). Use Nexa as your assistant row in Settings.
+- COMPLETED: Discover category chips back. Plugin cards show brand tiles.
+- COMPLETED: files_write refuses empty content (.gitkeep). GUIDE: plain words, no empty placeholder files.
+- NOT DONE: colour check against Claude's look (needs screenshots), weights tuned per screen.
+- VERIFIED: nothing yet. Compile only.

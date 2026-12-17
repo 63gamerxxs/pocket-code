@@ -71,6 +71,12 @@ fun palFor(systemDark: Boolean, mode: Int): Pal {
     recess = Color(0xFFF0F0F0), ok = Color(0xFF15803D), okBg = Color(0xFFDCFCE7), warn = Color(0xFFA16207), warnBg = Color(0xFFFEF3C7), err = Color(0xFFB91C1C), errBg = Color(0xFFFEE2E2), pop = Color(0xFFFFFFFF))
 }
 
+/** Plus Jakarta Sans (SIL Open Font Licence 1.1), one variable font file with the weights the app uses. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val JakartaFamily = androidx.compose.ui.text.font.FontFamily(listOf(300, 400, 500, 600, 700).map { w ->
+  androidx.compose.ui.text.font.Font(R.font.plus_jakarta_sans, androidx.compose.ui.text.font.FontWeight(w), variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(w)))
+})
+
 @Composable
 fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
   val t0 = palFor(isSystemInDarkTheme(), mode)
@@ -97,7 +103,7 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
     if (w != null) { val c = androidx.core.view.WindowCompat.getInsetsController(w, view); c.isAppearanceLightStatusBars = !p.dark; c.isAppearanceLightNavigationBars = !p.dark }
   }
   val shapes = Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(8.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(13.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(21.dp), extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(21.dp))
-  val ff = when (Holder.s?.fontPick) { "system" -> androidx.compose.ui.text.font.FontFamily.SansSerif; "serif" -> androidx.compose.ui.text.font.FontFamily.Serif; else -> androidx.compose.ui.text.font.FontFamily.Default }
+  val ff = when (Holder.s?.fontPick) { "system" -> androidx.compose.ui.text.font.FontFamily.SansSerif; "serif" -> androidx.compose.ui.text.font.FontFamily.Serif; else -> JakartaFamily }
   CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = cs, shapes = shapes, typography = NexaTypography) { androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontFamily = ff), content) } }
 }
 
@@ -179,11 +185,12 @@ val NexaTypography: androidx.compose.material3.Typography = androidx.compose.mat
 }
 
 object Type {
-  private val W = androidx.compose.ui.text.font.FontWeight.Medium
+  private val W = androidx.compose.ui.text.font.FontWeight.SemiBold
+  private val N = androidx.compose.ui.text.font.FontWeight.Normal
   val display = androidx.compose.ui.text.TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = W, letterSpacing = (-0.7).sp)
   val title = androidx.compose.ui.text.TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = W, letterSpacing = (-0.25).sp)
-  val body = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, lineHeight = 23.sp, letterSpacing = (-0.05).sp)
-  val secondary = androidx.compose.ui.text.TextStyle(fontSize = 13.5.sp, lineHeight = 20.sp)
-  val caption = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.1.sp)
+  val body = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, lineHeight = 23.sp, fontWeight = N, letterSpacing = (-0.05).sp)
+  val secondary = androidx.compose.ui.text.TextStyle(fontSize = 13.5.sp, lineHeight = 20.sp, fontWeight = N)
+  val caption = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Light, letterSpacing = 0.1.sp)
   val label = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontWeight = W, letterSpacing = 1.4.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
 }

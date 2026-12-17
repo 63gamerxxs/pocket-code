@@ -147,6 +147,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
   var err by remember { mutableStateOf<String?>(null) }
   var shownN by remember { mutableStateOf(30) }
   var openP by remember { mutableStateOf<String?>(null) }
+  var cat by remember { mutableStateOf("") }
   var custom by remember { mutableStateOf("") }
   val famous = listOf("github", "google", "gmail", "drive", "slack", "notion", "figma", "linear", "jira", "atlassian", "stripe", "canva", "asana", "context7", "playwright", "supabase", "vercel", "sentry", "cloudflare", "postgres", "filesystem", "memory", "sequential", "puppeteer", "brave", "fetch", "zapier", "airtable", "hubspot")
   LaunchedEffect(tab, q) {
@@ -165,7 +166,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
       Text("Discover", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
     Spacer(Modifier.height(Sp.s))
-    AppTabs(listOf("Connectors", "Skills", "Plugins", "Custom"), tab) { tab = it; shownN = 30 }
+    AppTabs(listOf("Connectors", "Skills", "Plugins", "Custom"), tab) { tab = it; shownN = 30; cat = "" }
     Spacer(Modifier.height(Sp.m))
     if (tab == 3) {
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -189,19 +190,24 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
       return@Column
     }
     SearchBox("Search", q) { q = it }
-    val view = remember(items) {
+    val cats = remember(items) { items.map { it.tag }.filter { it.isNotBlank() && it != "web" && it != "MCP Registry" }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key } }
+    if (cats.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Sp.s), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Chip("All", cat.isEmpty()) { cat = ""; shownN = 30 }
+      cats.forEach { c -> Chip(c.replaceFirstChar { it.uppercase() }, cat == c) { cat = c; shownN = 30 } }
+    }
+    val view = remember(items, cat) {
       val pop = { d: DItem -> val n = d.name.lowercase(); famous.indexOfFirst { n.contains(it) }.let { if (it < 0) 999 else it } }
-      items.sortedBy(pop)
+      items.filter { cat.isEmpty() || it.tag == cat }.sortedBy(pop)
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
       if (loading) Column(Modifier.fillMaxSize().padding(top = Sp.m), verticalArrangement = Arrangement.spacedBy(12.dp)) { repeat(5) { Skeleton() } }
       else if (err != null || view.isEmpty()) Text(err ?: "Nothing found.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = Sp.m))
       else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
         items(view.take(shownN), key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
-          val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> false }
+          val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> st.plugins.any { it.repo == d.a && it.root == d.b.trim('/') } || st.installs.any { it.title == d.name && !it.done && it.error == null } }
           Column(Modifier.fillMaxWidth().animateItem().surfaceLook(21).padding(Sp.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-              if (d.kind == 0) BrandTile(d.name, d.tag, 40.dp) else IconTile(if (d.kind == 1) "sparkles" else "puzzle", 40.dp)
+              if (d.kind == 0 || d.kind == 2) BrandTile(d.name, d.tag, 40.dp) else IconTile("sparkles", 40.dp)
               Spacer(Modifier.width(Sp.m))
               Column(Modifier.weight(1f)) {
                 Text(d.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -209,7 +215,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
               }
               Spacer(Modifier.width(Sp.s))
               if (added) StatusPill("Added", "ok")
-              else AppButton("Add", { if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name) }, kind = BtnKind.Secondary)
+              else AppButton("Add", { if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name, d.kind == 2) }, kind = BtnKind.Secondary)
             }
             if (d.desc.isNotEmpty()) Text(d.desc, color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.padding(top = Sp.xs))
             val key = d.a + d.b + d.name; val isOpen = openP == key

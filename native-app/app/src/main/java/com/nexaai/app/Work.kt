@@ -189,7 +189,7 @@ object Work {
       "files_list" -> { val d = resolve(a.optString("path", "."), root) ?: return "That path is outside the workspace."; list(d).joinToString("\n") { (if (it.isDirectory) "[dir] " else "") + it.name }.ifEmpty { "(empty)" } }
       "file_info" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; if (!f.isFile) "No such file." else Sniff.describe(f.inputStream().use { i -> val b = ByteArray(65536); val n = i.read(b).coerceAtLeast(0); b.copyOf(n) }, f.name, f.length()) }
       "files_read" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; if (!f.isFile) "No such file." else read(f) }
-      "files_write" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; f.parentFile?.mkdirs(); if (a.optBoolean("append")) f.appendText(a.optString("content")) else f.writeText(a.optString("content")); "Wrote ${rel(f)} (${f.length()} bytes)" }
+      "files_write" -> { if (a.optString("content").isBlank() && !a.optBoolean("append")) return "Refused: the content is empty. Do not create empty placeholder files such as .gitkeep. Write the real content, or tell the person what is missing."; val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; f.parentFile?.mkdirs(); if (a.optBoolean("append")) f.appendText(a.optString("content")) else f.writeText(a.optString("content")); "Wrote ${rel(f)} (${f.length()} bytes)" }
       "shell_run" -> { val sb = StringBuilder(); val code = run(a.optString("command"), root, 60) { if (sb.length < 8000) sb.append(it).append('\n') }; sb.toString().trimEnd() + if (code != 0) "\n(exit $code)" else "" }
       else -> "Unknown tool."
     }

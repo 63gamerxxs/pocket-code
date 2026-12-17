@@ -123,7 +123,7 @@ class AppState(val store: Store, private val app: Context) {
       upSkill(Skill("cli-" + slug(name), "$name (CLI)", "Command-line tool, runs on GitHub when approved",
         "This plugin is a command-line tool ($mgr package '$name'). It cannot run on the phone. To use it, call the render tool with a script that installs and runs it, for example: $inst && <the command>. List the files it needs in inputs and read its results from out/. The person is asked before every run and chooses where it runs."))
       notice = "Added $name"
-      if (repo != null && root != null) installRepo(repo.substringBefore('/'), repo.substringAfter('/'), root, name)
+      if (repo != null && root != null) installRepo(repo.substringBefore('/'), repo.substringAfter('/'), root, name, true)
     }
   }
 
@@ -224,7 +224,15 @@ class AppState(val store: Store, private val app: Context) {
   fun savePersona(id: String, acts: String, ans: String) { store.personaPreset = id; store.personaActs = acts; store.personaAnswers = ans; personaPreset = id; personaActs = acts; personaAnswers = ans }
   fun pickVoiceReply(v: Boolean) { store.voiceReply = v; voiceReply = v; if (!v) Speaker.stop() }
   var notice by mutableStateOf<String?>(null)
-  var install by mutableStateOf<Install?>(null)
+  val installs = mutableStateListOf<Install>()
+  /** The newest install. Several can run at once; each shows in the tray at the bottom. */
+  var install: Install?
+    get() = installs.lastOrNull()
+    set(v) { if (v != null) { if (v !in installs) installs.add(v) } else installs.lastOrNull()?.let { installs.remove(it) } }
+  fun dropInstall(i: Install) { installs.remove(i) }
+  val plugins = mutableStateListOf<PluginRec>().also { it.addAll(store.plugins) }
+  fun addPlugin(r: PluginRec) { plugins.removeAll { it.repo == r.repo && it.root == r.root }; plugins.add(r); store.plugins = plugins.toList() }
+  fun removePlugin(r: PluginRec) { skills.removeAll { it.id in r.skills }; saveSkills(); plugins.remove(r); store.plugins = plugins.toList() }
   var viewing by mutableStateOf<Doc?>(null)
   var tokenFor by mutableStateOf<Connector?>(null)
   fun saveToken(c: Connector, t: String) {
@@ -253,7 +261,9 @@ class AppState(val store: Store, private val app: Context) {
   var notifyOn by mutableStateOf(store.notify)
   fun pickNotify(v: Boolean) { notifyOn = v; store.notify = v }
   /** Code mode is on only while the terminal chat, Code & files or the browser is open. */
-  val codeMode: Boolean get() = wins.any { it.kind == "code" || it.kind == "shell" || it.kind == "browser" }
+  val codeChats = mutableStateMapOf<String, Boolean>()
+  val codeMode: Boolean get() = codeChats[current.id] == true || wins.any { it.kind == "code" || it.kind == "shell" || it.kind == "browser" }
+  fun toggleCode() { val on = codeChats[current.id] != true; codeChats[current.id] = on; notice = if (on) "Nexa Code is on for this chat" else "Nexa Code is off" }
   var codeTarget by mutableStateOf<String?>(null)
   private val localAllowed = HashSet<String>()
   fun openWin(w: Win) { if (wins.none { it.id == w.id }) wins.add(w) }
@@ -497,7 +507,7 @@ class AppState(val store: Store, private val app: Context) {
 
   private fun finishInstall(i: Install, ok: Boolean, msg: String) {
     i.error = if (ok) null else msg; i.step = if (ok) msg else "Failed"; i.progress = if (ok) 1f else i.progress; i.done = ok
-    scope.launch { delay(if (ok) 1300 else 4200); if (install === i) install = null }
+    scope.launch { delay(if (ok) 2600 else 6000); dropInstall(i) }
   }
 
   fun addConn(name: String, url: String, domain: String = ""): Install? {
@@ -558,7 +568,7 @@ class AppState(val store: Store, private val app: Context) {
         app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       } catch (e: Exception) {
         val m = e.message ?: "Couldn't start sign-in"
-        if (m.contains("needs a client ID") || m.contains("doesn't publish a sign-in page")) { install = null; tokenFor = conn(id) ?: c; return@launch }
+        if (m.contains("needs a client ID") || m.contains("doesn't publish a sign-in page")) { pendingInstall?.let { dropInstall(it) }; tokenFor = conn(id) ?: c; return@launch }
         pendingInstall?.let { finishInstall(it, false, m) } ?: run { notice = m }
         Log.add("Sign-in to ${c.name}: $m")
       }
@@ -665,12 +675,13 @@ class AppState(val store: Store, private val app: Context) {
       if (verb == "marketplace add") { notice = withContext(Dispatchers.IO) { PlugCmd.addMarket(store, arg) }; return@launch }
       val r = withContext(Dispatchers.IO) { PlugCmd.resolve(store, arg) }
       if (r.err != null) { notice = r.err; return@launch }
-      installRepo(r.owner, r.repo, r.root, r.name)
+      installRepo(r.owner, r.repo, r.root, r.name, true)
     }
   }
 
-  fun installRepo(owner: String, repo: String, root: String, name: String) {
-    if (install != null) return
+  fun installRepo(owner: String, repo: String, root: String, name: String, plugin: Boolean = false) {
+    if (installs.any { it.title == name && !it.done && it.error == null }) { notice = "$name is already being added"; return }
+    if (plugin && plugins.any { it.repo == "$owner/$repo" && it.root == root.trim('/') }) { notice = "$name is already added"; return }
     val ins = Install(name); install = ins; ins.step = "Reading $owner/$repo"; ins.progress = 0.08f
     scope.launch {
       try {
@@ -683,12 +694,13 @@ class AppState(val store: Store, private val app: Context) {
               ins.step = "Checking them"; ins.progress = 0.88f; delay(250)
               ins.step = "Saving to Nexa"; ins.progress = 0.95f
               l.forEach { upSkill(it) }
+              if (plugin) addPlugin(PluginRec(name, "$owner/$repo", root.trim('/'), l.map { it.id }))
               Log.add("Added ${l.size} skill(s) from $name")
               finishInstall(ins, true, "Installed ${l.size} skill${if (l.size == 1) "" else "s"}")
             } catch (e: Exception) { finishInstall(ins, false, e.message ?: "Couldn't add that") }
           }; Unit
         }
-        if (sc.code > 0) { install = null; confirm("$name includes code", "It has ${sc.code} script files. Nexa adds only its instructions. The scripts are never run.", "Add anyway") { install = ins; go() } } else go()
+        if (sc.code > 0) { dropInstall(ins); confirm("$name includes code", "It has ${sc.code} script files. Nexa adds only its instructions. The scripts are never run.", "Add anyway") { install = ins; go() } } else go()
       } catch (e: Exception) { finishInstall(ins, false, e.message ?: "Couldn't add that") }
     }
   }
@@ -776,6 +788,7 @@ class AppState(val store: Store, private val app: Context) {
     sb.append("\n\nSources and copyright: when you summarize or take facts from a web page, include clickable markdown links to the original pages and put the ideas in your own words; never copy articles word for word. Converting or editing files: if you have no local way to do it, search the internet for a free way (for example a free online converter or an open-source tool) and use the browser or download tools, or run it on GitHub Actions when the user has connected GitHub; do not stop at saying you can't. Seeing: use view_image to look at pictures on a website, screenshots from the browser tool (action screenshot) and anything you made, then fix what looks wrong. Making media: if a connected MCP server offers a tool for the job (video, photos, audio), use it, and use the server the user names; if none is named choose the best connected one. With no MCP available make videos and pictures in code (HTML, canvas, SVG, scripts). Learn from installed skills, plugins and the user's memory. A message that starts with an unknown /command is a request in short form: work out what it means and do it.")
     sb.append(Styles.prompt(store)).append(Peers.render(current.id))
     goals[current.id]?.let { sb.append("\n\nA completion condition is set for this chat: ").append(it.cond).append(". A separate checker reads your work after each turn. Keep working until the condition is clearly met, then say how each part of it is met.") }
+    if (codeChats[current.id] == true) sb.append("\n\nNexa Code is on. Work like a careful engineer: read the project first, plan briefly, make small exact edits with files_edit, run the code or tests with shell_run to check, and report what changed and what you verified. Never leave stubs or empty files.")
     if (codeMode) sb.append("\n\nCode mode is on. You can work in the person's project folder with files_list, files_read, files_write and shell_run. Read files before changing them, make small edits, and say what you changed. Videos and other results you make go in the folder so the person can see them in the Work page.")
     for (f in forced) { if (sb.length > 24000) break; sb.append("\n\nThe user invoked the skill \"").append(f.name).append("\" for this message. Follow it:\n").append(f.body.take(6000)) }
     for (m in matched) { if (sb.length > 28000) break; sb.append("\n\nThis skill matches what the user is asking, so follow it: \"").append(m.name).append("\"\n").append(m.body.take(4000)) }

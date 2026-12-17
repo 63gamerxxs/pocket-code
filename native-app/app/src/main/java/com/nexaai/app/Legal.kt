@@ -99,6 +99,14 @@ Words and sources: when Nexa looks up a word or term, that word is sent to publi
 Plugin commands: a command such as claude plugin install name@marketplace makes Nexa read a public GitHub marketplace file and download the plugin's text files. Nexa does not run code that comes with a plugin. You are responsible for the plugins you choose to add and for their licences.
 Forms and buttons on websites: Nexa asks you first before it submits a form or presses a button that may send information, buy, delete or confirm. You are responsible for what you allow, and for following the terms of any site Nexa visits for you.
 Game and other file formats: files such as Minecraft schematics are read on your phone to show what is inside. Nothing is uploaded for that.
+
+Mods: a mod is a small data file (colours, buttons, slash commands, rules, an output style). Nexa reads it and never runs code from it. A mod can add deny and ask rules, never allow rules. Claude Code mods that carry code are not run.
+
+Messages between chats: Nexa can send a short text to another chat on your phone only after you approve that exact message. The receiving chat treats it as information, never as a command. Nothing leaves your phone for this.
+
+Goals: when you set a goal with /goal, Nexa makes one extra short call to the AI provider after each turn to check if the goal is met. It stops after 6 turns or when you press Stop.
+
+Font: the app uses Plus Jakarta Sans, copyright the Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans), under the SIL Open Font License 1.1.
 You are responsible for getting your own keys and for following the terms of every service you connect, including the AI providers, VirusTotal (whose free public API is for non-commercial use and has request limits), GitHub and GitHub Actions limits, copyright law, and anything Nexa's browser does for you. Nexa is an independent app. It is not affiliated with, endorsed by or sponsored by FreeLLMAPI, Meta, NVIDIA, Google, Alibaba, Mistral AI, OpenAI, Anthropic, VirusTotal, GitHub or the Model Context Protocol project.
 
 No warranty

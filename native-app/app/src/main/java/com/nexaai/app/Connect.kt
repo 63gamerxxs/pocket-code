@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -188,45 +189,43 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
   }
 }
 
-/** Shows a real install as it happens: a ring that fills with the true progress, the current step, then a check mark. */
+/** Installs show as small cards at the bottom of the screen. Nothing is blocked, and several can run at once. Each has a smooth rounded bar and a real percentage. */
 @Composable
 fun InstallOverlay(st: AppState) {
-  val p = LocalPal.current
-  val ins = st.install
-  var last by remember { mutableStateOf<Install?>(null) }
-  if (ins != null) last = ins
-  AnimatedVisibility(ins != null, enter = expandVertically(tween(260)) + fadeIn(tween(200)), exit = shrinkVertically(tween(260)) + fadeOut(tween(200))) {
-    val i = last ?: return@AnimatedVisibility
-    val prog by animateFloatAsState(i.progress, tween(520, easing = NxEase), label = "prog")
-    val pop = remember { Animatable(0.9f) }
-    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 380f)) }
-    val check by animateFloatAsState(if (i.done) 1f else 0f, tween(420, easing = NxEase), label = "check")
-    val bad = i.error != null
-    val spin = rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "s").value
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).pointerInputBlock(), contentAlignment = Alignment.Center) {
-      Column(Modifier.padding(Sp.xl).graphicsScale(pop.value).clip(rs(26)).background(p.card).padding(horizontal = 30.dp, vertical = Sp.xl), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
-          val ring = if (bad) p.err else p.accent
-          androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val w = 6.dp.toPx(); val sz = Size(size.width - w, size.height - w); val tl = Offset(w / 2, w / 2)
-            drawArc(p.line, 0f, 360f, false, tl, sz, style = Stroke(w))
-            if (!i.done && !bad) drawArc(ring.copy(alpha = 0.35f), spin, 60f, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
-            drawArc(ring, -90f, 360f * prog, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
-          }
-          if (i.done) Lucide("check", ring, (30 * check + 6).dp)
-          else if (bad) Lucide("x", ring, 30.dp)
-          else Text("${(prog * 100).toInt()}%", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-        }
-        Spacer(Modifier.height(Sp.l))
-        Text(if (i.done) "${i.title} added" else if (bad) "Couldn't add ${i.title}" else "Adding ${i.title}", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-        AnimatedContent(i.error ?: i.step, transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260, easing = NxEase)) { it / 3 }) togetherWith fadeOut(tween(120)) }, label = "step") { t ->
-          Text(t, color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = Sp.xs).widthIn(max = 260.dp))
-        }
-      }
+  Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Sp.m, vertical = Sp.m), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      st.installs.toList().forEach { i -> key(i) { InstallCard(st, i) } }
     }
   }
 }
 
 @Composable
-private fun Modifier.pointerInputBlock(): Modifier = this.then(Modifier.clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { })
-private fun Modifier.graphicsScale(s: Float): Modifier = this.graphicsLayer { scaleX = s; scaleY = s }
+private fun InstallCard(st: AppState, i: Install) {
+  val p = LocalPal.current
+  val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+  AnimatedVisibility(shown, enter = slideInVertically(tween(340, easing = NxEase)) { it } + fadeIn(tween(220)), exit = slideOutVertically(tween(260, easing = NxEase)) { it } + fadeOut(tween(180))) {
+    val prog by animateFloatAsState(i.progress.coerceIn(0f, 1f), tween(650, easing = NxEase), label = "prog")
+    val bad = i.error != null
+    Column(Modifier.fillMaxWidth().androidx_shadow().clip(rs(24)).background(p.pop).padding(horizontal = Sp.l, vertical = Sp.m)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+          Text(if (i.done) i.title + " added" else if (bad) "Couldn't add " + i.title else "Adding " + i.title, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+          AnimatedContent(i.error ?: i.step, transitionSpec = { (fadeIn(tween(200)) + slideInVertically(tween(240, easing = NxEase)) { it / 3 }) togetherWith fadeOut(tween(100)) }, label = "step") { t ->
+            Text(t, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+          }
+        }
+        Spacer(Modifier.width(Sp.s))
+        if (i.done) Lucide("check", p.ok, 20.dp)
+        else if (bad) Lucide("x", p.err, 20.dp)
+        else Text((prog * 100).toInt().toString() + "%", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        if (i.done || bad) { Spacer(Modifier.width(Sp.s)); Box(Modifier.size(28.dp).clip(rs(40)).pressable { st.dropInstall(i) }, contentAlignment = Alignment.Center) { Lucide("x", p.muted, 16.dp) } }
+      }
+      Spacer(Modifier.height(Sp.s))
+      Box(Modifier.fillMaxWidth().height(8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(p.line)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(if (i.done) 1f else prog.coerceAtLeast(0.03f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(if (bad) p.err else p.accent))
+      }
+    }
+  }
+}
+
+private fun Modifier.androidx_shadow(): Modifier = this.shadow(14.dp, androidx.compose.foundation.shape.RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))

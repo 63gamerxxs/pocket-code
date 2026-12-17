@@ -2,6 +2,9 @@ package com.nexaai.app
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.composed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
@@ -9,6 +12,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -125,52 +129,28 @@ fun LiveWriteCard(rn: Run?) {
   }
 }
 
-/**
- * The chat title. It appears letter by letter, left to right, in a wave. There are 30 different motions
- * (6 ways to arrive times 5 kinds of wave) and a new one is picked at random each time a title shows up.
- */
+/** One soft fade that sweeps from left to right over the content, once, and then leaves it exactly as it was. */
+fun Modifier.fadeInLtr(key: Any, enabled: Boolean = true, durMs: Int = 750): Modifier = this.composed {
+  val a = androidx.compose.runtime.remember(key) { androidx.compose.animation.core.Animatable(if (enabled) 0f else 1f) }
+  androidx.compose.runtime.LaunchedEffect(key) { if (enabled && a.value < 1f) a.animateTo(1f, androidx.compose.animation.core.tween(durMs, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+  if (a.value >= 1f) Modifier else Modifier
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+      drawContent()
+      val w = size.width.coerceAtLeast(1f); val soft = 0.4f
+      val edge = (1f + soft) * a.value
+      val s0 = (edge - soft).coerceIn(0f, 1f); val s1 = edge.coerceIn(0f, 1f)
+      drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to androidx.compose.ui.graphics.Color.Black, s0 to androidx.compose.ui.graphics.Color.Black, s1 to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Transparent, startX = 0f, endX = w), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
+}
+
 @Composable
 fun WavyTitle(text: String) {
   val p = LocalPal.current
   val full = text.trim()
-  val shown = if (full.length > 30) full.take(29).trimEnd() + "…" else full
-  val variant = androidx.compose.runtime.remember(full) { java.util.Random().nextInt(30) }
-  val t = androidx.compose.runtime.remember(full) { androidx.compose.animation.core.Animatable(0f) }
-  val stagger = 0.045f; val dur = 0.5f
-  val total = (shown.length - 1).coerceAtLeast(0) * stagger + dur
-  androidx.compose.runtime.LaunchedEffect(full) { t.animateTo(total, androidx.compose.animation.core.tween((total * 1000f).toInt() + 200, easing = androidx.compose.animation.core.LinearEasing)) }
-  if (t.value >= total) {
-    Text(full, color = p.text, style = Type.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-    return
-  }
-  val move = variant % 6; val wave = variant / 6
-  Row(Modifier.clipToBounds()) {
-    shown.forEachIndexed { i, ch ->
-      Text(ch.toString(), color = p.text, style = Type.title, maxLines = 1, softWrap = false, modifier = Modifier.graphicsLayer {
-        val raw = ((t.value - i * stagger) / dur).coerceIn(0f, 1f)
-        val e = 1f - (1f - raw) * (1f - raw) * (1f - raw)
-        val rest = 1f - e
-        val w = Math.sin((i * 0.9f + raw * 7f).toDouble()).toFloat()
-        var a = raw.coerceAtMost(1f) * 1.4f; var tx = 0f; var ty = 0f; var sc = 1f; var rot = 0f
-        when (move) {
-          0 -> ty = 16.dp.toPx() * rest
-          1 -> ty = -16.dp.toPx() * rest
-          2 -> tx = -22.dp.toPx() * rest
-          3 -> sc = 0.2f + 0.8f * e + 0.18f * Math.sin(raw * Math.PI).toFloat()
-          4 -> { rot = -40f * rest; ty = 6.dp.toPx() * rest }
-          else -> { a = raw * 1.6f }
-        }
-        when (wave) {
-          0 -> ty += w * 9.dp.toPx() * rest
-          1 -> { ty += w * 13.dp.toPx() * rest; tx += w * 4.dp.toPx() * rest }
-          2 -> sc *= 1f + w * 0.35f * rest
-          3 -> rot += w * 28f * rest
-          else -> { sc *= 1f + 0.25f * Math.sin(raw * Math.PI).toFloat() }
-        }
-        alpha = a.coerceIn(0f, 1f); translationX = tx; translationY = ty; scaleX = sc; scaleY = sc; rotationZ = rot
-      })
-    }
-  }
+  val shown = if (full.length > 30) full.take(29).trimEnd() + "\u2026" else full
+  // The same Text is shown before, during and after the animation, so nothing flicks back when it ends.
+  Text(shown, color = p.text, style = Type.title, maxLines = 1, softWrap = false, modifier = Modifier.fadeInLtr(full))
 }
 
 
@@ -185,4 +165,24 @@ fun ChoiceRow(st: AppState, key: String, def: Boolean, icon: String, title: Stri
 fun SwitchRow(on: Boolean, icon: String, title: String, sub: String, onChange: (Boolean) -> Unit) {
   val p = LocalPal.current
   ActionRow(icon, title, sub, trailing = { AppToggle(on, onChange) })
+}
+
+
+/** A row of connected buttons that share one rounded body, with thin dividers between them. */
+@Composable
+fun SegRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+  val p = LocalPal.current
+  Row(modifier.fillMaxWidth().height(48.dp).clip(rs(40)).background(p.recess), verticalAlignment = Alignment.CenterVertically, content = content)
+}
+
+/** One button inside a [SegRow]. [selected] fills it with the accent. [tone] colours the label, and [strong] fills it with that colour. */
+@Composable
+fun RowScope.Seg(label: String, selected: Boolean = false, first: Boolean = false, tone: androidx.compose.ui.graphics.Color? = null, strong: Boolean = false, onClick: () -> Unit) {
+  val p = LocalPal.current
+  val bg by androidx.compose.animation.animateColorAsState(if (selected) p.accent else if (strong && tone != null) tone else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.animation.core.tween(240, easing = NxEase), label = "seg")
+  val fg = if (selected) p.onAccent else if (strong && tone != null) androidx.compose.ui.graphics.Color.White else tone ?: p.text
+  val line = p.line
+  Box(Modifier.weight(1f).fillMaxHeight().background(bg).pressable(onClick).drawBehind { if (!first) drawRect(line, size = androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) }, contentAlignment = Alignment.Center) {
+    Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+  }
 }
