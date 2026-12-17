@@ -42,7 +42,7 @@ val LocalOpenDoc = compositionLocalOf<(Doc) -> Unit> { {} }
 object Docs {
   private const val MAX = 6_000_000
   private val textExt = setOf("txt", "md", "markdown", "json", "js", "mjs", "ts", "tsx", "jsx", "py", "kt", "kts", "java", "c", "h", "cpp", "hpp", "cs", "go", "rs", "rb", "php", "swift", "sh", "bash",
-    "css", "scss", "xml", "yml", "yaml", "toml", "ini", "conf", "csv", "tsv", "sql", "gradle", "properties", "log", "env", "svg", "vue", "lua", "dart", "r", "pl", "bat", "ps1", "dockerfile", "gitignore")
+    "css", "scss", "xml", "yml", "yaml", "toml", "ini", "conf", "csv", "tsv", "sql", "gradle", "properties", "log", "env", "svg", "vue", "lua", "dart", "r", "pl", "bat", "ps1", "dockerfile", "gitignore", "mcfunction", "sk", "lang", "luau", "gd", "tscn", "tres", "glsl", "hlsl", "wgsl", "vert", "frag", "cmake", "mk", "nix", "tf", "proto", "graphql", "ics", "vcf", "kml", "gpx", "geojson", "srt", "vtt", "ass", "tex", "bib", "rst", "adoc", "org", "gcode", "rbxlx", "rbxmx", "dae", "ipynb", "jsonc", "json5", "cjs", "svelte", "astro", "scala", "groovy", "hs", "ex", "exs", "erl", "clj", "elm", "zig", "nim", "jl", "mm", "f90", "vb", "asm")
 
   fun fromFile(ctx: Context, f: File): Doc = open(ctx, Uri.fromFile(f)).let { d -> Doc(f.name, d.kind, d.text, d.uri, f.path, d.ext) }
 

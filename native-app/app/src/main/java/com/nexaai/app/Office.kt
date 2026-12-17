@@ -7,7 +7,7 @@ import java.util.zip.ZipInputStream
 /** Reads the text out of Office files and archives so they can be previewed without any other app. */
 object Office {
   val officeExt = setOf("docx", "xlsx", "pptx", "odt", "ods", "odp")
-  val archiveExt = setOf("zip", "jar", "apk", "aar", "epub", "xpi")
+  val archiveExt = setOf("zip", "jar", "apk", "aar", "epub", "xpi", "mcpack", "mcaddon", "mcworld", "mctemplate", "apks", "aab", "xapk", "3mf", "usdz", "kra", "ora", "npz", "pages", "numbers", "key", "vsdx", "war", "ear", "nupkg", "whl", "vsix", "crx")
 
   private fun unesc(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
   private fun strip(x: String) = unesc(x.replace(Regex("<[^>]+>"), ""))
@@ -86,7 +86,7 @@ object Office {
   /** First bytes of an unknown binary file, shown as a hex dump with its size. */
   fun hex(bytes: ByteArray, name: String, total: Int): String {
     val nbt = if (bytes.size.toLong() >= total) Nbt.summary(bytes, name) else null
-    val sb = StringBuilder("# $name\n\n" + Sniff.describe(bytes, name, total.toLong()).lines().joinToString("\n\n") + (if (nbt != null) "\n\n" + nbt else "") + "\n\nThe first bytes:\n\n```\n")
+    val sb = StringBuilder("# $name\n\n" + Sniff.describe(bytes, name, total.toLong()).lines().joinToString("\n\n") + (if (nbt != null) "\n\n" + nbt else "") + (if (name.substringAfterLast('.', "").isNotEmpty()) "\n\n[Look up .${name.substringAfterLast('.')} online](https://fileinfo.com/extension/${name.substringAfterLast('.').lowercase().filter { it.isLetterOrDigit() }})" else "") + "\n\nThe first bytes:\n\n```\n")
     val n = minOf(bytes.size, 384)
     for (o in 0 until n step 16) {
       sb.append("%08x  ".format(o))
