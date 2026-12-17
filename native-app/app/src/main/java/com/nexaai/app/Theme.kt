@@ -77,7 +77,10 @@ fun NexaTheme(mode: Int, content: @Composable () -> Unit) {
   // Colours glide to the new theme instead of snapping, so switching light and dark never flashes.
   val sp = androidx.compose.animation.core.tween<Color>(520, easing = androidx.compose.animation.core.FastOutSlowInEasing)
   @Composable fun g(c: Color, n: String) = androidx.compose.animation.animateColorAsState(c, sp, label = n).value
-  val p = Pal(g(t0.bg, "bg"), g(t0.surface, "sf"), g(t0.text, "tx"), g(t0.muted, "mu"), g(t0.line, "ln"), g(t0.accent, "ac"), g(t0.onAccent, "oa"), t0.dark, g(t0.card, "cd"),
+  val modAcc = Mods.accentFor(t0.dark)
+  val accC = modAcc ?: t0.accent
+  val onAccC = if (modAcc != null) (if (modAcc.luminance() > 0.5f) Color(0xFF121212) else Color(0xFFFFFFFF)) else t0.onAccent
+  val p = Pal(g(t0.bg, "bg"), g(t0.surface, "sf"), g(t0.text, "tx"), g(t0.muted, "mu"), g(t0.line, "ln"), g(accC, "ac"), g(onAccC, "oa"), t0.dark, g(t0.card, "cd"),
     g(t0.recess, "rc"), g(t0.ok, "ok"), g(t0.okBg, "okb"), g(t0.warn, "wn"), g(t0.warnBg, "wnb"), g(t0.err, "er"), g(t0.errBg, "erb"), g(t0.pop, "pp"))
   // Every Material slot maps to an app colour, so no default purple or grey can leak through, and no tonal tint is drawn.
   val cs = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(

@@ -475,10 +475,11 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     }
     st.error?.let { LaunchedEffect(it) { kotlinx.coroutines.delay(4000); if (st.error == it) st.error = null }; Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.xs)) }
     QuotaBanner(st)
+    ModBand(st, c.id) { ins -> text = if (text.isBlank()) ins else text + ins }
     val sq = if (text.startsWith("/") && !text.contains(' ')) text.drop(1) else null
     if (sq != null) {
       val hits = st.skills.filter { sq.isBlank() || it.name.contains(sq, true) || it.id.contains(sq, true) }.take(4)
-      val cmds = Cmds.all.filter { sq.isBlank() || it.name.startsWith(sq, true) }.take(if (sq.isBlank()) 6 else 5)
+      val cmds = Cmds.every().filter { sq.isBlank() || it.name.startsWith(sq, true) }.take(if (sq.isBlank()) 6 else 5)
       Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(horizontal = Sp.m).clip(rs(20)).background(p.surface).border(1.dp, p.line, rs(20))) {
         cmds.forEach { k ->
           Column(Modifier.fillMaxWidth().pressable { text = "/" + k.name + " " }.padding(horizontal = Sp.l, vertical = Sp.s)) {
@@ -817,6 +818,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
           else ActionRow("github", "GitHub", "Connected as " + st.ghUser) { st.ghDialog = true }
           ActionRow("shield", "Link safety", "Check links before Nexa opens them") { st.vtDialog = true }
         }
+        ControlSection(st)
       }
       7 -> {
         SectionTitle("Notifications")

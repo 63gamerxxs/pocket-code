@@ -12,7 +12,9 @@ object Cmds {
     C("browser", "what to do online", "Open real websites, follow a flow, check it and report what happened",
       "COMMAND /browser. Do this with the browser tool: open the site, look at the page, interact (search, click, fill in non-sensitive fields), and verify the result. Report what you did step by step, what worked, what failed, and the exact addresses you visited. Never enter passwords or payment details; ask the user to do those."),
     C("goal", "the outcome you want", "Give a big goal and Nexa plans, does and checks it end to end",
-      "COMMAND /goal. Treat this as a goal to finish completely. First write a short checklist of what done looks like. Then work through it using your tools, one item at a time, and do not stop until every item is checked or truly blocked. Verify the result yourself (open the files you made, re-read numbers). End with the checklist marked done and anything that is left."),
+      "COMMAND /goal. The text after /goal is a completion condition. A separate checker reads your work after each turn and sends you back if it is not met. First write a short checklist of what done looks like. Then work through it using your tools, one item at a time, and do not stop until every item is checked or truly blocked. Verify the result yourself (open the files you made, re-read numbers). End by saying how each part of the condition is met, and anything that is left."),
+    C("mode", "ask, plan, auto or readonly", "Set how much Nexa may do before it asks", ""),
+    C("style", "a style name", "Change how Nexa words its answers", ""),
     C("rewind", "", "Undo the file changes Nexa made in its last turn (not shell commands)", ""),
     C("compact", "", "Shrink a long chat into a short summary so the conversation stays fast", ""),
     C("learn", "a correction or preference", "Teach Nexa something so it remembers it next time",
@@ -40,14 +42,17 @@ object Cmds {
     C("help", "", "Show every command", "")
   )
 
+  /** Built-in commands plus the ones from active mods. */
+  fun every(): List<C> = all + Mods.commands()
+
   /** The command a message starts with, and what follows it. */
   fun parse(t: String): Pair<C, String>? {
     val m = Regex("^/([A-Za-z0-9-]+)\\s*(.*)$", RegexOption.DOT_MATCHES_ALL).find(t.trim()) ?: return null
-    val c = all.firstOrNull { it.name.equals(m.groupValues[1], true) } ?: return null
+    val c = every().firstOrNull { it.name.equals(m.groupValues[1], true) } ?: return null
     return c to m.groupValues[2].trim()
   }
 
-  fun helpText(): String = "Commands\n\n" + all.joinToString("\n") { "/" + it.name + "  -  " + it.desc } +
+  fun helpText(): String = "Commands\n\n" + every().joinToString("\n") { "/" + it.name + "  -  " + it.desc } +
     "\n\nAlso: any skill you installed (type / and its name), and Nexa commands such as nexa skills add owner/repo. If you type a command Nexa does not know, it works out what you mean and does it."
 
   /** Something Nexa does when it is not given a way of working. */
