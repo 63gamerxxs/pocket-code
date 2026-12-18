@@ -851,7 +851,7 @@ class AppState(val store: Store, private val app: Context) {
     if (parts.isEmpty()) return "No tasks given."
     val hp = projectOf(current)?.id.orEmpty()
     val ht = JSONArray().also { a -> val all = Work.tools(); for (i in 0 until all.length()) { val o = all.getJSONObject(i); if (o.getJSONObject("function").getString("name") in helperTools) a.put(o) } }
-    val gate = kotlinx.coroutines.sync.Semaphore(3); val subGate = kotlinx.coroutines.sync.Semaphore(3); val budget = java.util.concurrent.atomic.AtomicInteger(parts.size)
+    val gate = kotlinx.coroutines.sync.Semaphore(args.optInt("at_once", 3).coerceIn(1, 3)); val subGate = kotlinx.coroutines.sync.Semaphore(3); val budget = java.util.concurrent.atomic.AtomicInteger(parts.size)
     val done = StringBuilder()
     val phases = parts.groupBy { it.optInt("phase", 1).coerceIn(1, 3) }.toSortedMap()
     for ((_, group) in phases) {

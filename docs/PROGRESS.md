@@ -271,3 +271,7 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Memory notes: Select mode with checkboxes, All, Edit, Delete; inline edit stays.
 - Entrance animation on every card and section title.
 - Compile-only CI. Nothing run on a device.
+
+## Batch 16
+- Swarm: helper count and roles follow the person's wording when they ask (max 8); optional at_once 1-3. Default stays Nexa's choice.
+- Legal: swarm paragraph, AUP rule against bypassing provider limits, credits for JGit, SLF4J and font, memory select in rights.

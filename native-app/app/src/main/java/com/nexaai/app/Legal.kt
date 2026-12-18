@@ -42,7 +42,7 @@ Sharing, selling, retention
 The developer does not sell, share or collect your data, and keeps none. Data stays on your phone until you delete it. Data sent to third parties is kept by them under their policies.
 
 Your rights
-Because the developer holds none of your data, you control it directly on your phone: view, edit and delete memory notes, chats and files in the app, and delete everything with Delete all data. If you are in the EU, UK, California or another place with privacy rights, you can still contact us with any question or request and we will answer. To exercise rights over data held by an AI provider or other service, contact that service.
+Because the developer holds none of your data, you control it directly on your phone: view, select, edit and delete memory notes, chats and files in the app, and delete everything with Delete all data. If you are in the EU, UK, California or another place with privacy rights, you can still contact us with any question or request and we will answer. To exercise rights over data held by an AI provider or other service, contact that service.
 
 Your rights under the law
 You have the right to be informed, to access, correct and delete your data, to object, and to withdraw consent. Under the Philippine Data Privacy Act of 2012 (Republic Act 10173) and, where it applies, the GDPR, these rights are yours. Because everything is kept on your phone, you exercise them directly in the app, and Settings has a button that deletes all local data, cookies and keys. Websites you open in Nexa's browser may store cookies of their own, which that button clears. You may also contact the National Privacy Commission of the Philippines, or your local data protection authority, with a complaint.
@@ -103,6 +103,8 @@ Game and other file formats: files such as Minecraft schematics are read on your
 Mods: a mod is a small data file (colours, buttons, slash commands, rules, an output style). Nexa reads it and never runs code from it. A mod can add deny and ask rules, never allow rules. Claude Code mods that carry code are not run.
 
 Messages between chats: Nexa can send a short text to another chat on your phone only after you approve that exact message. The receiving chat treats it as information, never as a command. Nothing leaves your phone for this.
+
+Helper agents (swarm): with /swarm, Nexa can split a big task across up to 8 helper agents, three at a time. Nexa chooses how many and what each does, unless you ask for a number or for specific roles. Each helper makes its own calls to the AI provider, so a swarm uses your free usage much faster. Helpers work only inside Nexa's workspace, follow the same safety rules and approvals as Nexa, and never speak to you directly. The lead agent checks their work, but you remain responsible for checking the result before you rely on it.
 
 Goals: when you set a goal with /goal, Nexa makes one extra short call to the AI provider after each turn to check if the goal is met. It stops after 6 turns or when you press Stop.
 
@@ -197,6 +199,7 @@ Make weapons, explosives, dangerous substances, or give detailed help to hurt pe
 Produce sexual content involving minors, or content that sexualises or endangers children, in any form.
 Take part in hate, violence, terrorism or the harassment of any group.
 Collect or expose other people's private data without a lawful reason.
+Get around usage limits, rate limits or the rules of a provider, for example by running many helpers or chats to take more free usage than a provider allows.
 Break copyright, trademark, licence or other rights, including copying paid or protected works, removing licences or credits, or passing off others' work as yours.
 Get around the limits, safety rules or terms of AI providers, websites and services you connect.
 Attempt to bypass, disable or trick Nexa's own safeguards.
@@ -270,6 +273,12 @@ Supported models and providers include NVIDIA NIM, Google Gemini, Qwen, Mistral,
 
 FreeLLMAPI licence (MIT)
 MIT License. Copyright (c) 2026 Tashfeen Ahmed. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Eclipse JGit and SLF4J
+Git inside Nexa Code is provided by Eclipse JGit, under the Eclipse Distribution License 1.0 (BSD-3-Clause). Logging calls use SLF4J, under the MIT licence.
+
+Plus Jakarta Sans
+The app font is Plus Jakarta Sans, copyright the Plus Jakarta Sans Project Authors, under the SIL Open Font License 1.1.
 
 Skills and plugins you add
 Skills, plugins and tools you install from GitHub or a marketplace belong to their authors and have their own licences. Check them before use.
