@@ -143,7 +143,7 @@ fun WorkspaceWindow(st: AppState, global: Boolean) {
           iconBtn("refresh-cw") { version++ }()
         } else Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs, vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
           iconBtn("x") { sel.clear() }()
-          Text("${sel.size} selected", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(horizontal = Sp.xs))
+          Text("${sel.size} selected", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(horizontal = Sp.xs))
           iconBtn("copy") { WorkClip.files = sel.toList(); WorkClip.cut = false; st.notice = "Copied ${sel.size}"; sel.clear() }()
           iconBtn("scissors") { WorkClip.files = sel.toList(); WorkClip.cut = true; st.notice = "Cut ${sel.size}"; sel.clear() }()
           iconBtn("file-archive") { val d = cwd; if (d != null) { val out = FileOps.unique(d, (if (sel.size == 1) sel[0].nameWithoutExtension else "Archive") + ".zip"); try { FileOps.zipTo(sel.toList(), out); st.notice = "Created ${out.name}" } catch (e: Exception) { st.notice = "Couldn't zip" }; sel.clear(); version++ } }()

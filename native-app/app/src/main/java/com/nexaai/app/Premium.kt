@@ -73,8 +73,8 @@ fun ActionRow(icon: String, title: String, sub: String = "", danger: Boolean = f
     Box(Modifier.size(40.dp).clip(rs(48)).background(p.recess), contentAlignment = Alignment.Center) { Lucide(icon, if (danger) DangerRed else p.text, 20.dp) }
     Spacer(Modifier.width(Sp.m))
     Column(Modifier.weight(1f)) {
-      Text(title, color = c, style = Type.body)
-      if (sub.isNotBlank()) Text(sub, color = p.muted, style = Type.caption, modifier = Modifier.padding(top = 2.dp))
+      Text(title, color = c, style = Type.body, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      if (sub.isNotBlank()) Text(sub, color = p.muted, style = Type.caption, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
     }
     if (trailing != null) { Spacer(Modifier.width(Sp.s)); trailing() } else if (onClick != null) Lucide("chevron-right", p.muted.copy(alpha = 0.6f), 16.dp)
   }
@@ -121,7 +121,7 @@ fun LiveWriteCard(rn: Run?) {
   Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(rs(24)).background(p.recess).animateContentSize(androidx.compose.animation.core.tween(200, easing = NxEase)).padding(Sp.m)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Lucide("pencil", p.muted, 16.dp); Spacer(Modifier.width(8.dp))
-      Text("Writing " + rn.liveName.takeLast(40), color = p.text, style = Type.secondary, modifier = Modifier.weight(1f))
+      Text("Writing " + rn.liveName.takeLast(40), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, style = Type.secondary, modifier = Modifier.weight(1f))
       Text("${lines.size} lines", color = p.muted, style = Type.caption)
     }
     Spacer(Modifier.height(8.dp))

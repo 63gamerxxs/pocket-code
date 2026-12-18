@@ -148,12 +148,12 @@ fun BehaviorTab(st: AppState) {
   AppTextField(ans, { ans = it; sel = "custom"; st.savePersona("custom", acts, ans) }, Modifier.fillMaxWidth().padding(top = Sp.xs), label = "Length, tone, format, language", minHeight = 90.dp)
   Spacer(Modifier.height(Sp.l))
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) { Text("Show sources after research", color = p.text, fontSize = 16.sp); Text("A small window with the pages Nexa read opens when it finishes researching.", color = p.muted, fontSize = 13.sp) }
+    Column(Modifier.weight(1f)) { Text("Show sources after research", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp); Text("A small window with the pages Nexa read opens when it finishes researching.", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 13.sp) }
     AppToggle(st.researchWin, { st.saveResearchWin(it) })
   }
   Spacer(Modifier.height(Sp.m))
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) { Text("Speak replies aloud", color = p.text, fontSize = 16.sp); Text("Nexa reads its answers with its voice.", color = p.muted, fontSize = 13.sp) }
+    Column(Modifier.weight(1f)) { Text("Speak replies aloud", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp); Text("Nexa reads its answers with its voice.", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 13.sp) }
     AppToggle(st.voiceReply, { st.pickVoiceReply(it) })
   }
 }

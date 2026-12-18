@@ -257,3 +257,9 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Providers: "Enable all" turns on every chat provider that needs no key; runs once automatically when the engine is ready.
 - Nexa Code: terminal view (monospace, prompt, one line per action, blinking cursor line). Mods can set terminal prompt, bullet, header, size, bg, fg, accent. Data only.
 - Compile-only CI. Nothing run on a device.
+
+## Batch 14
+- Long text truncated with an ellipsis where it could overlap other UI (setting rows, status pills, dialogs, panels).
+- Scheduled tasks skip while the usage limit is full.
+- Legal updated (usage limit, git, no-key providers, terminal mods), policy date 18 December 2026.
+- Compile-only CI. Nothing run on a device.

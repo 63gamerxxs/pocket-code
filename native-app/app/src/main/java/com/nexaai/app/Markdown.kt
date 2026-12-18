@@ -181,7 +181,7 @@ fun CodeBlock(lang: String, code: String) {
   Column(Modifier.fillMaxWidth().padding(vertical = Sp.xs).clip(shapeC).background(codeBg).border(1.dp, codeLine, shapeC)) {
     Row(Modifier.fillMaxWidth().padding(start = Sp.m, end = Sp.xs, top = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
       Text(lang.ifEmpty { "code" }, color = codeMuted, style = Type.caption, modifier = Modifier.clip(rs(8)).border(1.dp, codeLine, rs(8)).padding(horizontal = Sp.s, vertical = 2.dp))
-      Spacer(Modifier.width(Sp.s)); Text(all.size.toString() + (if (all.size == 1) " line" else " lines"), color = codeMuted, style = Type.caption, modifier = Modifier.weight(1f))
+      Spacer(Modifier.width(Sp.s)); Text(all.size.toString() + (if (all.size == 1) " line" else " lines"), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = codeMuted, style = Type.caption, modifier = Modifier.weight(1f))
       Box(Modifier.size(44.dp).clip(rs(40)).pressable { clip.setText(AnnotatedString(code)); Holder.s?.notice = "Code copied" }, contentAlignment = Alignment.Center) { Lucide("copy", codeMuted, 18.dp) }
       Box(Modifier.size(44.dp).clip(rs(40)).pressable(maximize), contentAlignment = Alignment.Center) { Lucide("maximize", codeMuted, 18.dp) }
     }

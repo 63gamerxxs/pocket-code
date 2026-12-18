@@ -97,14 +97,14 @@ fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
       }
       Column(Modifier.align(Alignment.TopStart).requiredSize(with(LocalDensity.current) { tw.toDp() }, with(LocalDensity.current) { th.toDp() }).graphicsLayer { alpha = ((f.value - 0.5f) / 0.3f).coerceIn(0f, 1f) }.padding(22.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(c.title, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+          Text(c.title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
           Box(Modifier.size(40.dp).clip(rs(40)).pressable { finish(onCancel) }, contentAlignment = Alignment.Center) { Lucide("x", p.muted, 20.dp) }
         }
         Spacer(Modifier.height(Sp.s))
         Text(c.text, color = p.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = Sp.m))
         Row(Modifier.fillMaxWidth().graphicsLayer { alpha = ((f.value - 0.8f) / 0.2f).coerceIn(0f, 1f) }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { finish(onCancel) }, contentAlignment = Alignment.Center) { Text("Cancel", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-          Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(if (danger) DangerRed else p.accent).pressable { finish(onYes) }, contentAlignment = Alignment.Center) { Text(c.yes, color = if (danger) Color.White else p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+          Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { finish(onCancel) }, contentAlignment = Alignment.Center) { Text("Cancel", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+          Box(Modifier.weight(1f).height(48.dp).clip(rs(40)).background(if (danger) DangerRed else p.accent).pressable { finish(onYes) }, contentAlignment = Alignment.Center) { Text(c.yes, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = if (danger) Color.White else p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
         }
       }
     }

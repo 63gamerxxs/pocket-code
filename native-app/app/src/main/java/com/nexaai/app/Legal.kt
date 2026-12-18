@@ -1,6 +1,6 @@
 package com.nexaai.app
 
-const val POLICY_DATE = "12 December 2026"
+const val POLICY_DATE = "18 December 2026"
 
 const val PRIVACY = """Summary
 Nexa keeps your chats, notes, settings, files and keys on your phone. The developer runs no server for Nexa, has no accounts, shows no ads and uses no analytics or tracking. The developer receives none of your data. Some features send data to other services when you use them, and this policy lists every one.
@@ -56,7 +56,7 @@ If this policy changes, the new version appears in the app and you are asked to 
 Contact
 Questions or requests: 63gamerxd@gmail.com
 
-Last updated: 12 December 2026"""
+Last updated: 18 December 2026"""
 
 const val TERMS = """Agreement
 By using Nexa you agree to these terms and to the Privacy Policy. If you do not agree, do not use Nexa.
@@ -106,6 +106,14 @@ Messages between chats: Nexa can send a short text to another chat on your phone
 
 Goals: when you set a goal with /goal, Nexa makes one extra short call to the AI provider after each turn to check if the goal is met. It stops after 6 turns or when you press Stop.
 
+Usage limit: when the AI providers report that the free usage is used up, Nexa saves the time it resets on your phone and pauses sending, voice dictation, voice calls and scheduled tasks until then. Closing the app does not lift it. Nexa checks your connection first, so being offline is not treated as a full limit.
+
+Nexa Code and git: in a Nexa Code chat, Nexa can run git on folders in its own workspace. Reading status, changes and history needs no approval. Committing asks first. Pushing, pulling, cloning, restoring files and switching branches always ask first. Push goes only to github.com and uses the GitHub sign-in you gave Nexa. The token is never shown to the AI or written to logs. Clone works only from public addresses on github.com, gitlab.com, codeberg.org and bitbucket.org, into a new empty folder, and Nexa never runs anything it downloads. Git is provided by the Eclipse JGit library (Eclipse Distribution License 1.0).
+
+Providers that need no key: Nexa can turn on AI providers that work without an API key. Your messages go to those providers when they are used. Their own terms and privacy policies apply, and free services can change or stop at any time.
+
+Terminal look: a mod can change how the Nexa Code terminal looks (prompt, colours, header, text size). It is data only and never runs code.
+
 Font: the app uses Plus Jakarta Sans, copyright the Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans), under the SIL Open Font License 1.1.
 You are responsible for getting your own keys and for following the terms of every service you connect, including the AI providers, VirusTotal (whose free public API is for non-commercial use and has request limits), GitHub and GitHub Actions limits, copyright law, and anything Nexa's browser does for you. Nexa is an independent app. It is not affiliated with, endorsed by or sponsored by FreeLLMAPI, Meta, NVIDIA, Google, Alibaba, Mistral AI, OpenAI, Anthropic, VirusTotal, GitHub or the Model Context Protocol project.
 
@@ -142,7 +150,7 @@ These terms may change. Important changes appear in the app and you will be aske
 Contact
 Questions: 63gamerxd@gmail.com
 
-Last updated: 12 December 2026"""
+Last updated: 18 December 2026"""
 
 const val CONSUMER = """Who these terms are for
 This page adds to the Terms of Use for people using Nexa as a consumer, meaning for personal, non-business use. If a law in your country gives consumers rights that cannot be waived, those rights stay in force and nothing here limits them.
@@ -177,7 +185,7 @@ If these consumer terms change in a way that matters to you, the app shows the n
 Contact
 Questions: 63gamerxd@gmail.com
 
-Last updated: 12 December 2026"""
+Last updated: 18 December 2026"""
 
 const val AUP = """What this covers
 This Acceptable Use Policy is part of the Terms of Use. It applies to everything you do with Nexa, including what you ask, what you approve and what you share.
@@ -202,7 +210,7 @@ It is your responsibility, not the developer's. The developer may end or change 
 Report a problem
 Write to 63gamerxd@gmail.com.
 
-Last updated: 12 December 2026"""
+Last updated: 18 December 2026"""
 
 const val COPYRIGHT = """Our approach
 Nexa is built to help you make original work and to learn from sources without copying them. The developer respects the rights of creators and expects you to do the same.
@@ -225,7 +233,7 @@ If you believe something made available through Nexa infringes your rights, writ
 Counter-notice
 If a notice was sent by mistake, reply with the details and the developer will review it.
 
-Last updated: 12 December 2026"""
+Last updated: 18 December 2026"""
 
 const val CREDITS = """Nexa runs on open-source software
 Nexa is built with the work of many people. Thank you to everyone who makes this software and shares it.
@@ -285,4 +293,4 @@ We will read your report, tell you if we can repeat it, and keep you updated whi
 Out of scope
 Problems in the AI providers, GitHub, or other services Nexa connects to. Report those to the service itself. Reports that only say the AI said something wrong are not security problems; use the thumbs feedback or write to the address above.
 
-Last updated: 12 December 2026"""
+Last updated: 18 December 2026"""

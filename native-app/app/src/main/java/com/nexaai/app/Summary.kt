@@ -95,7 +95,7 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
         Row(Modifier.fillMaxWidth().clip(rs(18)).pressable { openSet[gi] = !expanded }.padding(horizontal = Sp.xs, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
           Dot(st, gi + 1)
           Spacer(Modifier.width(Sp.m))
-          Text(g.title, color = p.text, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+          Text(g.title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
           Lucide(if (expanded) "chevron-up" else "chevron-down", p.muted, 20.dp)
         }
         AnimatedVisibility(expanded, enter = expandVertically(tween(260, easing = NxEase)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(140))) {
@@ -111,7 +111,7 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
                   if (active) Box(Modifier.width(3.dp).height(18.dp).clip(rs(3)).background(p.accent)).also { Spacer(Modifier.width(Sp.s)) }
                   Dot(when (s.state) { "run" -> 1; "err" -> 3; else -> 2 }, 0, 20)
                   Spacer(Modifier.width(Sp.m))
-                  Text(s.title, color = p.text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                  Text(s.title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
                   Lucide("chevron-right", p.muted, 16.dp)
                 }
               }

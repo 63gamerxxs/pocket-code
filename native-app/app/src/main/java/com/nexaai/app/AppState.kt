@@ -1066,6 +1066,7 @@ class AppState(val store: Store, private val app: Context) {
 
   /** Runs a scheduled task in its own chat, unattended. Only Sched calls this. The chat the person has open is put back afterwards. */
   fun runScheduled(name: String, prompt: String) {
+    if (limited()) { Notify.done(app, "Scheduled task skipped", "\"$name\" did not run because the usage limit is full. It resets by itself."); KeepAlive.stop(app); return }
     if (incognito) { Notify.done(app, "Scheduled task skipped", "\"$name\" did not run because a private chat is open."); KeepAlive.stop(app); return }
     val prev = current
     current = Chat(title = name.take(40))

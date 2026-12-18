@@ -313,7 +313,7 @@ fun AssistantSettings(st: AppState) {
   fun open(a: String): Boolean = try { ctx.startActivity(Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { false }
   @Composable fun sw(title: String, sub: String, on: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = Sp.s), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f).padding(end = Sp.m)) { Text(title, color = p.text, fontSize = 16.sp); Text(sub, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
+      Column(Modifier.weight(1f).padding(end = Sp.m)) { Text(title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp); Text(sub, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
       AppToggle(on, change)
     }
   }
@@ -334,7 +334,7 @@ fun AssistantSettings(st: AppState) {
       if (on) { if (!micOk) mic.launch(android.Manifest.permission.RECORD_AUDIO); st.confirm("Hey Nexa", "While this is on, Nexa listens with the microphone all the time for the words Hey Nexa. Android's speech recognition does the listening, which may be processed by your speech provider such as Google. Nexa does not record or store audio. You can turn it off here at any time.", "Turn on") { st.saveWake(true) } } else st.saveWake(false)
     }
     Row(Modifier.fillMaxWidth().padding(top = Sp.m), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) { Text("Microphone", color = p.text, fontSize = 16.sp); Text(if (micOk) "Allowed" else "Not allowed", color = p.muted, fontSize = 12.sp) }
+      Column(Modifier.weight(1f)) { Text("Microphone", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp); Text(if (micOk) "Allowed" else "Not allowed", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 12.sp) }
       Text(if (micOk) "Manage" else "Allow", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { if (micOk) { try { ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } } else mic.launch(android.Manifest.permission.RECORD_AUDIO) }.padding(horizontal = Sp.l, vertical = 9.dp))
     }
     AppTextButton({ st.assistDialog = false }, Modifier.fillMaxWidth()) { Text("Close", color = p.text) }

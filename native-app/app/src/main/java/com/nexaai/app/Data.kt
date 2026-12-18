@@ -51,7 +51,7 @@ fun YourData(st: AppState) {
   @Composable fun item(icon: String, title: String, sub: String, has: Boolean, danger: Boolean = true, act: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = Sp.xs).clip(rs(16)).pressable { if (has) st.confirm("Delete $title?", sub, "Delete") { act(); st.notice = "$title deleted" } else st.notice = "Nothing to delete" }.padding(horizontal = Sp.xs, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
       Lucide(icon, if (has) p.text else p.muted, 20.dp); Spacer(Modifier.width(Sp.m))
-      Column(Modifier.weight(1f)) { Text(title, color = if (has) p.text else p.muted, fontSize = 15.sp); Text(if (has) sub else "Nothing saved", color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
+      Column(Modifier.weight(1f)) { Text(title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = if (has) p.text else p.muted, fontSize = 15.sp); Text(if (has) sub else "Nothing saved", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp) }
       if (has) Lucide("trash", DangerRed, 18.dp)
     }
   }

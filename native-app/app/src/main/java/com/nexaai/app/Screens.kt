@@ -281,12 +281,12 @@ fun Home(st: AppState) {
   ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = screen == 0, drawerContent = {
     ModalDrawerSheet(drawerContainerColor = p.surface, drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp), modifier = Modifier.fillMaxWidth()) {
       Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(Sp.l)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Logo(36.dp); Spacer(Modifier.width(Sp.m)); Text("Nexa", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ scope.launch { drawer.close() } }) { Lucide("x", p.text, 22.dp) } }
+        Row(verticalAlignment = Alignment.CenterVertically) { Logo(36.dp); Spacer(Modifier.width(Sp.m)); Text("Nexa", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ scope.launch { drawer.close() } }) { Lucide("x", p.text, 22.dp) } }
         Spacer(Modifier.height(Sp.l))
         SearchBox("Search", q) { q = it }
         Spacer(Modifier.height(Sp.l))
         Row(Modifier.fillMaxWidth().padding(start = Sp.s, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
-          Text("Projects", color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+          Text("Projects", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
           Box(Modifier.size(36.dp).clip(rs(40)).pressable { editing = Project(id = "", name = ""); pName = ""; pIns = "" }, contentAlignment = Alignment.Center) { Lucide("plus", p.text, 18.dp) }
         }
         st.projects.forEach { pr ->
@@ -504,7 +504,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     AnimatedVisibility(st.editBackup != null, enter = expandVertically(spring(0.85f, 420f)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(140))) {
       Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
         Lucide("pencil", p.muted, 16.dp); Spacer(Modifier.width(Sp.s))
-        Text("Editing a message", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text("Editing a message", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text("Cancel", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.cancelEdit(); text = "" }.padding(horizontal = Sp.m, vertical = 7.dp))
       }
     }
@@ -937,13 +937,13 @@ fun LogScreen(back: () -> Unit) {
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = Sp.l, vertical = Sp.s)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (!LocalInWindow.current) { AppIconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
-      Text("Terminal", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)) } else Spacer(Modifier.weight(1f))
+      Text("Terminal", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)) } else Spacer(Modifier.weight(1f))
       AppTextButton({ Log.clear() }) { Text("Clear", color = p.text) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Sp.xs)) {
       Box(Modifier.size(10.dp).clip(rs(48)).background(when (Engine.state) { "ready" -> androidx.compose.ui.graphics.Color(0xFF2F9E6B); "error" -> p.err; else -> p.muted }))
       Spacer(Modifier.width(Sp.s))
-      Text("FreeLLMAPI: ${Engine.message}", color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+      Text("FreeLLMAPI: ${Engine.message}", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
       if (Engine.state == "error") AppTextButton({ Engine.restartApp(ctx) }) { Text("Restart app", color = p.text) }
     }
     Text("Keys and sign-in tokens are never written here.", color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = Sp.s))
@@ -1043,7 +1043,7 @@ fun KeysScreen(st: AppState, back: () -> Unit) {
         val freeLeft = provs.count { it.keyless && it.keyCount == 0 && it.kind == "chat" }
         if (freeLeft > 0 && q.isBlank()) item(key = "keyless") {
           Row(Modifier.fillMaxWidth().surfaceLook(13).padding(start = Sp.m, top = Sp.s, bottom = Sp.s, end = Sp.s), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text("No key needed", color = p.text, fontSize = 15.sp); Text("$freeLeft providers work without a key.", color = p.muted, fontSize = 12.sp) }
+            Column(Modifier.weight(1f)) { Text("No key needed", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 15.sp); Text("$freeLeft providers work without a key.", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 12.sp) }
             Text("Enable all", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
               scope.launch { val n = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.enableKeyless(st.store) } } catch (e: Exception) { 0 }; refresh++; st.notice = if (n > 0) "$n providers turned on" else "Couldn't turn them on. Check your connection." }
             }.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -1103,7 +1103,7 @@ fun ModelPicker(st: AppState) {
     StateNote(when (st.effort) { "low" -> "Quick answers, less thinking."; "medium" -> "A balance of speed and care."; "high" -> "Slower, thinks hardest."; else -> "Nexa decides how hard to think." })
     Spacer(Modifier.height(Sp.l))
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Text("Models available now", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+      Text("Models available now", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
       Box(Modifier.clip(CircleShape).pressable { list = null; tick++ }.padding(Sp.xs)) { Lucide("refresh-cw", p.muted, 18.dp) }
     }
     Spacer(Modifier.height(Sp.s))
@@ -1147,7 +1147,7 @@ fun UsageTab(st: AppState) {
 @Composable
 fun UsageRow(k: String, v: String) {
   val p = LocalPal.current
-  Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) { Text(k, color = p.muted, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text(v, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+  Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) { Text(k, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text(v, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
 }
 
 @Composable
@@ -1623,8 +1623,8 @@ fun LinkSafetyPanel(st: AppState) {
     Spacer(Modifier.height(Sp.m))
     Text("Safety checks", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     Text("Before Nexa opens any web page it checks the link with VirusTotal. If a link is flagged, Nexa picks a different site. This needs a free VirusTotal API key from virustotal.com (your profile, API key).", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = Sp.s))
-    Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(on, { on = it; st.saveVt(key, it) }) }
-    Row(Modifier.padding(top = Sp.xs), verticalAlignment = Alignment.CenterVertically) { Text("Ask before running commands and tools", color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(ask, { ask = it; st.saveAsk(it) }) }
+    Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(on, { on = it; st.saveVt(key, it) }) }
+    Row(Modifier.padding(top = Sp.xs), verticalAlignment = Alignment.CenterVertically) { Text("Ask before running commands and tools", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(ask, { ask = it; st.saveAsk(it) }) }
     Spacer(Modifier.height(Sp.s))
     Box(Modifier.fillMaxWidth().clip(rs(40)).background(p.recess).padding(horizontal = Sp.l, vertical = Sp.m)) {
       if (key.isEmpty()) Text("VirusTotal API key", color = p.muted, fontSize = 15.sp)
@@ -1698,7 +1698,7 @@ fun ExtensionsScreen(st: AppState, back: () -> Unit) {
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
     Row(Modifier.padding(horizontal = Sp.m, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
       AppIconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
-      Text("Skills & plugins", color = p.text, style = Type.title, modifier = Modifier.weight(1f))
+      Text("Skills & plugins", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, style = Type.title, modifier = Modifier.weight(1f))
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       listOf("Connectors (${st.connectors.size})", "Skills (${st.skills.size})", "Plugins").forEachIndexed { i, l -> Chip(l, cat == i, Modifier.weight(1f)) { cat = i } }

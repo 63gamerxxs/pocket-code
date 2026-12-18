@@ -149,7 +149,7 @@ fun CodeWindow(st: AppState) {
       AnimatedVisibility(tree, enter = expandHorizontally(spring(0.8f, 360f)) + fadeIn(), exit = shrinkHorizontally(tween(220, easing = NxEase)) + fadeOut()) {
         Column(Modifier.width(176.dp).fillMaxHeight().padding(start = Sp.xs).clip(rs(16)).background(p.surface).border(1.dp, p.line, rs(16))) {
           Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
-            Text("Project", color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = Sp.s))
+            Text("Project", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = Sp.s))
             AppIconButton({ creating = false; newName = "" }, Modifier.size(34.dp)) { Lucide("file-plus", p.text, 18.dp) }
             AppIconButton({ creating = true; newName = "" }, Modifier.size(34.dp)) { Lucide("folder-plus", p.text, 18.dp) }
             AppIconButton({ version++ }, Modifier.size(34.dp)) { Lucide("refresh-cw", p.text, 16.dp) }
@@ -325,7 +325,7 @@ fun BrowserPane() {
       if (pf > 0.01f) run {
         val rows = remember(panel, mark, pf > 0.5f) { if (panel == "bm") BrowserData.bookmarks(ctx) else BrowserData.history(ctx) }
         Column(Modifier.fillMaxSize().graphicsLayer { translationX = (1f - pf) * size.width; alpha = pf.coerceIn(0f, 1f) }.background(p.bg).padding(Sp.m)) {
-          Row(verticalAlignment = Alignment.CenterVertically) { Text(if (panel == "bm") "Bookmarks" else "History", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ panel = "" }) { Lucide("x", p.text, 20.dp) } }
+          Row(verticalAlignment = Alignment.CenterVertically) { Text(if (panel == "bm") "Bookmarks" else "History", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ panel = "" }) { Lucide("x", p.text, 20.dp) } }
           if (rows.isEmpty()) Text(if (panel == "bm") "No bookmarks yet. Tap the star to save a page." else "No pages yet.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = Sp.s))
           androidx.compose.foundation.lazy.LazyColumn { items(rows) { (ti, u) ->
             Column(Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(16)).background(p.card).pressable { cur.web.loadUrl(u); panel = "" }.padding(Sp.m)) { Text(ti, color = p.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); Text(u, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
@@ -336,7 +336,7 @@ fun BrowserPane() {
       if (lf > 0.01f) run {
         Column(Modifier.fillMaxSize().graphicsLayer { translationX = (1f - lf) * size.width; alpha = lf.coerceIn(0f, 1f) }.background(p.bg).padding(Sp.m)) {
 
-          Row(verticalAlignment = Alignment.CenterVertically) { Text("What Nexa looked up", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ showLog = false }) { Lucide("x", p.text, 20.dp) } }
+          Row(verticalAlignment = Alignment.CenterVertically) { Text("What Nexa looked up", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); AppIconButton({ showLog = false }) { Lucide("x", p.text, 20.dp) } }
           Text("Only real searches and pages from this session.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = Sp.s))
           if (Browse.log.isEmpty()) Text("Nothing yet. When Nexa searches or opens a page in code mode, it appears here.", color = p.muted, fontSize = 14.sp)
           androidx.compose.foundation.lazy.LazyColumn {

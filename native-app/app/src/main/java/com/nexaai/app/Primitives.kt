@@ -267,7 +267,7 @@ fun AppMenuItem(text: @Composable () -> Unit, onClick: () -> Unit, modifier: Mod
 fun StatusPill(text: String, kind: String = "ok") {
   val p = LocalPal.current
   val (fg, bg) = when (kind) { "warn" -> p.warn to p.warnBg; "err" -> p.err to p.errBg; else -> p.ok to p.okBg }
-  Text(text, color = fg, style = Type.caption, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = Sp.s, vertical = 3.dp))
+  Text(text, color = fg, style = Type.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = Sp.s, vertical = 3.dp))
 }
 
 /** Text tabs with one accent line that slides under the chosen label. No pills, no fills. */

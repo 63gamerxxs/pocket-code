@@ -160,7 +160,7 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
             Spacer(Modifier.height(1.dp))
             if (on) {
               Row(Modifier.fillMaxWidth().padding(vertical = Sp.m), verticalAlignment = Alignment.CenterVertically) {
-                Text("All ${c.tools.size} tools", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Text("All ${c.tools.size} tools", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 PermSeg(if (c.tools.all { c.permFor(it.name) == c.permFor(c.tools[0].name) }) c.permFor(c.tools[0].name) else "", true) { st.setAllToolPerms(c, it) }
               }
               c.tools.forEachIndexed { i, t ->
