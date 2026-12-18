@@ -160,10 +160,16 @@ object Studio {
     if (find.isEmpty()) return "Nothing to find."
     val t = f.readText()
     val count = Regex(Regex.escape(find)).findAll(t).count()
-    if (count == 0) return "The text to replace was not found. Read the file again and copy it exactly."
+    if (count == 0) {
+      val first = find.lines().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+      val at = if (first.isEmpty()) -1 else t.lines().indexOfFirst { it.trim() == first }
+      return if (at >= 0) "The text was not found exactly. A line like your first line is at line ${at + 1}: \"" + t.lines()[at].take(160) + "\". Whitespace or the lines after it differ. Read that part with files_read and copy it exactly."
+      else "The text to replace was not found anywhere in the file. Read the file again (or use files_search) and copy the text exactly."
+    }
     if (count > 1 && !all) return "That text appears $count times. Add more surrounding lines to make it unique, or set all to true."
     f.writeText(if (all) t.replace(find, replace) else t.replaceFirst(find, replace))
-    return "Edited ${f.name}: replaced ${if (all) count else 1} place(s)."
+    val line = t.substring(0, t.indexOf(find)).count { it == '\n' } + 1
+    return "Edited ${f.name}: replaced ${if (all) count else 1} place(s), first at line $line. Check it by running or opening it."
   }
 
   /** Looks for text in the workspace's text files. */

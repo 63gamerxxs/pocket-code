@@ -280,3 +280,10 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Summary button shows time elapsed: live "Thinking · 12s", finished "Worked for 1m 05s · 3 actions". Duration saved per reply (Msg.ms). Sheet header shows it too.
 - Small section titles back to original position (start Sp.xs).
 - Compile check only; not run on a device.
+
+## Batch 18 (18 Dec 2026): specialise Nexa for code without training
+- New `Coding.kt` (version 2): engineering standard (added when Nexa Code is on or the message looks like code), language notes for Kotlin/Android, Python, JS/TS, web, Java, SQL, shell/git, systems, games (max two per message), and 9 built-in skills: debug, feature, tests, review, refactor, fix-build, security, explain, docs. Built-ins sync on launch so edits reach installed copies; they can be turned off, not removed.
+- Lessons: Nexa saves "Lesson:" notes with memory_save after corrections or hard fixes and searches them at the start of project work.
+- Tool tuning: files_edit says where a near match is and the line of the change; files_edit, files_search, files_read, shell_run descriptions say when to use them.
+- Improve it again by editing `Coding.kt` and raising VERSION. See docs/NEXA-TUNING.md.
+- Compile check only. Not tested on a device; how much better Nexa codes depends on the model behind FreeLLMAPI.
