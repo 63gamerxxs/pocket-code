@@ -275,3 +275,8 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 ## Batch 16
 - Swarm: helper count and roles follow the person's wording when they ask (max 8); optional at_once 1-3. Default stays Nexa's choice.
 - Legal: swarm paragraph, AUP rule against bypassing provider limits, credits for JGit, SLF4J and font, memory select in rights.
+
+## Batch 17 (18 Dec 2026)
+- Summary button shows time elapsed: live "Thinking · 12s", finished "Worked for 1m 05s · 3 actions". Duration saved per reply (Msg.ms). Sheet header shows it too.
+- Small section titles back to original position (start Sp.xs).
+- Compile check only; not run on a device.

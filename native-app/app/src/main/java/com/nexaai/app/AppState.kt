@@ -943,7 +943,7 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
   private fun setLast(rn: Run, t: String) {
-    val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1) + Msg("assistant", t, rn.trace.toList()))); saveSoon()
+    val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1) + Msg("assistant", t, rn.trace.toList(), rn.took))); saveSoon()
   }
   private fun whyFailed(e: Exception): String {
     val local = store.providers.firstOrNull()?.base?.contains("127.0.0.1") == true
@@ -975,7 +975,7 @@ class AppState(val store: Store, private val app: Context) {
   val busyHere get() = busy
   private fun syncTrace(rn: Run) {
     val g = gen(rn); val l = g.msgs.lastOrNull() ?: return
-    putGen(g.copy(msgs = g.msgs.dropLast(1) + l.copy(trace = rn.trace.toList()))); saveSoon()
+    putGen(g.copy(msgs = g.msgs.dropLast(1) + l.copy(trace = rn.trace.toList(), ms = rn.took))); saveSoon()
   }
   private fun kindOf(n: String) = when { n == "shell_run" || n == "git_write" || n == "git_read" -> "shell"; n.startsWith("web_") || n == "github" || n == "browser" || n == "download_file" -> "web"; n == "learn" || n == "publish_site" -> "web"; n == "audio_info" || n == "preview_page" -> "tool"; n == "phone" || n == "ask_user" || n == "use_skill" || n == "view_image" || n == "save_skill" || n == "run_agents" || n.startsWith("memory_") -> "tool"; n == "image_search" -> "web"; else -> "file" }
   private fun detailFor(n: String, a: JSONObject, res: String): String = when (n) {
@@ -1405,7 +1405,7 @@ class AppState(val store: Store, private val app: Context) {
         if (sb.isBlank()) sb.append("Nexa couldn't reply.\n\nWhy: ").append(why)
         else sb.append("\n\n> Stopped early. Why: ").append(why)
       } finally {
-        if (sb.isEmpty() && rn.trace.isEmpty()) { val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { rn.trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; setLast(rn, sb.toString()) }
+        if (sb.isEmpty() && rn.trace.isEmpty()) { val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { rn.trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; rn.took = System.currentTimeMillis() - rn.t0; setLast(rn, sb.toString()) }
         if (error == null && current.id != rn.chatId) doneMark[rn.chatId] = if (sb.contains("[[file:")) "file" else "reply"
         rn.busy = false; rn.activity = null; runs.remove(rn.chatId); persist(); if (!anyBusy) { store.runningChat = ""; KeepAlive.stop(app) }
         if ((voiceReply || speakNext) && sb.isNotBlank() && !incognito) Speaker.say(app, sb.toString())
@@ -1439,6 +1439,8 @@ private suspend fun nobodyHere(): Boolean = kotlin.coroutines.coroutineContext[U
 class Goal(val cond: String) { var turns by mutableStateOf(1) }
 
 class Run(val chatId: String) {
+  val t0 = System.currentTimeMillis()
+  var took = 0L
   var unattended = false
   var onDone: (() -> Unit)? = null
   var planOk = false

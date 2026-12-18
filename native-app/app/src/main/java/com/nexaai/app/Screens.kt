@@ -661,7 +661,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
   }
   if (m.text.isEmpty() && m.trace.isEmpty() && live) { Row(verticalAlignment = Alignment.CenterVertically) { Logo(28.dp, roam = true); Spacer(Modifier.width(Sp.s)); Text(rememberVerb(Holder.s?.activity), color = p.muted, fontSize = 14.sp) }; LiveWriteCard(Holder.s?.curRun); return }
   Column {
-    if (m.trace.any { it.kind != "links" }) TraceBlock(m.trace, live)
+    if (m.trace.any { it.kind != "links" }) TraceBlock(m.trace, live, m.ms)
     if (live) LiveWriteCard(Holder.s?.curRun)
     val fileRe = remember { Regex("\\[\\[file:(.+?)]]") }
     val parts = remember(m.text) { m.text.split(fileRe).map { it.trim() } }
@@ -1458,6 +1458,18 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
 }
 
 
+/** "12s" or "1m 05s". */
+fun fmtElapsed(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s < 60) "${s}s" else if (s < 3600) "${s / 60}m %02ds".format(s % 60) else "${s / 3600}h %02dm".format((s % 3600) / 60) }
+
+/** Time since the current run began while live; the saved duration once finished. Empty when unknown. */
+@Composable
+fun rememberElapsed(live: Boolean, ms: Long): String {
+  val t0 = Holder.s?.curRun?.t0
+  var now by remember { mutableStateOf(System.currentTimeMillis()) }
+  LaunchedEffect(live) { while (live) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+  return if (live) (if (t0 != null) fmtElapsed(now - t0) else "") else if (ms >= 1000) fmtElapsed(ms) else ""
+}
+
 @Composable
 fun rememberVerb(a: String?): String {
   var i by remember { mutableStateOf(0) }
@@ -1473,29 +1485,30 @@ fun rememberVerb(a: String?): String {
 /** One line under a reply showing what Nexa is doing. Tap it for the full timeline. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun TraceBlock(allSteps: List<Step>, live: Boolean) {
+fun TraceBlock(allSteps: List<Step>, live: Boolean, ms: Long = 0L) {
   val steps = remember(allSteps.size) { allSteps.filter { it.kind != "links" } }
   val p = LocalPal.current
   var open by remember { mutableStateOf(false) }
   val verb = rememberVerb(Holder.s?.activity)
+  val elapsed = rememberElapsed(live, ms)
   val n = steps.count { it.kind != "think" && it.kind != "note" && it.kind != "plan" }
   Row(Modifier.padding(bottom = Sp.s).clip(rs(16)).pressable { open = true }.padding(vertical = Sp.s, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
     if (live) PulseLogo(16.dp) else Lucide("activity", p.muted, 16.dp)
     Spacer(Modifier.width(Sp.s))
-    AnimatedContent(if (live) verb else if (n == 0) "Thought it through" else "Worked through " + n + (if (n == 1) " action" else " actions"), transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260, easing = NxEase)) { it / 3 }) togetherWith (fadeOut(tween(120))) using SizeTransform(clip = false) }, label = "status") { t ->
+    AnimatedContent(if (live) verb + (if (elapsed.isNotEmpty()) " \u00B7 " + elapsed else "") else if (elapsed.isNotEmpty()) "Worked for " + elapsed + (if (n > 0) " \u00B7 " + n + (if (n == 1) " action" else " actions") else "") else if (n == 0) "Thought it through" else "Worked through " + n + (if (n == 1) " action" else " actions"), transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260, easing = NxEase)) { it / 3 }) togetherWith (fadeOut(tween(120))) using SizeTransform(clip = false) }, label = "status") { t ->
       Text(t, color = p.text, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
     Spacer(Modifier.width(Sp.xs)); Lucide("chevron-right", p.muted, 16.dp)
   }
   if (open) AppSheet({ open = false }) {
-    ProgressSheet(steps, live, verb) { open = false }
+    ProgressSheet(steps, live, verb, elapsed) { open = false }
   }
 }
 
 private fun splitDetail(d: String): Pair<String, String> { val i = d.indexOf("\n\n"); return if (i < 0) d to "" else d.substring(0, i) to d.substring(i + 2) }
 
 @Composable
-private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close: () -> Unit) {
+private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, elapsed: String, close: () -> Unit) {
   val p = LocalPal.current
   val tone = p.text
   var pick by remember { mutableStateOf(-1) }
@@ -1504,7 +1517,7 @@ private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, close:
     val s = steps.getOrNull(pick)
     Row(Modifier.fillMaxWidth().padding(horizontal = Sp.m, vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.size(48.dp).clip(rs(40)).pressable { if (s != null) pick = -1 else close() }, contentAlignment = Alignment.Center) { Lucide(if (s != null) "arrow-left" else "x", p.text, 24.dp) }
-      Text(s?.title ?: (if (live) "Working" else "Checked"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f).padding(end = 48.dp))
+      Text(s?.title ?: (if (live) "Working" + (if (elapsed.isNotEmpty()) " \u00B7 " + elapsed else "") else if (elapsed.isNotEmpty()) "Worked for " + elapsed else "Checked"), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f).padding(end = 48.dp))
     }
     AnimatedContent(s != null, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + slideInHorizontally(tween(300, easing = NxEase)) { if (targetState) it / 6 else -it / 6 }) togetherWith (fadeOut(tween(140))) }, label = "sheet") { detail ->
       if (detail && s != null) {

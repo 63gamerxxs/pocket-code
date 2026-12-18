@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 data class Step(val kind: String, val title: String, val detail: String = "", val state: String = "ok")
-data class Msg(val role: String, val text: String, val trace: List<Step> = emptyList())
+data class Msg(val role: String, val text: String, val trace: List<Step> = emptyList(), val ms: Long = 0L)
 data class Chat(val id: String = UUID.randomUUID().toString(), val title: String = "New chat", val msgs: List<Msg> = emptyList(), val project: String = "")
 data class Project(val id: String = UUID.randomUUID().toString().take(8), val name: String, val instructions: String = "")
 
@@ -63,14 +63,14 @@ class Store(ctx: Context) {
     val a = JSONArray(p.getString("chats", "[]"))
     (0 until a.length()).map { i ->
       val o = a.getJSONObject(i); val m = o.getJSONArray("m")
-      Chat(o.getString("id"), o.getString("t"), (0 until m.length()).map { m.getJSONObject(it).let { mo -> Msg(mo.getString("r"), mo.getString("x"), mo.optJSONArray("tr")?.let { ta -> (0 until ta.length()).map { k -> ta.getJSONObject(k).let { so -> Step(so.optString("k"), so.optString("t"), so.optString("d"), so.optString("s", "ok")) } } } ?: emptyList()) } }, o.optString("pj"))
+      Chat(o.getString("id"), o.getString("t"), (0 until m.length()).map { m.getJSONObject(it).let { mo -> Msg(mo.getString("r"), mo.getString("x"), mo.optJSONArray("tr")?.let { ta -> (0 until ta.length()).map { k -> ta.getJSONObject(k).let { so -> Step(so.optString("k"), so.optString("t"), so.optString("d"), so.optString("s", "ok")) } } } ?: emptyList(), mo.optLong("ms", 0L)) } }, o.optString("pj"))
     }
   } catch (e: Exception) { emptyList() }
 
   fun saveChats(list: List<Chat>) {
     val a = JSONArray()
     list.forEach { c ->
-      val m = JSONArray(); c.msgs.forEach { m.put(JSONObject().put("r", it.role).put("x", it.text).apply { if (it.trace.isNotEmpty()) put("tr", JSONArray().also { ta -> it.trace.takeLast(40).forEach { s -> ta.put(JSONObject().put("k", s.kind).put("t", s.title).put("d", s.detail.take(3000)).put("s", if (s.state == "run") "ok" else s.state)) } }) }) }
+      val m = JSONArray(); c.msgs.forEach { m.put(JSONObject().put("r", it.role).put("x", it.text).apply { if (it.ms > 0) put("ms", it.ms); if (it.trace.isNotEmpty()) put("tr", JSONArray().also { ta -> it.trace.takeLast(40).forEach { s -> ta.put(JSONObject().put("k", s.kind).put("t", s.title).put("d", s.detail.take(3000)).put("s", if (s.state == "run") "ok" else s.state)) } }) }) }
       a.put(JSONObject().put("id", c.id).put("t", c.title).put("m", m).put("pj", c.project))
     }
     p.edit().putString("chats", a.toString()).apply()

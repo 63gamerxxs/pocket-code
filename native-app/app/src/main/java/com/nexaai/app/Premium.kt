@@ -33,7 +33,7 @@ object Sp { val xs = 5.dp; val s = 8.dp; val m = 13.dp; val l = 21.dp; val xl = 
 @Composable
 fun SectionTitle(text: String, first: Boolean = false) {
   val p = LocalPal.current
-  Row(Modifier.fillMaxWidth().enter(0, dyDp = 6f).padding(start = Sp.l, top = if (first) 0.dp else Sp.xl, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().enter(0, dyDp = 6f).padding(start = Sp.xs, top = if (first) 0.dp else Sp.xl, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) {
     Text(text, color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.width(Sp.m))
     Box(Modifier.weight(1f).height(1.dp).background(p.line))
