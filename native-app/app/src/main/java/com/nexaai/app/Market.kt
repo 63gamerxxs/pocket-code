@@ -148,6 +148,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
   var shownN by remember { mutableStateOf(30) }
   var openP by remember { mutableStateOf<String?>(null) }
   var cat by remember { mutableStateOf("") }
+  val tapped = remember { mutableStateListOf<String>() }
   var custom by remember { mutableStateOf("") }
   val famous = listOf("github", "google", "gmail", "drive", "slack", "notion", "figma", "linear", "jira", "atlassian", "stripe", "canva", "asana", "context7", "playwright", "supabase", "vercel", "sentry", "cloudflare", "postgres", "filesystem", "memory", "sequential", "puppeteer", "brave", "fetch", "zapier", "airtable", "hubspot")
   LaunchedEffect(tab, q) {
@@ -207,6 +208,10 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
         }
         items(view.take(shownN), key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
           val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> st.plugins.any { it.repo == d.a && it.root == d.b.trim('/') } || st.installs.any { it.title == d.name && !it.done && it.error == null } }
+          val tkey = d.kind.toString() + d.a + d.b + d.name
+          val failed = st.installs.any { it.title == d.name && it.error != null }
+          LaunchedEffect(failed) { if (failed) tapped.remove(tkey) }
+          val working = tkey in tapped && !added
           Column(Modifier.fillMaxWidth().animateItem().surfaceLook(21).padding(Sp.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               if (d.kind == 0 || d.kind == 2) BrandTile(d.name, d.tag, 40.dp) else IconTile("sparkles", 40.dp)
@@ -217,7 +222,8 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
               }
               Spacer(Modifier.width(Sp.s))
               if (added) StatusPill("Added", "ok")
-              else Text("Add", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.recess).pressable { if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name, d.kind == 2) }.padding(horizontal = 18.dp, vertical = 9.dp))
+              else if (working) StatusPill("Adding", "warn")
+              else Text("Add", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.recess).pressable { tapped.add(tkey); if (d.kind == 0) st.addConn(d.name, d.a, d.tag) else st.installRepo(d.a.substringBefore('/'), d.a.substringAfter('/'), d.b, d.name, d.kind == 2) }.padding(horizontal = 18.dp, vertical = 9.dp))
             }
             if (d.desc.isNotEmpty()) Text(d.desc, color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.padding(top = Sp.xs))
             val key = d.a + d.b + d.name; val isOpen = openP == key

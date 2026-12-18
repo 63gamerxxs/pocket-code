@@ -37,9 +37,8 @@ fun RunWherePicker(st: AppState) {
   val p = LocalPal.current
   Text("Where code runs", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
   Text("Shell commands and scripts. On GitHub needs your GitHub account connected and uploads the script to your private nexa-render repository.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.s))
-  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    listOf(0 to "Ask me", 1 to "On the phone", 2 to "On GitHub").forEach { (v, l) -> Chip(l, st.runWhere == v, Modifier.weight(1f)) { st.pickRunWhere(v) } }
-  }
+  SegRow { listOf(0 to "Ask me", 1 to "On the phone", 2 to "On GitHub").forEachIndexed { i, (v, l) -> Seg(l, st.runWhere == v, first = i == 0) { st.pickRunWhere(v) } } }
+  StateNote(when (st.runWhere) { 1 -> "Runs on this phone, inside Nexa's workspace."; 2 -> "Runs on GitHub in your private nexa-render repository."; else -> "Nexa asks each time where to run it." })
 }
 
 /** Each thing the person shared can be removed on its own. */

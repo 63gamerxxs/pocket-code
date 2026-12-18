@@ -67,8 +67,11 @@ object Modes {
 class Mod(
   val id: String, val name: String, val desc: String, val accent: Color?, val accentDark: Color?, val accentLight: Color?,
   val bandText: String, val buttons: List<Pair<String, String>>, val status: String, val commands: List<Cmds.C>,
-  val rules: List<String>, val style: Styles.S?, val toast: String, val raw: String, val on: Boolean = true
+  val rules: List<String>, val style: Styles.S?, val toast: String, val raw: String, val on: Boolean = true, val term: Term? = null
 )
+
+/** How the Nexa Code terminal looks. Data only: a mod can change these and nothing else. Null fields keep the app's own colours. */
+class Term(val prompt: String = ">", val bullet: String = "*", val header: String = "Nexa Code", val size: Int = 13, val bg: Color? = null, val fg: Color? = null, val accent: Color? = null)
 
 object Mods {
   val items = mutableStateListOf<Mod>()
@@ -149,7 +152,14 @@ object Mods {
       }
     }
     val toast = o.optJSONObject("toast")?.optString("onDone").orEmpty().take(60)
-    return Mod(id, name, o.optString("description").take(100), accent, aD, aL, bandText, buttons, status, cmds, rules, style, toast, raw, on) to null
+    var term: Term? = null
+    o.optJSONObject("terminal")?.let { t ->
+      for (k in listOf("bg", "fg", "accent")) { val v = t.optString(k); if (v.isNotEmpty() && col(v) == null) return null to "Terminal colours must look like #0B0F14." }
+      val pr = t.optString("prompt", ">").ifBlank { ">" }; val bu = t.optString("bullet", "*").ifBlank { "*" }
+      if (pr.length > 3 || bu.length > 2) return null to "The terminal prompt is up to 3 characters and the bullet up to 2."
+      term = Term(pr, bu, t.optString("header", "Nexa Code").take(40), t.optInt("size", 13).coerceIn(11, 16), col(t.optString("bg")), col(t.optString("fg")), col(t.optString("accent")))
+    }
+    return Mod(id, name, o.optString("description").take(100), accent, aD, aL, bandText, buttons, status, cmds, rules, style, toast, raw, on, term) to null
   }
 
   /** Saves a mod from its text. Returns null when it worked, or the reason it did not. */
@@ -169,9 +179,10 @@ object Mods {
   fun accentFor(dark: Boolean): Color? = live().firstNotNullOfOrNull { if (dark) it.accentDark ?: it.accent else it.accentLight ?: it.accent }
   fun statusLine(): String = live().map { it.status }.filter { it.isNotBlank() }.joinToString("  ·  ")
   fun bands(): List<Mod> = live().filter { it.bandText.isNotBlank() || it.buttons.isNotEmpty() }
+  fun term(): Term = live().firstNotNullOfOrNull { it.term } ?: Term()
   fun doneToast(): String? = live().map { it.toast }.firstOrNull { it.isNotBlank() }
 
-  const val EXAMPLE = "{\n  \"name\": \"Focus\",\n  \"description\": \"Quick buttons and a calmer accent\",\n  \"theme\": { \"accentDark\": \"#60A5FA\", \"accentLight\": \"#2563EB\" },\n  \"band\": { \"text\": \"Focus\", \"buttons\": [\n    { \"label\": \"Plan\", \"insert\": \"/plan \" },\n    { \"label\": \"Fix\", \"insert\": \"/fix \" },\n    { \"label\": \"Research\", \"insert\": \"/research \" }\n  ] },\n  \"status\": \"Focus mod on\",\n  \"commands\": [ { \"name\": \"review\", \"desc\": \"Review my last change\", \"prompt\": \"Review the files you changed in this chat. List bugs first, then small improvements.\" } ],\n  \"rules\": [ \"ask shell_run rm *\" ],\n  \"toast\": { \"onDone\": \"Done\" }\n}"
+  const val EXAMPLE = "{\n  \"name\": \"Focus\",\n  \"description\": \"Quick buttons and a calmer accent\",\n  \"theme\": { \"accentDark\": \"#60A5FA\", \"accentLight\": \"#2563EB\" },\n  \"band\": { \"text\": \"Focus\", \"buttons\": [\n    { \"label\": \"Plan\", \"insert\": \"/plan \" },\n    { \"label\": \"Fix\", \"insert\": \"/fix \" },\n    { \"label\": \"Research\", \"insert\": \"/research \" }\n  ] },\n  \"status\": \"Focus mod on\",\n  \"commands\": [ { \"name\": \"review\", \"desc\": \"Review my last change\", \"prompt\": \"Review the files you changed in this chat. List bugs first, then small improvements.\" } ],\n  \"rules\": [ \"ask shell_run rm *\" ],\n  \"terminal\": { \"prompt\": \"$\", \"bullet\": \">\", \"header\": \"Focus Code\", \"accent\": \"#60A5FA\", \"size\": 13 },\n  \"toast\": { \"onDone\": \"Done\" }\n}"
 }
 
 /** The band above the message box: goal progress and the buttons of active mods. A button only types text into the box. */
@@ -265,4 +276,44 @@ private fun ModsSection(st: AppState, ctx: Context, changed: () -> Unit) {
     },
     confirmButton = { AppTextButton({ val r = Mods.install(ctx, st.store, text); if (r == null) { paste = false; st.notice = "Mod added"; changed() } else err = r }) { Text("Add") } },
     dismissButton = { AppTextButton({ paste = false }) { Text("Cancel") } })
+}
+
+
+/** Nexa Code: the chat drawn as a terminal. Monospace, a prompt before what you typed, one line per action Nexa took. A mod can restyle it. */
+@Composable
+fun CodeTerminal(st: AppState, c: Chat, state: androidx.compose.foundation.lazy.LazyListState) {
+  val p = LocalPal.current
+  val t = Mods.term()
+  val fg = t.fg ?: p.text; val acc = t.accent ?: p.accent; val dim = fg.copy(alpha = 0.55f)
+  val mono = androidx.compose.ui.text.font.FontFamily.Monospace
+  val fs = t.size.sp; val lh = (t.size + 7).sp
+  val busy = st.busyHere
+  val mode = Modes.current(st)
+  androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().background(t.bg ?: p.bg), state = state, contentPadding = PaddingValues(horizontal = Sp.l, vertical = Sp.m), verticalArrangement = Arrangement.spacedBy(Sp.m)) {
+    item(key = "head") {
+      Column {
+        Text(t.header, color = acc, fontFamily = mono, fontSize = fs, fontWeight = FontWeight.Bold)
+        Text("mode: " + mode + "   model: " + st.model.substringAfterLast('/').ifBlank { "auto" }, color = dim, fontFamily = mono, fontSize = (t.size - 1).sp)
+      }
+    }
+    items(c.msgs.size, key = { it }) { i ->
+      val m = c.msgs[i]
+      val last = i == c.msgs.lastIndex
+      if (m.role == "user") {
+        val body = m.text.replace(Regex("\\[\\[img:.+?]]"), "").replace(Regex("(?s)\n*File: [^\n]+\n```\n.*?\n```"), "").trim()
+        Row { Text(t.prompt + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh, fontWeight = FontWeight.Bold); Text(body, color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh) }
+      } else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        m.trace.filter { it.kind != "links" }.forEach { s ->
+          val run = s.state == "run" && busy && last
+          val bad = s.state == "err" || s.state == "error"
+          Row {
+            Text(t.bullet + " ", color = if (bad) p.err else if (run) acc else dim, fontFamily = mono, fontSize = fs, lineHeight = lh)
+            Text(s.title, color = if (run) fg else dim, fontFamily = mono, fontSize = fs, lineHeight = lh, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+          }
+        }
+        if (m.text.isNotBlank()) Text(m.text.trim(), color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh, modifier = Modifier.fadeInLtr("t$i", enabled = busy && last))
+        else if (busy && last && m.trace.none { it.state == "run" }) Text(t.bullet + " " + (st.activity ?: "Thinking") + "_", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh)
+      }
+    }
+  }
 }

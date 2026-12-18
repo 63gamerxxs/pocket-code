@@ -466,6 +466,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
     } else {
       Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }) {
+        if (st.codeChats[c.id] == true) CodeTerminal(st, c, list) else
         LazyColumn(Modifier.fillMaxSize().fadeEdges(20.dp), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
           items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2, c.msgs[i].role == "user") { Bubble(c.msgs[i], st.busyHere && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
         }
@@ -530,14 +531,14 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val imeBottom = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
     var imeSeen by remember { mutableStateOf(false) }
     LaunchedEffect(imeBottom > 0) { if (imeBottom > 0) imeSeen = true else if (imeSeen) { imeSeen = false; focusMgr.clearFocus() } }
-    val startPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 54.dp, spring(0.8f, 420f), label = "sp")
-    val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 6.dp else 104.dp, spring(0.8f, 420f), label = "ep")
-    val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 58.dp else 0.dp, spring(0.8f, 420f), label = "rg")
+    val startPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 0.dp else 52.dp, spring(0.8f, 420f), label = "sp")
+    val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 0.dp else 104.dp, spring(0.8f, 420f), label = "ep")
+    val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 60.dp else 0.dp, spring(0.8f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).shadow(if (p.dark) 0.dp else 8.dp, androidx.compose.foundation.shape.RoundedCornerShape(30.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = startPad, end = endPad, top = Sp.l, bottom = Sp.l), contentAlignment = Alignment.CenterStart) {
-          if (text.isEmpty()) Text("Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = Sp.s))
+        Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad, end = endPad, top = 18.dp, bottom = 18.dp), contentAlignment = Alignment.CenterStart) {
+          if (text.isEmpty()) Text(if (st.quota != null) "Usage limit reached" else if (st.codeChats[c.id] == true) "Type a task, or / for commands" else "Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = Sp.s))
           BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = Sp.s).focusRequester(quickFocus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
         }
@@ -551,7 +552,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
           if (menu || plusA.value > 0.01f) {
             val px = with(androidx.compose.ui.platform.LocalDensity.current) { 52.dp.roundToPx() }
             androidx.compose.ui.window.Popup(alignment = Alignment.BottomStart, offset = androidx.compose.ui.unit.IntOffset(0, -px), onDismissRequest = { menu = false }, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
-              val rows = listOf(Triple("phone", "Voice call") { st.callOn = true }, Triple("image", "Add image") { pickImg.launch("image/*") }, Triple("paperclip", "Add file") { pick.launch("*/*") }, Triple("terminal", if (st.codeChats[c.id] == true) "Turn off Nexa Code" else "Nexa Code") { st.toggleCode() }, Triple("layers", "Choose model") { picker = true })
+              val rows = listOf(Triple("phone", "Voice call") { if (st.limited()) { st.quotaHidden = false; st.notice = "Usage limit reached. Voice is paused until it resets." } else st.callOn = true }, Triple("image", "Add image") { pickImg.launch("image/*") }, Triple("paperclip", "Add file") { pick.launch("*/*") }, Triple("terminal", if (st.codeChats[c.id] == true) "Turn off Nexa Code" else "Nexa Code") { st.toggleCode() }, Triple("layers", "Choose model") { picker = true })
               Column(Modifier.width(232.dp).graphicsLayer { val v = plusA.value; scaleX = 0.4f + 0.6f * v; scaleY = 0.4f + 0.6f * v; alpha = (v * 2.5f).coerceIn(0f, 1f); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f) }
                 .shadow(18.dp, rs(28)).clip(rs(28)).background(btnBg).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 rows.forEachIndexed { i, (ic, label, go) ->
@@ -578,12 +579,12 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
       Row(Modifier.align(Alignment.BottomEnd).padding(Sp.s), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(rs(40)).background(btnBg).pressable {
-          try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, Holder.s?.store?.lang?.ifBlank { null } ?: java.util.Locale.getDefault().toLanguageTag()))
+          if (st.limited()) { st.quotaHidden = false; st.notice = "Usage limit reached. Voice is paused until it resets." } else try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, Holder.s?.store?.lang?.ifBlank { null } ?: java.util.Locale.getDefault().toLanguageTag()))
           } catch (e: Exception) { st.notice = "Voice input isn't available on this phone" }
         }, contentAlignment = Alignment.Center) { Lucide("mic", p.text, 22.dp) }
-        Spacer(Modifier.width(Sp.xs))
+        Spacer(Modifier.width(Sp.s))
         val typed = text.isNotBlank() || st.pending.isNotEmpty()
-        val ready = st.busyHere || typed
+        val ready = (st.busyHere || typed) && st.quota == null
         val stopMode = st.busyHere && !typed
         Box(Modifier.size(44.dp).clip(rs(48)).background(if (ready) p.accent else btnBg).pressable {
           if (stopMode) st.stop() else if (st.busy && !st.busyHere) st.notice = "Nexa is still working in another chat" else if (typed) { st.send(text); text = ""; focusMgr.clearFocus() }
@@ -763,7 +764,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         if (lines.isNotEmpty()) GroupCard { lines.forEach { l -> Text(l, color = if (l.startsWith("FAIL")) DangerRed else p.text, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = Sp.m, vertical = Sp.s)) } }
       }
       9 -> {
-        SectionTitle("Allow Nexa to")
+        SectionTitle("Allow Nexa to", first = true)
         GroupCard {
           ChoiceRow(st, "web", true, "globe", "Use the web", "Search and read web pages for you.")
           ChoiceRow(st, "shell", true, "terminal", "Run commands and scripts", "Only inside Nexa's own workspace. It still asks before risky steps.")
@@ -781,11 +782,13 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         Text("Turning something off takes effect on the next message. Nothing is sent to the developer.", color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(start = Sp.s, top = Sp.m))
       }
       0 -> {
-        SectionTitle("Appearance")
+        SectionTitle("Appearance", first = true)
         SegRow { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEachIndexed { i, (l, m) -> Seg(l, st.themeMode == m, first = i == 0) { st.pickMode(m) } } }
+        StateNote(when (st.themeMode) { 1 -> "Always light, day or night."; 2 -> "Always dark, easy on the eyes at night."; else -> "Follows your phone: light by day, dark by night if your phone does." })
         if (false) Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m, Modifier.weight(1f)) { st.pickMode(m) } } }
         SectionTitle("Text")
-        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Default" to "", "System" to "system", "Serif" to "serif").forEach { (l, v) -> Chip(l, st.fontPick == v, Modifier.weight(1f)) { st.pickFont(v) } } }
+        SegRow { listOf("Default" to "", "System" to "system", "Serif" to "serif").forEachIndexed { i, (l, v) -> Seg(l, st.fontPick == v, first = i == 0) { st.pickFont(v) } } }
+        StateNote(when (st.fontPick) { "system" -> "Your phone's own font."; "serif" -> "A book-style font with small feet on the letters."; else -> "Nexa's own font, Plus Jakarta Sans." })
         SectionTitle("Feel")
         GroupCard {
           ChoiceRow(st, "haptics", true, "activity", "Haptic feedback", "A small vibration when you press things.")
@@ -811,7 +814,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         }
       }
       6 -> {
-        SectionTitle("Extend Nexa")
+        SectionTitle("Extend Nexa", first = true)
         GroupCard {
           ActionRow("compass", "Discover", "Find connectors, skills and plugins") { openWin(5) }
           ActionRow("mic", "Use Nexa as your assistant", "Hold the home button to open Nexa over any app") { st.assistDialog = true }
@@ -826,7 +829,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         ControlSection(st)
       }
       7 -> {
-        SectionTitle("Notifications")
+        SectionTitle("Notifications", first = true)
         val permNotif = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
         GroupCard {
           ActionRow("activity", "Tell me when work is done", "Sends a notification if Nexa finishes while the app is in the background.", trailing = {
@@ -1037,11 +1040,20 @@ fun KeysScreen(st: AppState, back: () -> Unit) {
           item { Spacer(Modifier.height(Sp.xs)) }
         }
         item { Text("Add a key", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+        val freeLeft = provs.count { it.keyless && it.keyCount == 0 && it.kind == "chat" }
+        if (freeLeft > 0 && q.isBlank()) item(key = "keyless") {
+          Row(Modifier.fillMaxWidth().surfaceLook(13).padding(start = Sp.m, top = Sp.s, bottom = Sp.s, end = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text("No key needed", color = p.text, fontSize = 15.sp); Text("$freeLeft providers work without a key.", color = p.muted, fontSize = 12.sp) }
+            Text("Enable all", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable {
+              scope.launch { val n = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FlApi.enableKeyless(st.store) } } catch (e: Exception) { 0 }; refresh++; st.notice = if (n > 0) "$n providers turned on" else "Couldn't turn them on. Check your connection." }
+            }.padding(horizontal = 16.dp, vertical = 8.dp))
+          }
+        }
         items(provs.filter { it.kind == "chat" && (q.isBlank() || it.name.contains(q, true)) }, key = { "p" + it.platform }) { pr ->
           Row(Modifier.fillMaxWidth().surfaceLook(13).padding(start = Sp.m, top = Sp.s, bottom = Sp.s, end = Sp.s), verticalAlignment = Alignment.CenterVertically) {
             Text(pr.name, color = p.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
             if (pr.keyCount > 0) { StatusPill("${pr.keyCount} added", "ok"); Spacer(Modifier.width(Sp.s)) }
-            Text(if (pr.keyless) "Enable" else "Add", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { keyText = ""; adding = pr; if (pr.keyless) { /* no key needed */ } }.padding(horizontal = Sp.l, vertical = 7.dp))
+            if (!(pr.keyless && pr.keyCount > 0)) Text(if (pr.keyless) "Enable" else "Add", color = p.onAccent, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.accent).pressable { keyText = ""; adding = pr; if (pr.keyless) { /* no key needed */ } }.padding(horizontal = Sp.l, vertical = 7.dp))
           }
         }
       }
@@ -1087,9 +1099,8 @@ fun ModelPicker(st: AppState) {
   }
   Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
     Text("Effort", color = p.muted, fontSize = 13.sp); Spacer(Modifier.height(Sp.s))
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("auto", "low", "medium", "high").forEach { e -> Chip(e.replaceFirstChar { it.uppercase() }, st.effort == e) { st.pickEffort(e) } }
-    }
+    SegRow { listOf("auto", "low", "medium", "high").forEachIndexed { i, e -> Seg(e.replaceFirstChar { it.uppercase() }, st.effort == e, first = i == 0) { st.pickEffort(e) } } }
+    StateNote(when (st.effort) { "low" -> "Quick answers, less thinking."; "medium" -> "A balance of speed and care."; "high" -> "Slower, thinks hardest."; else -> "Nexa decides how hard to think." })
     Spacer(Modifier.height(Sp.l))
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text("Models available now", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))

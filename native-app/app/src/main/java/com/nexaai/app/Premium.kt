@@ -1,5 +1,6 @@
 package com.nexaai.app
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -25,9 +26,9 @@ object Sp { val xs = 5.dp; val s = 8.dp; val m = 13.dp; val l = 21.dp; val xl = 
 
 /** Group heading: sentence case, a thin rule runs to the edge. Not an all-caps label. */
 @Composable
-fun SectionTitle(text: String) {
+fun SectionTitle(text: String, first: Boolean = false) {
   val p = LocalPal.current
-  Row(Modifier.fillMaxWidth().padding(start = Sp.xs, top = Sp.xl, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().padding(start = Sp.l, top = if (first) 0.dp else Sp.xl, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) {
     Text(text, color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.width(Sp.m))
     Box(Modifier.weight(1f).height(1.dp).background(p.line))
@@ -167,21 +168,30 @@ fun SwitchRow(on: Boolean, icon: String, title: String, sub: String, onChange: (
 }
 
 
-/** A row of connected buttons that share one rounded body, with thin dividers between them. */
+/** A row of connected buttons that share one rounded body. No dividers. The picked one grows a little. */
 @Composable
 fun SegRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
   val p = LocalPal.current
-  Row(modifier.fillMaxWidth().height(48.dp).clip(rs(40)).background(p.recess), verticalAlignment = Alignment.CenterVertically, content = content)
+  Row(modifier.fillMaxWidth().height(52.dp).clip(rs(40)).background(p.recess).padding(4.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 }
 
-/** One button inside a [SegRow]. [selected] fills it with the accent. [tone] colours the label, and [strong] fills it with that colour. */
+/** One button inside a [SegRow]. [selected] fills it with the accent and makes it a little bigger. [tone] colours the label, and [strong] fills it with that colour. */
 @Composable
 fun RowScope.Seg(label: String, selected: Boolean = false, first: Boolean = false, tone: androidx.compose.ui.graphics.Color? = null, strong: Boolean = false, onClick: () -> Unit) {
   val p = LocalPal.current
-  val bg by androidx.compose.animation.animateColorAsState(if (selected) p.accent else if (strong && tone != null) tone else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.animation.core.tween(240, easing = NxEase), label = "seg")
+  val bg by androidx.compose.animation.animateColorAsState(if (selected) p.accent else if (strong && tone != null) tone else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.animation.core.tween(240, easing = NxEase), label = "segbg")
+  val grow by androidx.compose.animation.core.animateFloatAsState(if (selected) 1.06f else 1f, androidx.compose.animation.core.spring(0.7f, 500f), label = "seggrow")
   val fg = if (selected) p.onAccent else if (strong && tone != null) androidx.compose.ui.graphics.Color.White else tone ?: p.text
-  val line = p.line
-  Box(Modifier.weight(1f).fillMaxHeight().background(bg).pressable(onClick).drawBehind { if (!first) drawRect(line, size = androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) }, contentAlignment = Alignment.Center) {
+  Box(Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = grow; scaleY = grow }.clip(rs(40)).background(bg).pressable(onClick), contentAlignment = Alignment.Center) {
     Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+  }
+}
+
+/** A light line under a choice that says what the picked state does. */
+@Composable
+fun StateNote(text: String) {
+  val p = LocalPal.current
+  androidx.compose.animation.AnimatedContent(text, transitionSpec = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) }, label = "note") { t ->
+    Text(t, color = p.muted.copy(alpha = 0.85f), style = Type.caption, modifier = Modifier.padding(start = Sp.l, end = Sp.l, top = Sp.s))
   }
 }

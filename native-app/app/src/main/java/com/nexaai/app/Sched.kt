@@ -212,7 +212,7 @@ fun ScheduledSection(st: AppState) {
       text = { Column(Modifier.verticalScrollCompat(), verticalArrangement = Arrangement.spacedBy(Sp.m)) {
         AppTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), label = "Name", singleLine = true)
         AppTextField(prompt, { prompt = it.take(300) }, Modifier.fillMaxWidth(), label = "What should Nexa do?", minHeight = 80.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(Sp.s)) { Chip("Every day", kind == "daily") { kind = "daily" }; Chip("Every few hours", kind == "every") { kind = "every" } }
+        SegRow { Seg("Every day", kind == "daily", first = true) { kind = "daily" }; Seg("Every few hours", kind == "every") { kind = "every" } }
         if (kind == "daily") Row(horizontalArrangement = Arrangement.spacedBy(Sp.m)) {
           AppTextField(hh, { hh = it.filter { c -> c.isDigit() }.take(2) }, Modifier.weight(1f), label = "Hour (0-23)", singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
           AppTextField(mm, { mm = it.filter { c -> c.isDigit() }.take(2) }, Modifier.weight(1f), label = "Minute (0-59)", singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))

@@ -247,3 +247,13 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Speed: token posts throttled to ~45 ms with a final flush; markdown parse cached per text.
 - Compile-only CI. Nothing run on a device.
 - Nexa Code git (JGit, no git binary): git_read (status, diff, log, show, branches) and git_write (init, clone, add, commit, branch, checkout, restore, pull, push). Writes ask first; push/pull/clone/restore/checkout always ask. Push only to github.com with the signed-in token, never printed. Clone from known public hosts into a new empty folder. New /commit and /push.
+
+## Batch 13
+- Usage limit blocks send and voice inside AppState.send (saved on the phone; banner X only hides it). Offline is no longer read as a full quota (Friendly.kt). Plain-language errors for every failure type.
+- Settings: first title at the top, titles start at the card corner radius, connected segmented buttons with a small grow on the picked one and a light state note; no divider lines.
+- Composer: equal 8dp insets, equal gaps; banner and install tray share the composer's side margin.
+- Install tray: X hides a running card; it returns when the install finishes or fails.
+- One-shot buttons (Discover Add, local Install, keyless Enable) disappear after a tap.
+- Providers: "Enable all" turns on every chat provider that needs no key; runs once automatically when the engine is ready.
+- Nexa Code: terminal view (monospace, prompt, one line per action, blinking cursor line). Mods can set terminal prompt, bullet, header, size, bg, fg, accent. Data only.
+- Compile-only CI. Nothing run on a device.

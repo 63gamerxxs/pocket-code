@@ -15,6 +15,8 @@ import java.util.UUID
 
 /** A visible install: real steps, a progress value from 0 to 1, and the end state. */
 class Install(val title: String) {
+  /** The person closed the card while it was running. It comes back by itself when the install finishes or fails. */
+  var hidden by mutableStateOf(false)
   var step by mutableStateOf("Starting"); var progress by mutableStateOf(0f); var done by mutableStateOf(false); var error by mutableStateOf<String?>(null)
 }
 
@@ -207,6 +209,12 @@ class AppState(val store: Store, private val app: Context) {
     try { app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { notice = "Nothing on this phone can open that" }
   }
   var quota by mutableStateOf<Quota?>(null)
+  /** The banner can be hidden, but sending stays blocked until the limit resets. */
+  var quotaHidden by mutableStateOf(false)
+  /** Remembered on the phone, so closing and reopening the app does not lift the block. */
+  fun setLimit(q: Quota?) { quota = q; quotaHidden = false; store.setStr("quota_until", if (q == null) "" else q.resetAt.toString()) }
+  /** True while the usage limit is full. Checked inside send(), so no screen can get around it. */
+  fun limited(): Boolean { val q = quota ?: return false; if (System.currentTimeMillis() >= q.resetAt) { setLimit(null); return false }; return true }
   var undo by mutableStateOf<(() -> Unit)?>(null)
   var undoFor by mutableStateOf("")
   /** Shows a message with an Undo button instead of asking "are you sure?" first. */
@@ -288,7 +296,7 @@ class AppState(val store: Store, private val app: Context) {
       store.runningChat = ""
     }
   }
-  init { Router.onRefresh = { FlApi.models(store); Unit }; AgentBrowser.app = app.applicationContext; Work.init(app); Fetch.projects = { projects.map { it.name to it.id } }; Safety.key = store.vtKey; Safety.on = store.vtOn; Mods.load(app, store) }
+  init { Router.onRefresh = { FlApi.models(store); Unit }; AgentBrowser.app = app.applicationContext; Work.init(app); Fetch.projects = { projects.map { it.name to it.id } }; Safety.key = store.vtKey; Safety.on = store.vtOn; Mods.load(app, store); store.str("quota_until").toLongOrNull()?.let { if (it > System.currentTimeMillis()) quota = Quota(it) } }
   fun toggleIncognito() {
     if (busy) return
     if (!incognito) { stash = current; current = Chat(); incognito = true; notice = "Incognito is on. This chat isn't saved." }
@@ -354,7 +362,9 @@ class AppState(val store: Store, private val app: Context) {
         if (!synced && Engine.state == "ready" && store.providers.first().base.contains("127.0.0.1")) {
           try {
             val k = withContext(Dispatchers.IO) { FlApi.session(store, store.providers.first().base); FlApi.apiKey(store) }
-            if (k.isNotBlank()) { store.providers = listOf(store.providers.first().copy(key = k)); synced = true; Log.add("Connected to the built-in FreeLLMAPI"); notice = "Engine ready" }
+            if (k.isNotBlank()) { store.providers = listOf(store.providers.first().copy(key = k)); synced = true; Log.add("Connected to the built-in FreeLLMAPI"); notice = "Engine ready"
+              if (!store.flag("keyless_done", false)) { val n = withContext(Dispatchers.IO) { FlApi.enableKeyless(store) }; store.setFlag("keyless_done", true); if (n > 0) Log.add("Turned on $n providers that need no key") }
+            }
           } catch (e: Exception) { Log.add("engine setup: ${e.message}"); delay(minOf(60_000L, 4000L * (1L shl minOf(FlApi.fails, 4)))) }
         }
         delay(1500)
@@ -937,17 +947,7 @@ class AppState(val store: Store, private val app: Context) {
   }
   private fun whyFailed(e: Exception): String {
     val local = store.providers.firstOrNull()?.base?.contains("127.0.0.1") == true
-    return when {
-      e is Api.Http && e.code == 401 -> "The provider rejected the key (401). " + e.body
-      e is Api.Http && e.code == 403 -> "The provider refused the request (403). " + e.body
-      e is Api.Http && e.code == 404 -> "The provider has no such model or address (404). " + e.body
-      e is Api.Http && e.code == 429 -> "Every provider hit its usage limit (429). " + e.body
-      e is Api.Http && e.code >= 500 -> "The provider had a server problem (HTTP ${e.code}). " + e.body
-      e is Api.Http -> "The provider answered HTTP ${e.code}. " + e.body
-      e is java.net.UnknownHostException || e is java.net.ConnectException -> if (local && Engine.state != "ready") "The built-in engine is not ready yet (state: ${Engine.state}). Open Terminal to see progress." else "Could not connect: ${e.message}. Check the network."
-      e is java.net.SocketTimeoutException -> "The provider took too long to answer."
-      else -> (e.message ?: e.javaClass.simpleName).take(300)
-    }.trim()
+    return Friendly.explain(e, Friendly.online(app), local, Engine.state)
   }
   /** After a reply, looks up real pages about what the person asked, unless Nexa already searched, so there are links to read further. */
   private fun relatedLinks(rn: Run, userText: String) {
@@ -1083,6 +1083,7 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   fun send(text: String) {
+    if (limited()) { quotaHidden = false; notice = "Usage limit reached. Sending is paused until it resets."; return }
     Browse.pages = 0
     Checkpoint.begin(app, current.id)
     val t = text.trim()
@@ -1395,8 +1396,8 @@ class AppState(val store: Store, private val app: Context) {
         error = "No provider is set up. Open Settings, then Provider keys, to connect one."
       } catch (e: Exception) {
         val why = whyFailed(e)
-        if (QuotaInfo.looksLikeQuota(e.message) || (e as? Api.Http)?.code == 429) {
-          val at = QuotaInfo.resetFor(e.message); quota = Quota(at)
+        if (!Friendly.isNetwork(e, Friendly.online(app)) && (QuotaInfo.looksLikeQuota(e.message) || (e as? Api.Http)?.code == 429)) {
+          val at = QuotaInfo.resetFor(e.message); setLimit(Quota(at))
           scope.launch(Dispatchers.IO) { val (t, n) = QuotaInfo.details(store); if (t != null && n != null && quota?.resetAt == at) withContext(Dispatchers.Main) { quota = Quota(at, t, n) } }
         }
         error = why

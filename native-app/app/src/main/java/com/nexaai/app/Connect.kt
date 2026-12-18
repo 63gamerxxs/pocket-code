@@ -122,14 +122,15 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
       SectionTitle("Built in, runs on this phone")
       GroupCard {
         locals.forEach { it ->
+          var went by remember(it.title) { mutableStateOf(false) }
           Row(Modifier.fillMaxWidth().padding(vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
               Text(it.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
               Text(it.desc, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
             }
             Spacer(Modifier.width(Sp.m))
-            Text("Install", color = p.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-              modifier = Modifier.clip(rs(40)).background(p.accent).pressable { st.installLocal(it) }.padding(horizontal = Sp.l, vertical = Sp.s))
+            if (went && st.installs.none { x -> x.title == it.title && x.error != null }) StatusPill("Installing", "warn") else Text("Install", color = p.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+              modifier = Modifier.clip(rs(40)).background(p.accent).pressable { went = true; st.installLocal(it) }.padding(horizontal = Sp.l, vertical = Sp.s))
           }
         }
       }
@@ -193,7 +194,7 @@ fun ConnectorsScreen(st: AppState, back: () -> Unit) {
 @Composable
 fun InstallOverlay(st: AppState) {
   Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Sp.m, vertical = Sp.m), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Sp.l, vertical = Sp.m), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       st.installs.toList().forEach { i -> key(i) { InstallCard(st, i) } }
     }
   }
@@ -202,7 +203,10 @@ fun InstallOverlay(st: AppState) {
 @Composable
 private fun InstallCard(st: AppState, i: Install) {
   val p = LocalPal.current
-  val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+  val finished = i.done || i.error != null
+  LaunchedEffect(finished) { if (finished) i.hidden = false }
+  val shown = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+  shown.targetState = !i.hidden || finished
   AnimatedVisibility(shown, enter = slideInVertically(tween(340, easing = NxEase)) { it } + fadeIn(tween(220)), exit = slideOutVertically(tween(260, easing = NxEase)) { it } + fadeOut(tween(180))) {
     val prog by animateFloatAsState(i.progress.coerceIn(0f, 1f), tween(650, easing = NxEase), label = "prog")
     val bad = i.error != null
@@ -218,7 +222,7 @@ private fun InstallCard(st: AppState, i: Install) {
         if (i.done) Lucide("check", p.ok, 20.dp)
         else if (bad) Lucide("x", p.err, 20.dp)
         else Text((prog * 100).toInt().toString() + "%", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        if (i.done || bad) { Spacer(Modifier.width(Sp.s)); Box(Modifier.size(28.dp).clip(rs(40)).pressable { st.dropInstall(i) }, contentAlignment = Alignment.Center) { Lucide("x", p.muted, 16.dp) } }
+        Spacer(Modifier.width(Sp.s)); Box(Modifier.size(32.dp).clip(rs(40)).pressable { if (i.done || bad) st.dropInstall(i) else i.hidden = true }, contentAlignment = Alignment.Center) { Lucide("x", p.muted, 16.dp) }
       }
       Spacer(Modifier.height(Sp.s))
       Box(Modifier.fillMaxWidth().height(8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(p.line)) {

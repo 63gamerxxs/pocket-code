@@ -66,10 +66,10 @@ fun QuotaBanner(st: AppState) {
   val p = LocalPal.current
   var now by remember { mutableStateOf(System.currentTimeMillis()) }
   val q = st.quota
-  LaunchedEffect(q) { while (q != null) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis(); if (now >= q.resetAt) { st.quota = null; break } } }
-  AnimatedVisibility(q != null, enter = expandVertically(spring(0.8f, 380f)) + fadeIn(tween(240)), exit = shrinkVertically(tween(260, easing = NxEase)) + fadeOut(tween(180))) {
+  LaunchedEffect(q) { while (q != null) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis(); if (now >= q.resetAt) { st.setLimit(null); break } } }
+  AnimatedVisibility(q != null && !st.quotaHidden, enter = expandVertically(spring(0.8f, 380f)) + fadeIn(tween(240)), exit = shrinkVertically(tween(260, easing = NxEase)) + fadeOut(tween(180))) {
     val c = q ?: return@AnimatedVisibility
-    Row(Modifier.fillMaxWidth().padding(horizontal = Sp.m, vertical = Sp.xs).clip(rs(20)).background(p.recess).padding(start = Sp.m, top = Sp.s, bottom = Sp.s, end = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.xs).clip(rs(24)).background(p.recess).padding(start = Sp.m, top = Sp.s, bottom = Sp.s, end = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
       Lucide("clock", p.accent, 20.dp)
       Spacer(Modifier.width(Sp.s))
       FlowRowCompat(Modifier.weight(1f)) {
@@ -83,7 +83,7 @@ fun QuotaBanner(st: AppState) {
           androidx.compose.material3.Text(" AI models", color = p.text, fontSize = 14.sp)
         }
       }
-      androidx.compose.material3.IconButton({ st.quota = null }, Modifier.size(36.dp)) { Lucide("x", p.muted, 18.dp) }
+      androidx.compose.material3.IconButton({ st.quotaHidden = true }, Modifier.size(36.dp)) { Lucide("x", p.muted, 18.dp) }
     }
   }
 }

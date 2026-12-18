@@ -106,6 +106,16 @@ object FlApi {
 
   fun get(store: Store, path: String): String = call(store, "GET", path)
 
+  /** Turns on every chat provider that works without an API key and is not on yet. Returns how many it turned on. */
+  fun enableKeyless(store: Store): Int {
+    var n = 0
+    for (p in providers(store)) {
+      if (!p.keyless || p.keyCount > 0 || p.kind != "chat") continue
+      try { call(store, "POST", "/api/keys", JSONObject().put("platform", p.platform).put("key", "")); n++ } catch (e: Exception) { /* leave it off; the list shows it */ }
+    }
+    return n
+  }
+
   /** Rejects keys that cannot be real, adds the rest, then asks the engine to test the new key and removes it if the provider refuses it. */
   fun addKey(store: Store, platform: String, key: String) {
     val k = key.trim()
