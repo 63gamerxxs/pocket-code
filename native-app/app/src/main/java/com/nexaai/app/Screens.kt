@@ -531,18 +531,18 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val imeBottom = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
     var imeSeen by remember { mutableStateOf(false) }
     LaunchedEffect(imeBottom > 0) { if (imeBottom > 0) imeSeen = true else if (imeSeen) { imeSeen = false; focusMgr.clearFocus() } }
-    val startPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 0.dp else 52.dp, spring(0.8f, 420f), label = "sp")
-    val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 0.dp else 104.dp, spring(0.8f, 420f), label = "ep")
-    val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 60.dp else 0.dp, spring(0.8f, 420f), label = "rg")
+    val startPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 12.dp else 52.dp, spring(1f, 420f), label = "sp")
+    val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 12.dp else 104.dp, spring(1f, 420f), label = "ep")
+    val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 60.dp else 0.dp, spring(1f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).shadow(if (p.dark) 0.dp else 8.dp, androidx.compose.foundation.shape.RoundedCornerShape(30.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad, end = endPad, top = 18.dp, bottom = 18.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad.coerceAtLeast(0.dp), end = endPad.coerceAtLeast(0.dp), top = 18.dp, bottom = 18.dp), contentAlignment = Alignment.CenterStart) {
           if (text.isEmpty()) Text(if (st.quota != null) "Usage limit reached" else if (st.codeChats[c.id] == true) "Type a task, or / for commands" else "Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = Sp.s))
           BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = Sp.s).focusRequester(quickFocus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
         }
-        Spacer(Modifier.height(rowGap))
+        Spacer(Modifier.height(rowGap.coerceAtLeast(0.dp)))
       }
       Row(Modifier.align(Alignment.BottomStart).padding(Sp.s), verticalAlignment = Alignment.CenterVertically) {
         Box {
@@ -1207,18 +1207,42 @@ fun MemoryTab(st: AppState) {
   var find by remember { mutableStateOf("") }
   val lines = mem.split("\n").filter { it.isNotBlank() }
   fun commit(l: List<String>) { mem = l.joinToString("\n"); st.saveMemory(mem) }
+  var selecting by remember { mutableStateOf(false) }
+  val sel = remember { mutableStateListOf<Int>() }
+  var editIdx by remember { mutableStateOf(-1) }
   if (lines.size > 8) SearchBox("Search notes", find) { find = it }
   Spacer(Modifier.height(Sp.m))
   if (lines.isEmpty()) Text("Nothing saved yet. Tell Nexa something about you and it is kept here.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = Sp.s))
   val shown = lines.withIndex().filter { find.isBlank() || it.value.contains(find, true) }.toList().asReversed()
   val cap = 60
+  if (lines.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+    Text(if (selecting) (if (sel.isEmpty()) "Pick notes" else "${sel.size} selected") else "${lines.size} notes", color = p.muted, style = Type.secondary, modifier = Modifier.weight(1f).padding(start = Sp.l))
+    Text(if (selecting) "Done" else "Select", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.recess).pressable { selecting = !selecting; sel.clear() }.padding(horizontal = Sp.l, vertical = Sp.s))
+  }
+  androidx.compose.animation.AnimatedVisibility(selecting && sel.isNotEmpty(), enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(260, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200, easing = NxEase))) {
+    Column(Modifier.padding(bottom = Sp.m)) {
+      SegRow {
+        Seg("All", sel.size == shown.size, first = true) { sel.clear(); sel.addAll(shown.map { it.index }) }
+        if (sel.size == 1) Seg("Edit") { editIdx = sel[0]; selecting = false; sel.clear() }
+        Seg("Delete", tone = DangerRed, strong = true) { val n = sel.size; commit(lines.filterIndexed { i, _ -> i !in sel }); sel.clear(); selecting = false; st.notice = if (n == 1) "Note deleted" else "$n notes deleted" }
+      }
+    }
+  }
   if (shown.isNotEmpty()) GroupCard {
-    shown.take(cap).forEach { (i, line) ->
+    shown.take(cap).forEachIndexed { pos, (i, line) ->
       key(i, line) {
         var v by remember(line) { mutableStateOf(line) }
-        Row(Modifier.fillMaxWidth().clip(rsIn(24, 8)).padding(start = Sp.m, top = 2.dp, bottom = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-          BasicTextField(v, { n -> v = n.replace("\n", " "); commit(lines.toMutableList().also { it[i] = v.trim() }) }, Modifier.weight(1f).padding(vertical = Sp.m), textStyle = TextStyle(color = p.text, fontSize = 15.sp, lineHeight = 21.sp), cursorBrush = SolidColor(p.accent))
-          AppIconButton({ commit(lines.toMutableList().also { it.removeAt(i) }) }) { Lucide("trash", p.muted, 20.dp) }
+        val picked = i in sel
+        val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+        LaunchedEffect(editIdx) { if (editIdx == i) { try { fr.requestFocus() } catch (_: Exception) {}; editIdx = -1 } }
+        val rowBg by androidx.compose.animation.animateColorAsState(if (picked) p.accent.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent, tween(220, easing = NxEase), label = "notebg")
+        Row(Modifier.fillMaxWidth().enter((pos.coerceAtMost(8)) * 30, dyDp = 8f).clip(rsIn(24, 8)).background(rowBg).then(if (selecting) Modifier.pressable { if (picked) sel.remove(i) else sel.add(i) } else Modifier).padding(start = Sp.m, top = 2.dp, bottom = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+          androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.expandHorizontally(tween(240, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkHorizontally(tween(200, easing = NxEase))) {
+            val ck by androidx.compose.animation.animateColorAsState(if (picked) p.accent else p.recess, tween(200), label = "ck")
+            Box(Modifier.padding(end = Sp.m).size(24.dp).clip(rs(40)).background(ck), contentAlignment = Alignment.Center) { if (picked) Lucide("check", p.onAccent, 15.dp) }
+          }
+          BasicTextField(v, { n -> v = n.replace("\n", " "); commit(lines.toMutableList().also { it[i] = v.trim() }) }, Modifier.weight(1f).padding(vertical = Sp.m).focusRequester(fr), readOnly = selecting, textStyle = TextStyle(color = p.text, fontSize = 15.sp, lineHeight = 21.sp), cursorBrush = SolidColor(p.accent))
+          if (!selecting) AppIconButton({ commit(lines.toMutableList().also { it.removeAt(i) }) }) { Lucide("trash", p.muted, 20.dp) }
         }
       }
     }

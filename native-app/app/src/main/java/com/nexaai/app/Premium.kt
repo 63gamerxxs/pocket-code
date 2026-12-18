@@ -1,5 +1,10 @@
 package com.nexaai.app
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
@@ -28,7 +33,7 @@ object Sp { val xs = 5.dp; val s = 8.dp; val m = 13.dp; val l = 21.dp; val xl = 
 @Composable
 fun SectionTitle(text: String, first: Boolean = false) {
   val p = LocalPal.current
-  Row(Modifier.fillMaxWidth().padding(start = Sp.l, top = if (first) 0.dp else Sp.xl, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().enter(0, dyDp = 6f).padding(start = Sp.l, top = if (first) 0.dp else Sp.xl, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) {
     Text(text, color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.width(Sp.m))
     Box(Modifier.weight(1f).height(1.dp).background(p.line))
@@ -53,7 +58,7 @@ fun ScrollBottom(modifier: Modifier = Modifier, content: @Composable ColumnScope
 /** An elevated block that holds rows: hairline border, soft shadow in light mode. Rows inside use corners of (21 - 8) so the curves stay concentric. */
 @Composable
 fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
-  Column(Modifier.fillMaxWidth().surfaceLook(21).animateContentSize(androidx.compose.animation.core.tween(260, easing = NxEase)).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+  Column(Modifier.fillMaxWidth().enter(0, dyDp = 10f).surfaceLook(21).animateContentSize(androidx.compose.animation.core.tween(260, easing = NxEase)).padding(Sp.s), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
 }
 
 /** A centred column that scrolls when the screen is too short, so nothing is squeezed on small phones or when the keyboard is open. */
@@ -168,22 +173,39 @@ fun SwitchRow(on: Boolean, icon: String, title: String, sub: String, onChange: (
 }
 
 
-/** A row of connected buttons that share one rounded body. No dividers. The picked one grows a little. */
+/** Keeps where the picked button sits, so one highlight can slide between buttons. */
+class SegReg { val x = androidx.compose.animation.core.Animatable(0f); val w = androidx.compose.animation.core.Animatable(0f); var placed by androidx.compose.runtime.mutableStateOf(false) }
+val LocalSeg = androidx.compose.runtime.compositionLocalOf<SegReg?> { null }
+
+/** A row of connected buttons that share one rounded body. No padding and no dividers: the picked one fills its whole share, and the highlight slides to the next one. */
 @Composable
 fun SegRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
   val p = LocalPal.current
-  Row(modifier.fillMaxWidth().height(52.dp).clip(rs(40)).background(p.recess).padding(4.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+  val reg = androidx.compose.runtime.remember { SegReg() }
+  androidx.compose.runtime.CompositionLocalProvider(LocalSeg provides reg) {
+    Box(modifier.fillMaxWidth().height(52.dp).clip(rs(40)).background(p.recess)) {
+      if (reg.placed) Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(reg.x.value.toInt(), 0) }.width(with(androidx.compose.ui.platform.LocalDensity.current) { reg.w.value.toDp() }).fillMaxHeight().clip(rs(40)).background(p.accent))
+      Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, content = content)
+    }
+  }
 }
 
-/** One button inside a [SegRow]. [selected] fills it with the accent and makes it a little bigger. [tone] colours the label, and [strong] fills it with that colour. */
+/** One button inside a [SegRow]. [selected] puts the sliding highlight under it. [tone] colours the label, and [strong] fills it with that colour. */
 @Composable
 fun RowScope.Seg(label: String, selected: Boolean = false, first: Boolean = false, tone: androidx.compose.ui.graphics.Color? = null, strong: Boolean = false, onClick: () -> Unit) {
   val p = LocalPal.current
-  val bg by androidx.compose.animation.animateColorAsState(if (selected) p.accent else if (strong && tone != null) tone else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.animation.core.tween(240, easing = NxEase), label = "segbg")
-  val grow by androidx.compose.animation.core.animateFloatAsState(if (selected) 1.06f else 1f, androidx.compose.animation.core.spring(0.7f, 500f), label = "seggrow")
-  val fg = if (selected) p.onAccent else if (strong && tone != null) androidx.compose.ui.graphics.Color.White else tone ?: p.text
-  Box(Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = grow; scaleY = grow }.clip(rs(40)).background(bg).pressable(onClick), contentAlignment = Alignment.Center) {
-    Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+  val reg = LocalSeg.current
+  var bx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0f) }
+  var bw by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0f) }
+  androidx.compose.runtime.LaunchedEffect(selected, bx, bw) {
+    if (selected && bw > 0f && reg != null) {
+      if (!reg.placed) { reg.x.snapTo(bx); reg.w.snapTo(bw); reg.placed = true }
+      else { launch { reg.x.animateTo(bx, androidx.compose.animation.core.spring(0.78f, 520f)) }; reg.w.animateTo(bw, androidx.compose.animation.core.spring(0.78f, 520f)) }
+    }
+  }
+  val fg by androidx.compose.animation.animateColorAsState(if (selected) p.onAccent else if (strong && tone != null) androidx.compose.ui.graphics.Color.White else tone ?: p.text, androidx.compose.animation.core.tween(220, easing = NxEase), label = "segfg")
+  Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { bx = it.positionInParent().x; bw = it.size.width.toFloat() }.then(if (strong && tone != null && !selected) Modifier.background(tone) else Modifier).pressable(onClick), contentAlignment = Alignment.Center) {
+    Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
   }
 }
 

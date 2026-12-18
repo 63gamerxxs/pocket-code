@@ -263,3 +263,11 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Scheduled tasks skip while the usage limit is full.
 - Legal updated (usage limit, git, no-key providers, terminal mods), policy date 18 December 2026.
 - Compile-only CI. Nothing run on a device.
+
+## Batch 15
+- Fixed crash on opening the message box: spring overshoot made the animated padding negative (coerced to 0, critically damped).
+- Message box: equal insets in both states.
+- Connected buttons: no inner padding, one highlight slides between buttons.
+- Memory notes: Select mode with checkboxes, All, Edit, Delete; inline edit stays.
+- Entrance animation on every card and section title.
+- Compile-only CI. Nothing run on a device.
