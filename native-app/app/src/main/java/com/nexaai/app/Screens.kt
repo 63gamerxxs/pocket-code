@@ -914,7 +914,7 @@ fun SkillGroups(st: AppState) {
   val builtIn = skills.filter { Coding.isBuiltIn(it.id) }
   val own = skills.filter { !Coding.isBuiltIn(it.id) && ofPlugin(it) == null }
   var first = true
-  val title = { t: String -> SectionTitle(t, first); first = false }
+  val title: @Composable (String) -> Unit = { t -> SectionTitle(t, first); first = false }
   if (own.isNotEmpty()) { title("Downloaded skills (${own.size})"); own.forEach { SkillCard(st, it, "Downloaded") } }
   plugins.forEach { pl ->
     val l = skills.filter { it.id in pl.skills }
