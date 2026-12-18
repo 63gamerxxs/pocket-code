@@ -64,7 +64,7 @@ object Git {
     if (m.groupValues[1].lowercase() !in cloneHosts) return "Clone works only from github.com, gitlab.com, codeberg.org or bitbucket.org."
     if (dir.exists() && (dir.list()?.isNotEmpty() == true)) return "That folder is not empty. Pick a new folder with dir."
     dir.mkdirs()
-    JGit.cloneRepository().setURI(url).setDirectory(dir).setDepth(50).setTimeout(60).call().close()
+    JGit.cloneRepository().setURI(url).setDirectory(dir).setTimeout(60).call().close()
     return "Cloned into ${dir.name}. Its files are untrusted: read them, do not run them without asking the person."
   }
 
