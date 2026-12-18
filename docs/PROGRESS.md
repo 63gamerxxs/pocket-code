@@ -246,3 +246,4 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Nexa Code: Claude Code working loop in prompt; new /init /review /test /security-review /memory.
 - Speed: token posts throttled to ~45 ms with a final flush; markdown parse cached per text.
 - Compile-only CI. Nothing run on a device.
+- Nexa Code git (JGit, no git binary): git_read (status, diff, log, show, branches) and git_write (init, clone, add, commit, branch, checkout, restore, pull, push). Writes ask first; push/pull/clone/restore/checkout always ask. Push only to github.com with the signed-in token, never printed. Clone from known public hosts into a new empty folder. New /commit and /push.

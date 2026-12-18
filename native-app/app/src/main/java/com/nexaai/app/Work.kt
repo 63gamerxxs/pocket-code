@@ -57,12 +57,14 @@ object Work {
 
   // ---- tools the AI can use in code mode
   @Volatile var mediaStore: Store? = null
-  val toolNames = setOf("define_word", "learn", "preview_page", "audio_info", "publish_site", "file_info", "files_list", "files_read", "files_write", "shell_run", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_media", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image", "github", "list_extensions", "install_extension", "project_board", "exit_plan_mode")
+  val toolNames = setOf("define_word", "learn", "preview_page", "audio_info", "publish_site", "file_info", "files_list", "files_read", "files_write", "shell_run", "git_read", "git_write", "web_search", "web_fetch", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file", "browser", "download_file", "phone", "image_search", "make_media", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_search", "use_skill", "save_skill", "run_agents", "view_image", "github", "list_extensions", "install_extension", "project_board", "exit_plan_mode")
 
   /** Tools that produce a file; the person gets a card for each. */
   val writers = setOf("make_media", "make_image", "make_chart", "make_spreadsheet", "files_edit", "files_write", "make_presentation", "make_document", "make_zip", "image_edit", "video_trim", "convert_file")
   fun outPath(a: JSONObject): String = a.optString("path").ifEmpty { a.optString("output") }
-  val codeOnly = setOf("shell_run")
+  val codeOnly = setOf("shell_run", "git_read", "git_write")
+  /** Git actions that leave the phone, discard work or switch branches always ask first, even when Ask is off. */
+  fun gitRisky(a: JSONObject) = a.optString("action") in setOf("push", "pull", "clone", "restore", "checkout")
 
   fun tools(code: Boolean = true): JSONArray {
     fun fn(name: String, desc: String, props: JSONObject, req: List<String>) = JSONObject().put("type", "function").put("function",
@@ -106,6 +108,8 @@ object Work {
       .put(fn("files_write", "Create or overwrite a file in the project workspace. Folders are created as needed. Keep each call under about 150 lines: for a bigger file write the first part, then call again with append = true for each next part. A call that is too long gets cut off and fails.", JSONObject().put("path", s("File path")).put("content", s("The new content, or the next part when append is true")).put("append", JSONObject().put("type", "boolean").put("description", "Add to the end of the file instead of replacing it")), listOf("path", "content")))
       .put(fn("web_search", "Search the web. The search is shown in the browser and logged for the person.", JSONObject().put("query", s("Search query")).put("reason", s("Why this search helps the task, in one short sentence")), listOf("query", "reason")))
       .put(fn("web_fetch", "Open a web page and read its text. It is shown in a browser tab and logged for the person.", JSONObject().put("url", s("Full http or https address")).put("reason", s("Why this page is needed, in one short sentence")), listOf("url", "reason")))
+      .put(fn("git_read", "Read the git repository in the project folder (Nexa Code). Actions: status, diff (unstaged, optional paths), diff_staged, log (count), show (name = commit), branches. Use status and diff before every commit.", JSONObject().put("action", s("status, diff, diff_staged, log, show or branches")).put("dir", s("Repository folder, default the workspace root")).put("paths", s("Optional files, comma separated")).put("count", JSONObject().put("type", "integer")).put("name", s("Commit for show")), listOf("action")))
+      .put(fn("git_write", "Change the git repository (Nexa Code). Actions: init, clone (url, dir = a new empty folder), add (paths, default all), commit (message), branch (name), checkout (name), restore (paths, discards edits), pull, push (GitHub only). Always run git_read status and diff first, write a short message that says why, and never commit secrets or build output. The person approves push, pull, clone, restore and checkout.", JSONObject().put("action", s("init, clone, add, commit, branch, checkout, restore, pull or push")).put("dir", s("Repository folder, default the workspace root")).put("paths", s("Files, comma separated")).put("message", s("Commit message")).put("name", s("Branch name")).put("url", s("https address for clone")), listOf("action")))
       .put(fn("shell_run", "Run a shell command on the phone inside the workspace. Only the phone's built-in tools exist (ls, cat, grep, sed, cp, mv, mkdir, etc.). No package manager.", JSONObject().put("command", s("The command line")), listOf("command")))
     all.put(fn("github", "Read from the GitHub account the person connected. Read only. Give a path of the GitHub REST API, for example /user/repos, /repos/OWNER/REPO, /repos/OWNER/REPO/contents/PATH, /repos/OWNER/REPO/issues, /repos/OWNER/REPO/commits. Use it to find the person's own repositories instead of asking them for the owner name.", JSONObject().put("path", s("API path that starts with /")), listOf("path")))
     all.put(fn("browser", "Use a real browser Nexa controls in the background: open a page, read it, list its links, click something, or type into a field. Pages are checked first and never shown on screen. Actions: open (url), read, links, click (text or selector), type (selector, value, optional submit), back.", JSONObject().put("action", s("open, read, links, click, type or back")).put("url", s("Address for open")).put("text", s("Visible text of the thing to click")).put("selector", s("CSS selector")).put("value", s("Text to type")).put("submit", JSONObject().put("type", "boolean")), listOf("action")))
@@ -131,6 +135,7 @@ object Work {
     "run_team" -> "Checking the work"
     "files_write" -> "Write ${a.optString("path")}"
     "shell_run" -> "Run: ${a.optString("command").take(120)}"
+    "git_read", "git_write" -> Git.describe(name == "git_write", a)
     "files_read" -> "Read ${a.optString("path")}"
     "make_presentation", "make_document" -> "Create ${a.optString("path")}"
     "make_zip", "image_edit", "video_trim", "convert_file" -> "Create ${a.optString("output")}"
@@ -158,7 +163,7 @@ object Work {
     else -> "List ${a.optString("path", ".")}"
   }
 
-  fun needsApproval(name: String) = name == "shell_run" || name == "publish_site"
+  fun needsApproval(name: String) = name == "shell_run" || name == "publish_site" || name == "git_write"
 
   fun call(name: String, a: JSONObject): String = try {
     when (name) {
@@ -190,6 +195,8 @@ object Work {
       "file_info" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; if (!f.isFile) "No such file." else Sniff.describe(f.inputStream().use { i -> val b = ByteArray(65536); val n = i.read(b).coerceAtLeast(0); b.copyOf(n) }, f.name, f.length()) }
       "files_read" -> { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; if (!f.isFile) "No such file." else read(f) }
       "files_write" -> if (a.optString("content").isBlank() && !a.optBoolean("append")) "Refused: the content is empty. Do not create empty placeholder files such as .gitkeep. Write the real content, or tell the person what is missing." else { val f = resolve(a.optString("path"), root) ?: return "That path is outside the workspace."; f.parentFile?.mkdirs(); if (a.optBoolean("append")) f.appendText(a.optString("content")) else f.writeText(a.optString("content")); "Wrote ${rel(f)} (${f.length()} bytes)" }
+      "git_read" -> Git.run(false, a, root)
+      "git_write" -> Git.run(true, a, root)
       "shell_run" -> { val sb = StringBuilder(); val code = run(a.optString("command"), root, 60) { if (sb.length < 8000) sb.append(it).append('\n') }; sb.toString().trimEnd() + if (code != 0) "\n(exit $code)" else "" }
       else -> "Unknown tool."
     }

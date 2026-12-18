@@ -14,7 +14,10 @@ android {
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     defaultConfig { ndk { abiFilters += listOf("arm64-v8a") }; externalNativeBuild { cmake { arguments += listOf("-DLIBNODE=${libnode.absolutePath}", "-DANDROID_STL=c++_shared") } } }
   }
-  packaging { jniLibs { useLegacyPackaging = true } }
+  packaging {
+    jniLibs { useLegacyPackaging = true }
+    resources { excludes += setOf("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST", "META-INF/AL2.0", "META-INF/LGPL2.1", "plugin.properties", "about.html", "META-INF/versions/**") }
+  }
   buildFeatures { compose = true }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = "17" }
@@ -39,4 +42,6 @@ dependencies {
   implementation("androidx.activity:activity-compose:1.9.2")
   implementation("androidx.core:core-ktx:1.13.1")
   implementation("com.squareup.okhttp3:okhttp:4.12.0")
+  implementation("org.eclipse.jgit:org.eclipse.jgit:5.13.3.202401111512-r")
+  implementation("org.slf4j:slf4j-nop:1.7.36")
 }
