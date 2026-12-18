@@ -886,6 +886,67 @@ fun PulseLogo(size: androidx.compose.ui.unit.Dp) {
   Logo(size, Modifier.graphicsLayer { alpha = 0.55f + 0.45f * a }, roam = true)
 }
 
+/** One installed skill: name, short description, on or off, remove. `from` says where it came from. */
+@Composable
+fun SkillCard(st: AppState, s: Skill, from: String) {
+  val p = LocalPal.current
+  val shape = rs(16)
+  Column(Modifier.fillMaxWidth().padding(bottom = Sp.m).clip(shape).background(p.surface).padding(Sp.m)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      IconTile("sparkles", 40.dp); Spacer(Modifier.width(Sp.m))
+      Column(Modifier.weight(1f)) {
+        Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(from, color = p.muted, style = Type.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        if (s.desc.isNotEmpty()) Text(s.desc, color = p.muted, fontSize = 13.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+      }
+      AppToggle(s.on, { st.toggleSkill(s) })
+    }
+    if (!Coding.isBuiltIn(s.id)) AppTextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = p.err) }
+  }
+}
+
+/** Installed skills in separate groups so they never mix: built in, downloaded one by one, and each plugin's own. */
+@Composable
+fun SkillGroups(st: AppState) {
+  val p = LocalPal.current
+  val skills = st.skills.toList(); val plugins = st.plugins.toList()
+  val ofPlugin = { s: Skill -> plugins.firstOrNull { s.id in it.skills } }
+  val builtIn = skills.filter { Coding.isBuiltIn(it.id) }
+  val own = skills.filter { !Coding.isBuiltIn(it.id) && ofPlugin(it) == null }
+  var first = true
+  val title = { t: String -> SectionTitle(t, first); first = false }
+  if (own.isNotEmpty()) { title("Downloaded skills (${own.size})"); own.forEach { SkillCard(st, it, "Downloaded") } }
+  plugins.forEach { pl ->
+    val l = skills.filter { it.id in pl.skills }
+    if (l.isNotEmpty()) { title("From plugin: ${pl.name} (${l.size})"); l.forEach { SkillCard(st, it, "Plugin " + pl.name) } }
+  }
+  if (builtIn.isNotEmpty()) { title("Built in (${builtIn.size})"); builtIn.forEach { SkillCard(st, it, "Built in") } }
+  if (own.isEmpty() && plugins.isEmpty()) Text("Nothing downloaded yet. Add skills from Discover or from a GitHub address below.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(vertical = Sp.s))
+}
+
+/** Everything added to Nexa in one list, in separate sections: connectors, skills, plugins. */
+@Composable
+fun AllExtensions(st: AppState) {
+  val p = LocalPal.current
+  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = Sp.s)) {
+    SectionTitle("Connectors (${st.connectors.size})", true)
+    if (st.connectors.isEmpty()) Text("No connectors yet.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(bottom = Sp.s))
+    st.connectors.toList().forEach { c ->
+      Row(Modifier.fillMaxWidth().padding(bottom = Sp.m).clip(rs(16)).background(p.surface).padding(Sp.m), verticalAlignment = Alignment.CenterVertically) {
+        BrandTile(c.name, c.domain, 40.dp); Spacer(Modifier.width(Sp.m))
+        Column(Modifier.weight(1f)) {
+          Text(c.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+          Text(if (c.tools.isNotEmpty()) c.tools.size.toString() + " tools" else "Not signed in", color = p.muted, style = Type.caption, maxLines = 1)
+        }
+      }
+    }
+    SkillGroups(st)
+    SectionTitle("Plugins (${st.plugins.size})")
+    PluginsList(st)
+    Spacer(Modifier.height(Sp.l))
+  }
+}
+
 @Composable
 fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
   val p = LocalPal.current
@@ -898,20 +959,7 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
       Text("Skills", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
     }
     if (part != 2) Text("Skills are instructions Nexa follows. They never run code.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = Sp.s))
-    if (part != 2) st.skills.filter { s -> st.plugins.none { s.id in it.skills } }.forEach { s ->
-      val shape = rs(16)
-      Column(Modifier.fillMaxWidth().padding(bottom = Sp.m).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(Sp.m)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          IconTile("sparkles", 40.dp); Spacer(Modifier.width(Sp.m))
-          Column(Modifier.weight(1f)) {
-            Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            if (s.desc.isNotEmpty()) Text(s.desc, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
-          }
-          AppToggle(s.on, { st.toggleSkill(s) })
-        }
-        AppTextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = p.err) }
-      }
-    }
+    if (part != 2) SkillGroups(st)
     if (part != 1) { PluginsList(st); CliPlugins(st) }
     if (part != 2) {
     Spacer(Modifier.height(Sp.s))
@@ -1737,14 +1785,14 @@ fun ExtensionsScreen(st: AppState, back: () -> Unit) {
       AppIconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
       Text("Skills & plugins", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, style = Type.title, modifier = Modifier.weight(1f))
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("Connectors (${st.connectors.size})", "Skills (${st.skills.size})", "Plugins").forEachIndexed { i, l -> Chip(l, cat == i, Modifier.weight(1f)) { cat = i } }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("All", "Connectors (${st.connectors.size})", "Skills (${st.skills.size})", "Plugins (${st.plugins.size})").forEachIndexed { i, l -> Chip(l, cat == i) { cat = i } }
     }
     Spacer(Modifier.height(Sp.s))
     Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars).consumeWindowInsets(WindowInsets.navigationBars)) {
       CompositionLocalProvider(LocalInWindow provides true) {
         AnimatedContent(cat, transitionSpec = { fadeIn(tween(220, easing = NxEase)) togetherWith fadeOut(tween(120)) }, label = "ext") { c ->
-          when (c) { 0 -> ConnectorsScreen(st) { }; 1 -> SkillsScreen(st, { }, 1); else -> SkillsScreen(st, { }, 2) }
+          when (c) { 0 -> AllExtensions(st); 1 -> ConnectorsScreen(st) { }; 2 -> SkillsScreen(st, { }, 1); else -> SkillsScreen(st, { }, 2) }
         }
       }
     }

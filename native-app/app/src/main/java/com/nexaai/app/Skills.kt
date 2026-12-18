@@ -42,8 +42,12 @@ object Log {
 
 object Gh {
   private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+  /** Plain GET. Calls to the GitHub API carry the person's own token when there is one (a higher limit); the token is never logged. */
   fun get(u: String, accept: String = "application/vnd.github+json"): String? = try {
-    http.newCall(Request.Builder().url(u).header("Accept", accept).build()).execute().use { if (it.isSuccessful) it.body!!.string() else null }
+    val rb = Request.Builder().url(u).header("Accept", accept)
+    val tok = Holder.s?.store?.ghToken.orEmpty()
+    if (tok.isNotBlank() && u.startsWith("https://api.github.com/")) rb.header("Authorization", "Bearer $tok")
+    http.newCall(rb.build()).execute().use { if (it.isSuccessful) it.body!!.string() else null }
   } catch (e: Exception) { null }
 
   /** Read-only call to the GitHub API with the person's own token. The token never appears in the result. */
@@ -77,10 +81,46 @@ object Gh {
     return Skill(slug(name), name, desc, body)
   }
 
-  class Scan(val o: String, val r: String, val b: String, val skills: List<String>, val code: Int)
+  class Scan(val o: String, val r: String, val b: String, val skills: List<String>, val code: Int, val texts: Map<String, String> = emptyMap())
 
   /** Looks at a repository folder without downloading any code. Counts script files so the user can be told. */
   fun scan(o: String, r: String, branch: String?, sub: String): Scan {
+    try { return scanApi(o, r, branch, sub) } catch (e: IOException) {
+      // GitHub limits anonymous API calls (about 60 an hour), which is the usual reason this fails. The zip download has no such limit.
+      if (e.message?.startsWith("No skills") == true) throw e
+      return scanZip(o, r, branch, sub)
+    }
+  }
+
+  /** Reads the repository's zip in memory. Nothing is written to disk and nothing in it is run. Only SKILL.md files are kept. */
+  private fun scanZip(o: String, r: String, branch: String?, sub: String): Scan {
+    val u = "https://codeload.github.com/$o/$r/zip/" + (branch?.ifEmpty { null } ?: "HEAD")
+    val rb = Request.Builder().url(u)
+    val resp = try { http.newCall(rb.build()).execute() } catch (e: Exception) { throw IOException("No connection to GitHub right now. Check the internet and try again.") }
+    resp.use { x ->
+      if (x.code == 404) throw IOException("That repository was not found, or it is private.")
+      if (!x.isSuccessful) throw IOException("GitHub answered ${x.code}. Try again in a few minutes.")
+      val s = sub.trim('/'); val texts = LinkedHashMap<String, String>(); var code = 0; var total = 0L
+      java.util.zip.ZipInputStream(x.body!!.byteStream()).use { z ->
+        while (true) {
+          val e = z.nextEntry ?: break
+          if (e.isDirectory) continue
+          val path = e.name.substringAfter('/')
+          if (path.isEmpty() || path.contains("..") || (s.isNotEmpty() && !path.startsWith("$s/"))) continue
+          if (Regex("\\.(js|mjs|cjs|ts|py|sh|rb|jar|exe)$").containsMatchIn(path)) code++
+          if (path.endsWith("SKILL.md") && texts.size < 20) {
+            val buf = java.io.ByteArrayOutputStream(); val chunk = ByteArray(8192); var n: Int
+            while (z.read(chunk).also { n = it } > 0) { total += n; if (buf.size() < 300_000) buf.write(chunk, 0, n); if (total > 60_000_000L) throw IOException("That repository is too large to read here.") }
+            texts[path] = buf.toString("UTF-8")
+          }
+        }
+      }
+      if (texts.isEmpty()) throw IOException("No skills found there.")
+      return Scan(o, r, branch?.ifEmpty { null } ?: "HEAD", texts.keys.toList(), code, texts)
+    }
+  }
+
+  private fun scanApi(o: String, r: String, branch: String?, sub: String): Scan {
     val b = branch?.ifEmpty { null } ?: JSONObject(get("https://api.github.com/repos/$o/$r") ?: throw IOException("Couldn't open that repository.")).getString("default_branch")
     val tree = JSONObject(get("https://api.github.com/repos/$o/$r/git/trees/$b?recursive=1") ?: throw IOException("Couldn't read that repository.")).getJSONArray("tree")
     val s = sub.trim('/')
@@ -94,7 +134,7 @@ object Gh {
     var n = 0
     val skills = sc.skills.mapNotNull { p ->
       onStep(n++, sc.skills.size, p.substringBeforeLast('/', sc.r).substringAfterLast('/'))
-      val text = get("https://raw.githubusercontent.com/${sc.o}/${sc.r}/${sc.b}/${p.replace(" ", "%20")}") ?: return@mapNotNull null
+      val text = sc.texts[p] ?: get("https://raw.githubusercontent.com/${sc.o}/${sc.r}/${sc.b}/${p.replace(" ", "%20")}") ?: return@mapNotNull null
       parse(text, p.substringBeforeLast('/', sc.r).substringAfterLast('/'))
     }
     if (skills.isEmpty()) throw IOException("Couldn't read the skills.")

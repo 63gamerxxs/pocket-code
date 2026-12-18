@@ -287,3 +287,9 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Tool tuning: files_edit says where a near match is and the line of the change; files_edit, files_search, files_read, shell_run descriptions say when to use them.
 - Improve it again by editing `Coding.kt` and raising VERSION. See docs/NEXA-TUNING.md.
 - Compile check only. Not tested on a device; how much better Nexa codes depends on the model behind FreeLLMAPI.
+
+## Batch 19 (19 Dec 2026)
+- Skill install failure "Couldn't open that repository": cause was GitHub's anonymous API limit (about 60 calls an hour). Now uses the person's GitHub token when connected, and falls back to reading the repository zip in memory (no limit; only SKILL.md files kept, nothing written or run). Clear messages for no connection, private/missing repo and too-large repo.
+- Installed skills are grouped: Downloaded, From plugin (one section per plugin), Built in. They no longer mix.
+- Skills & plugins screen: new "All" tab listing connectors, skills groups and plugins in separate sections; chips scroll sideways.
+- Compile check only.
