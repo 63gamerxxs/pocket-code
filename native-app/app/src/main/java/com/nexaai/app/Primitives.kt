@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,12 +81,15 @@ fun AppToggle(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier:
   val p = LocalPal.current
   val track by animateColorAsState(if (checked) p.accent else p.line, tween(220, easing = NxEase), label = "tt")
   val thumb by animateColorAsState(if (checked) p.onAccent else p.muted, tween(220, easing = NxEase), label = "th")
-  val x by animateDpAsState(if (checked) 18.dp else 3.dp, spring(0.8f, 520f), label = "tx")
+  val src = remember { MutableInteractionSource() }
+  val held by src.collectIsPressedAsState()
+  val tw by animateDpAsState(if (held) 22.dp else 16.dp, Mx.pop(), label = "tw")
+  val x by animateDpAsState((if (checked) 18.dp else 3.dp) - (if (checked) tw - 16.dp else 0.dp), Mx.pop(), label = "tx")
   Box(modifier.size(width = 46.dp, height = 44.dp).alpha(if (enabled) 1f else 0.4f)
-    .clickable(enabled = enabled && onCheckedChange != null, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Switch) { onCheckedChange?.invoke(!checked) },
+    .clickable(enabled = enabled && onCheckedChange != null, interactionSource = src, indication = null, role = Role.Switch) { Haptic.select(); onCheckedChange?.invoke(!checked) },
     contentAlignment = Alignment.Center) {
     Box(Modifier.size(width = 38.dp, height = 22.dp).clip(CircleShape).background(track)) {
-      Box(Modifier.offset(x = x, y = 3.dp).size(16.dp).clip(CircleShape).background(thumb))
+      Box(Modifier.offset(x = x.coerceAtLeast(0.dp), y = 3.dp).size(width = tw.coerceAtLeast(10.dp), height = 16.dp).clip(CircleShape).background(thumb))
     }
   }
 }
@@ -127,9 +131,9 @@ fun AppButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
   val shape = RoundedCornerShape(50)
   val bg = when (kind) { BtnKind.Primary -> p.accent; BtnKind.Danger -> p.errBg; BtnKind.Secondary -> p.recess; else -> Color.Transparent }
   val fg = when (kind) { BtnKind.Primary -> p.onAccent; BtnKind.Danger -> p.err; BtnKind.Ghost -> p.muted; else -> p.text }
-  val mod = modifier.heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.4f).clip(shape).background(bg)
+  val mod = modifier.then(if (enabled) Modifier.pressable(onClick) else Modifier).heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.4f).clip(shape).background(bg)
     .then(if (kind == BtnKind.Secondary) Modifier.border(1.dp, p.line, shape) else if (kind == BtnKind.Danger) Modifier.border(1.dp, p.err.copy(alpha = 0.35f), shape) else Modifier)
-    .then(if (enabled) Modifier.pressable(onClick) else Modifier).padding(horizontal = Sp.l, vertical = Sp.s)
+    .padding(horizontal = Sp.l, vertical = Sp.s)
   Row(mod, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
     if (icon != null) { Lucide(icon, fg, 18.dp); Spacer(Modifier.width(Sp.s)) }
     Text(label, color = fg, style = Type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1)
@@ -141,7 +145,7 @@ fun AppButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 fun AppTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentPadding: PaddingValues = PaddingValues(horizontal = Sp.m, vertical = Sp.s), content: @Composable RowScope.() -> Unit) {
   val p = LocalPal.current
   CompositionLocalProvider(LocalContentColor provides p.accent) {
-    Row(modifier.heightIn(min = 40.dp).alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(8.dp)).then(if (enabled) Modifier.pressable(onClick) else Modifier).padding(contentPadding),
+    Row(modifier.then(if (enabled) Modifier.pressable(onClick) else Modifier).heightIn(min = 40.dp).alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(8.dp)).padding(contentPadding),
       horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
   }
 }
@@ -149,14 +153,14 @@ fun AppTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: B
 /** A 44dp round tap target for an icon. */
 @Composable
 fun AppIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
-  Box(modifier.defaultMinSize(44.dp, 44.dp).alpha(if (enabled) 1f else 0.4f).clip(CircleShape).then(if (enabled) Modifier.pressable(onClick) else Modifier), contentAlignment = Alignment.Center) { content() }
+  Box(modifier.then(if (enabled) Modifier.pressable(onClick) else Modifier).defaultMinSize(44.dp, 44.dp).alpha(if (enabled) 1f else 0.4f).clip(CircleShape), contentAlignment = Alignment.Center) { content() }
 }
 
 /** A small spinning arc. */
 @Composable
 fun AppSpinner(modifier: Modifier = Modifier.size(24.dp), color: Color = LocalPal.current.accent, strokeWidth: Dp = 2.dp) {
   val t = rememberInfiniteTransition(label = "spin")
-  val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "a")
+  val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Restart), label = "a")
   Canvas(modifier) {
     val w = strokeWidth.toPx()
     drawArc(color.copy(alpha = 0.18f), 0f, 360f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w))

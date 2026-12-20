@@ -91,7 +91,7 @@ fun Root(st: AppState) {
         confirmButton = { val cb = androidx.compose.ui.platform.LocalClipboardManager.current; AppTextButton({ cb.setText(androidx.compose.ui.text.AnnotatedString(t)); CrashInfo.text = null }) { Text("Copy") } },
         dismissButton = { AppTextButton({ CrashInfo.text = null }) { Text("Close") } })
     }
-    st.confirmReq?.let { c -> ConfirmMorph(c, { st.confirmReq = null }, { st.confirmReq = null; c.onYes() }) }
+    st.confirmReq?.let { c -> ConfirmMorph(c, { st.confirmReq = null }, { st.confirmReq = null; Haptic.heavy(); c.onYes() }) }
     st.renderReq?.let { RenderChoice(st, it) }
     if (st.assistDialog) androidx.compose.ui.window.Dialog({ st.assistDialog = false }) { Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp)) { AssistantPanel(st) } }
     if (st.vtDialog) androidx.compose.ui.window.Dialog({ st.vtDialog = false }) { Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp)) { LinkSafetyPanel(st) } }
@@ -323,7 +323,7 @@ fun Home(st: AppState) {
         val shown = st.chats.filter { (q.isNotBlank() || st.projectOf(it) == null) && (q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) }) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           itemsIndexed(shown, key = { _, it -> it.id }) { idx, c ->
-            Box(Modifier.animateItem().enter(minOf(idx, 8) * 35, dxDp = -10f)) {
+            Box(Modifier.animateItem().enter(Mx.stagger(idx), dxDp = -10f)) {
               ChatRow(st, c, 0, selecting, c.id in picked, { if (c.id in picked) picked.remove(c.id) else picked.add(c.id) }, { selecting = true; if (c.id !in picked) picked.add(c.id) },
                 { st.open(c); screen = 0; scope.launch { drawer.close() } }, { renaming = c; newName = c.title })
             }
@@ -587,7 +587,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         val ready = (st.busyHere || typed) && st.quota == null
         val stopMode = st.busyHere && !typed
         Box(Modifier.size(44.dp).clip(rs(48)).background(if (ready) p.accent else btnBg).pressable {
-          if (stopMode) st.stop() else if (st.busy && !st.busyHere) st.notice = "Nexa is still working in another chat" else if (typed) { st.send(text); text = ""; focusMgr.clearFocus() }
+          if (stopMode) st.stop() else if (st.busy && !st.busyHere) st.notice = "Nexa is still working in another chat" else if (typed) { Haptic.medium(); st.send(text); text = ""; focusMgr.clearFocus() }
         }, contentAlignment = Alignment.Center) {
           AnimatedContent(stopMode, transitionSpec = { (fadeIn(tween(240, easing = NxEase)) + androidx.compose.animation.scaleIn(tween(300, easing = NxEase), initialScale = 0.4f)) togetherWith (fadeOut(tween(110)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.4f)) }, label = "sendicon") { b ->
             if (b) Box(Modifier.size(14.dp).clip(rs(3)).background(p.onAccent)) else Lucide("arrow-up", if (ready) p.onAccent else p.muted, 22.dp)
@@ -888,10 +888,10 @@ fun PulseLogo(size: androidx.compose.ui.unit.Dp) {
 
 /** One installed skill: name, short description, on or off, remove. `from` says where it came from. */
 @Composable
-fun SkillCard(st: AppState, s: Skill, from: String) {
+fun SkillCard(st: AppState, s: Skill, from: String, i: Int = 0) {
   val p = LocalPal.current
   val shape = rs(16)
-  Column(Modifier.fillMaxWidth().padding(bottom = Sp.m).clip(shape).background(p.surface).padding(Sp.m)) {
+  Column(Modifier.fillMaxWidth().padding(bottom = Sp.m).enter(Mx.stagger(i), dyDp = 8f).clip(shape).background(p.surface).padding(Sp.m)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       IconTile("sparkles", 40.dp); Spacer(Modifier.width(Sp.m))
       Column(Modifier.weight(1f)) {
@@ -913,14 +913,14 @@ fun SkillGroups(st: AppState) {
   val ofPlugin = { s: Skill -> plugins.firstOrNull { s.id in it.skills } }
   val builtIn = skills.filter { Coding.isBuiltIn(it.id) }
   val own = skills.filter { !Coding.isBuiltIn(it.id) && ofPlugin(it) == null }
-  var first = true
+  var first = true; var n = 0
   val title: @Composable (String) -> Unit = { t -> SectionTitle(t, first); first = false }
-  if (own.isNotEmpty()) { title("Downloaded skills (${own.size})"); own.forEach { SkillCard(st, it, "Downloaded") } }
+  if (own.isNotEmpty()) { title("Downloaded skills (${own.size})"); own.forEach { SkillCard(st, it, "Downloaded", n++) } }
   plugins.forEach { pl ->
     val l = skills.filter { it.id in pl.skills }
-    if (l.isNotEmpty()) { title("From plugin: ${pl.name} (${l.size})"); l.forEach { SkillCard(st, it, "Plugin " + pl.name) } }
+    if (l.isNotEmpty()) { title("From plugin: ${pl.name} (${l.size})"); l.forEach { SkillCard(st, it, "Plugin " + pl.name, n++) } }
   }
-  if (builtIn.isNotEmpty()) { title("Built in (${builtIn.size})"); builtIn.forEach { SkillCard(st, it, "Built in") } }
+  if (builtIn.isNotEmpty()) { title("Built in (${builtIn.size})"); builtIn.forEach { SkillCard(st, it, "Built in", n++) } }
   if (own.isEmpty() && plugins.isEmpty()) Text("Nothing downloaded yet. Add skills from Discover or from a GitHub address below.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(vertical = Sp.s))
 }
 
@@ -1284,7 +1284,7 @@ fun MemoryTab(st: AppState) {
         val fr = remember { androidx.compose.ui.focus.FocusRequester() }
         LaunchedEffect(editIdx) { if (editIdx == i) { try { fr.requestFocus() } catch (_: Exception) {}; editIdx = -1 } }
         val rowBg by androidx.compose.animation.animateColorAsState(if (picked) p.accent.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent, tween(220, easing = NxEase), label = "notebg")
-        Row(Modifier.fillMaxWidth().enter((pos.coerceAtMost(8)) * 30, dyDp = 8f).clip(rsIn(24, 8)).background(rowBg).then(if (selecting) Modifier.pressable { if (picked) sel.remove(i) else sel.add(i) } else Modifier).padding(start = Sp.m, top = 2.dp, bottom = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().enter(Mx.stagger(pos), dyDp = 8f).clip(rsIn(24, 8)).background(rowBg).then(if (selecting) Modifier.pressable { if (picked) sel.remove(i) else sel.add(i) } else Modifier).padding(start = Sp.m, top = 2.dp, bottom = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
           androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.expandHorizontally(tween(240, easing = NxEase)), exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkHorizontally(tween(200, easing = NxEase))) {
             val ck by androidx.compose.animation.animateColorAsState(if (picked) p.accent else p.recess, tween(200), label = "ck")
             Box(Modifier.padding(end = Sp.m).size(24.dp).clip(rs(40)).background(ck), contentAlignment = Alignment.Center) { if (picked) Lucide("check", p.onAccent, 15.dp) }

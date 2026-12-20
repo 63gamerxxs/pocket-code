@@ -206,13 +206,13 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
             ).forEach { (repo, sub) -> ActionRow("sparkles", repo.substringAfter('/'), sub) { st.addCommand(repo) } }
           }
         }
-        items(view.take(shownN), key = { it.kind.toString() + it.a + it.b + it.name }) { d ->
+        androidx.compose.foundation.lazy.itemsIndexed(view.take(shownN), key = { _, it -> it.kind.toString() + it.a + it.b + it.name }) { idx, d ->
           val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> st.plugins.any { it.repo == d.a && it.root == d.b.trim('/') } || st.installs.any { it.title == d.name && !it.done && it.error == null } }
           val tkey = d.kind.toString() + d.a + d.b + d.name
           val failed = st.installs.any { it.title == d.name && it.error != null }
           LaunchedEffect(failed) { if (failed) tapped.remove(tkey) }
           val working = tkey in tapped && !added
-          Column(Modifier.fillMaxWidth().animateItem().surfaceLook(21).padding(Sp.m)) {
+          Column(Modifier.fillMaxWidth().animateItem().then(if (idx < 8) Modifier.enter(Mx.stagger(idx), dyDp = 10f) else Modifier).surfaceLook(21).padding(Sp.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               if (d.kind == 0 || d.kind == 2) BrandTile(d.name, d.tag, 40.dp) else IconTile("sparkles", 40.dp)
               Spacer(Modifier.width(Sp.m))

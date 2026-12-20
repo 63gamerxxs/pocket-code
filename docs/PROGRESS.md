@@ -293,3 +293,9 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Installed skills are grouped: Downloaded, From plugin (one section per plugin), Built in. They no longer mix.
 - Skills & plugins screen: new "All" tab listing connectors, skills groups and plugins in separate sections; chips scroll sideways.
 - Compile check only.
+
+## Batch 20 (21 Dec 2026): micro-interactions
+- New `Micro.kt` ports the MIT-licensed SwiftUI Microinteractions skill (iAmVishal16/swiftui-microinteractions) to Compose: spring presets (bounce, pop, settle, physics, morph, stiff, dial, press) as response/damping converted to Compose stiffness; press scale 0.96 wide / 0.90 icon-size; light haptic on touch down; haptic ladder (light, medium, heavy, select); entrance stagger 0.10 s + 0.07 s per item (first 8); 0.8 s linear spinner; reduced motion respected when system animations are off.
+- Applied at the root: every `pressable` (125 uses) now scales and ticks; buttons, icon buttons, text buttons and Pill scale as a whole; toggle thumb stretches while held; send and destructive confirm give haptics; Discover cards, skill cards, chat and project rows stagger in.
+- Only the principles and numbers were used; no SwiftUI code was copied (the repo's SKILL.md was read in part, the rest was cut off).
+- Compile check only. Not felt on a device.

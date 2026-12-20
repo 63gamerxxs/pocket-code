@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 fun ImmersiveEffect(on: Boolean) {
   val v = androidx.compose.ui.platform.LocalView.current
+  androidx.compose.runtime.SideEffect { Haptic.view = v }
   androidx.compose.runtime.SideEffect {
     val w = (v.context as? android.app.Activity)?.window ?: return@SideEffect
     val c = androidx.core.view.WindowCompat.getInsetsController(w, v)

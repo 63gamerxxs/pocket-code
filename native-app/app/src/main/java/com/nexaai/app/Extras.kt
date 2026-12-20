@@ -78,11 +78,6 @@ fun highlightShell(code: String, p: Pal): AnnotatedString {
 /** The website's easing curve. */
 val NxEase = androidx.compose.animation.core.CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
-@androidx.compose.runtime.Composable
-fun pressScale(src: androidx.compose.foundation.interaction.MutableInteractionSource): Float {
-  return 1f
-}
-
 /** Blur radius for the layer, on Android 12 and up. Older phones skip the blur and keep the fade and scale. */
 fun androidx.compose.ui.graphics.GraphicsLayerScope.softBlur(r: Float) {
   if (android.os.Build.VERSION.SDK_INT >= 31 && r > 0.5f) Unit
@@ -92,7 +87,7 @@ fun androidx.compose.ui.graphics.GraphicsLayerScope.softBlur(r: Float) {
 fun Modifier.enter(delayMs: Int = 0, dxDp: Float = 0f, dyDp: Float = 0f): Modifier = composed {
   val a = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
   val d = androidx.compose.ui.platform.LocalDensity.current.density
-  androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(delayMs.toLong()); a.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 240f)) }
+  androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(delayMs.toLong()); a.animateTo(1f, Mx.settle()) }
   this.graphicsLayer {
     val v = a.value; alpha = v.coerceIn(0f, 1f); translationX = (1f - v) * dxDp * d; translationY = (1f - v) * (if (dyDp == 0f && dxDp == 0f) 14f else dyDp) * d
     val sc = 0.94f + 0.06f * v; scaleX = sc; scaleY = 0.9f + 0.1f * v
@@ -108,12 +103,13 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier = pressableLong(null, onCl
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.pressableLong(onLong: (() -> Unit)?, onClick: () -> Unit): Modifier = composed {
   val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-  val pressed by src.collectIsPressedAsState()
   var co by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
-  val hf = androidx.compose.ui.platform.LocalHapticFeedback.current
-  this.onPlaced { co = it }
-    .combinedClickable(interactionSource = src, indication = null, onLongClick = onLong, onClick = {
-      if (AppFlags.haptics) hf.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+  val dens = androidx.compose.ui.platform.LocalDensity.current.density
+  var icon by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+  val sc = pressScaleState(src, icon)
+  this.onPlaced { co = it; icon = it.size.width <= 64 * dens && it.size.height <= 64 * dens }
+    .graphicsLayer { scaleX = sc.value; scaleY = sc.value }
+    .combinedClickable(interactionSource = src, indication = null, onLongClick = if (onLong == null) null else ({ Haptic.heavy(); onLong() }), onClick = {
       co?.takeIf { it.isAttached }?.let { c -> val o = c.positionOnScreen(); LastTap.rect = androidx.compose.ui.geometry.Rect(o.x - RootOrigin.x, o.y - RootOrigin.y, o.x - RootOrigin.x + c.size.width, o.y - RootOrigin.y + c.size.height) }
       onClick()
     })
