@@ -6,6 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -206,7 +207,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
             ).forEach { (repo, sub) -> ActionRow("sparkles", repo.substringAfter('/'), sub) { st.addCommand(repo) } }
           }
         }
-        androidx.compose.foundation.lazy.itemsIndexed(view.take(shownN), key = { _, it -> it.kind.toString() + it.a + it.b + it.name }) { idx, d ->
+        itemsIndexed(view.take(shownN), key = { _, it -> it.kind.toString() + it.a + it.b + it.name }) { idx, d ->
           val added = when (d.kind) { 0 -> st.connectors.any { it.url == d.a }; 1 -> st.skills.any { it.id == slug(d.name) }; else -> st.plugins.any { it.repo == d.a && it.root == d.b.trim('/') } || st.installs.any { it.title == d.name && !it.done && it.error == null } }
           val tkey = d.kind.toString() + d.a + d.b + d.name
           val failed = st.installs.any { it.title == d.name && it.error != null }
