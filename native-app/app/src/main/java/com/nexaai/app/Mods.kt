@@ -10,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -190,17 +193,12 @@ object Mods {
 fun ModBand(st: AppState, chatId: String, onInsert: (String) -> Unit) {
   val p = LocalPal.current
   val bands = Mods.bands(); val status = Mods.statusLine(); val goal = st.goals[chatId]; val code = st.codeChats[chatId] == true
-  if (bands.isEmpty() && status.isBlank() && goal == null && !code) return
+  if (bands.isEmpty() && status.isBlank() && goal == null) return
   Column(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.xs)) {
     if (goal != null) Row(Modifier.fillMaxWidth().padding(bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
       Lucide("flag", p.muted, 16.dp); Spacer(Modifier.width(Sp.s))
       Text("Goal: " + goal.cond.take(70) + "  ·  turn " + goal.turns + " of " + AppState.GOAL_MAX, color = p.muted, fontSize = 13.sp, maxLines = 2, modifier = Modifier.weight(1f))
       Text("Stop", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.recess).pressable { st.clearGoal(chatId) }.padding(horizontal = Sp.m, vertical = Sp.xs))
-    }
-    if (code) Row(Modifier.fillMaxWidth().padding(bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
-      Lucide("terminal", p.muted, 16.dp); Spacer(Modifier.width(Sp.s))
-      Text("Nexa Code is on: files, terminal and checks", color = p.muted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
-      Text("Turn off", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.recess).pressable { st.toggleCode() }.padding(horizontal = Sp.m, vertical = Sp.xs))
     }
     bands.forEach { m ->
       Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -279,40 +277,109 @@ private fun ModsSection(st: AppState, ctx: Context, changed: () -> Unit) {
 }
 
 
-/** Nexa Code: the chat drawn as a terminal. Monospace, a prompt before what you typed, one line per action Nexa took. A mod can restyle it. */
+private val NEXA_ART = listOf(
+  " _   _ _______  __   _    ",
+  "| \\ | | ____\\ \\/ /  / \\   ",
+  "|  \\| |  _|  \\  /  / _ \\  ",
+  "| |\\  | |___ /  \\ / ___ \\ ",
+  "|_| \\_|_____/_/\\_/_/   \\_\\"
+)
+
+/** Markdown turned into plain terminal text. */
+private fun termPlain(s: String): String = s.trim()
+  .replace(Regex("(?m)^```.*\\n?"), "").replace("**", "").replace("__", "").replace("`", "")
+  .replace(Regex("(?m)^#{1,6}\\s*"), "").replace(Regex("(?m)^\\s*[-*]\\s+"), "- ")
+
+/**
+ * Nexa Code as a real terminal: no header, no message box, no buttons. A banner, the conversation as plain monospace lines
+ * and one input line you tap to type on. Text is white, the symbols are Nexa's sky blue. /exit goes back to the normal chat.
+ */
 @Composable
-fun CodeTerminal(st: AppState, c: Chat, state: androidx.compose.foundation.lazy.LazyListState) {
-  val p = LocalPal.current
+fun NexaTerminal(st: AppState, c: Chat) {
   val t = Mods.term()
-  val fg = t.fg ?: p.text; val acc = t.accent ?: p.accent; val dim = fg.copy(alpha = 0.55f)
+  val bg = t.bg ?: androidx.compose.ui.graphics.Color(0xFF111111)
+  val fg = t.fg ?: androidx.compose.ui.graphics.Color(0xFFF2F2F2)
+  val acc = t.accent ?: Tone.sky
+  val dim = androidx.compose.ui.graphics.Color(0xFF8C8C8C)
+  val err = androidx.compose.ui.graphics.Color(0xFFE5645B)
   val mono = androidx.compose.ui.text.font.FontFamily.Monospace
   val fs = t.size.sp; val lh = (t.size + 7).sp
   val busy = st.busyHere
   val mode = Modes.current(st)
-  androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().background(t.bg ?: p.bg), state = state, contentPadding = PaddingValues(horizontal = Sp.l, vertical = Sp.m), verticalArrangement = Arrangement.spacedBy(Sp.m)) {
-    item(key = "head") {
-      Column {
-        Text(t.header, color = acc, fontFamily = mono, fontSize = fs, fontWeight = FontWeight.Bold)
-        Text("mode: " + mode + "   model: " + st.model.substringAfterLast('/').ifBlank { "auto" }, color = dim, fontFamily = mono, fontSize = (t.size - 1).sp)
-      }
+  val state = androidx.compose.foundation.lazy.rememberLazyListState()
+  var input by remember { mutableStateOf("") }
+  val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+  val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+  val n = c.msgs.size
+  LaunchedEffect(n, c.msgs.lastOrNull()?.text?.length, busy, input.length) { state.scrollToItem(n + 1); state.dispatchRawDelta(100000f) }
+  fun go() {
+    val x = input.trim(); if (x.isEmpty()) return
+    input = ""
+    when {
+      x == "/exit" -> { st.codeChats[c.id] = false; st.notice = "Back to the normal chat" }
+      x == "/stop" -> st.stop()
+      st.limited() -> { st.quotaHidden = false; st.notice = "Usage limit reached. It resets later." }
+      st.busy && !st.busyHere -> st.notice = "Nexa is still working in another chat"
+      else -> st.send(x)
     }
-    items(c.msgs.size, key = { it }) { i ->
-      val m = c.msgs[i]
-      val last = i == c.msgs.lastIndex
-      if (m.role == "user") {
-        val body = m.text.replace(Regex("\\[\\[img:.+?]]"), "").replace(Regex("(?s)\n*File: [^\n]+\n```\n.*?\n```"), "").trim()
-        Row { Text(t.prompt + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh, fontWeight = FontWeight.Bold); Text(body, color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh) }
-      } else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        m.trace.filter { it.kind != "links" }.forEach { s ->
-          val run = s.state == "run" && busy && last
-          val bad = s.state == "err" || s.state == "error"
-          Row {
-            Text(t.bullet + " ", color = if (bad) p.err else if (run) acc else dim, fontFamily = mono, fontSize = fs, lineHeight = lh)
-            Text(s.title, color = if (run) fg else dim, fontFamily = mono, fontSize = fs, lineHeight = lh, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+  }
+  Box(Modifier.fillMaxSize().background(bg)) {
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
+      .pointerInput(Unit) { detectTapGestures { focus.requestFocus(); kb?.show() } },
+      state = state, contentPadding = PaddingValues(horizontal = Sp.l, vertical = Sp.m), verticalArrangement = Arrangement.spacedBy(Sp.m)) {
+      item(key = "head") {
+        Column(Modifier.enter(0, dyDp = 6f)) {
+          if (t.header == "Nexa Code") NEXA_ART.forEach { Text(it, color = acc, fontFamily = mono, fontSize = 12.sp, lineHeight = 14.sp, softWrap = false, fontWeight = FontWeight.Bold) }
+          else Text(t.header, color = acc, fontFamily = mono, fontSize = fs, fontWeight = FontWeight.Bold)
+          Spacer(Modifier.height(Sp.s))
+          Text("Nexa Code", color = fg, fontFamily = mono, fontSize = fs, fontWeight = FontWeight.Bold)
+          Text("mode: " + mode + "   model: " + st.model.substringAfterLast('/').ifBlank { "auto" }, color = dim, fontFamily = mono, fontSize = (t.size - 1).sp)
+          Text("type /exit to exit Nexa Code", color = dim.copy(alpha = 0.75f), fontFamily = mono, fontSize = (t.size - 2).sp)
+        }
+      }
+      items(n, key = { it }) { i ->
+        val m = c.msgs[i]
+        val last = i == n - 1
+        if (m.role == "user") {
+          val body = m.text.replace(Regex("\\[\\[img:.+?]]"), "").replace(Regex("(?s)\n*File: [^\n]+\n```\n.*?\n```"), "").trim()
+          Row { Text(t.prompt + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh, fontWeight = FontWeight.Bold); Text(body, color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh) }
+        } else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          m.trace.filter { it.kind != "links" }.forEach { s ->
+            val run = s.state == "run" && busy && last
+            val bad = s.state == "err" || s.state == "error"
+            Row {
+              Text(t.bullet + " ", color = if (bad) err else acc, fontFamily = mono, fontSize = fs, lineHeight = lh)
+              Text(s.title, color = fg.copy(alpha = if (run) 1f else 0.7f), fontFamily = mono, fontSize = fs, lineHeight = lh, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+          }
+          if (m.text.isNotBlank()) Text(termPlain(Emoji.strip(m.text)), color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh, modifier = Modifier.fadeInLtr("t$i", enabled = busy && last))
+          else if (busy && last && m.trace.none { it.state == "run" }) Row { Text(t.bullet + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh); Text((st.activity ?: "Thinking") + "...", color = dim, fontFamily = mono, fontSize = fs, lineHeight = lh) }
+        }
+      }
+      item(key = "input") {
+        Row(verticalAlignment = Alignment.Top) {
+          Text(t.prompt + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh, fontWeight = FontWeight.Bold)
+          Box(Modifier.weight(1f)) {
+            if (input.isEmpty()) Text(if (st.limited()) "usage limit reached" else if (busy) "working, type /stop to stop" else "tap here to type", color = dim.copy(alpha = 0.6f), fontFamily = mono, fontSize = fs, lineHeight = lh, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            androidx.compose.foundation.text.BasicTextField(input, { input = it }, Modifier.fillMaxWidth().focusRequester(focus),
+              textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh),
+              cursorBrush = androidx.compose.ui.graphics.SolidColor(acc),
+              keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None),
+              keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { go() }))
           }
         }
-        if (m.text.isNotBlank()) Text(m.text.trim(), color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh, modifier = Modifier.fadeInLtr("t$i", enabled = busy && last))
-        else if (busy && last && m.trace.none { it.state == "run" }) Text(t.bullet + " " + (st.activity ?: "Thinking") + "_", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh)
+      }
+      if (input.startsWith("/") && !input.contains(' ')) item(key = "sug") {
+        val q = input.drop(1)
+        val all = listOf("exit" to "Leave Nexa Code and go back to the normal chat", "stop" to "Stop what Nexa is doing") + Cmds.every().map { it.name to it.desc }
+        Column {
+          all.filter { it.first.startsWith(q, true) }.take(6).forEach { (nm, d) ->
+            Row(Modifier.pressable { input = "/$nm " }.padding(vertical = 3.dp)) {
+              Text("/$nm", color = acc, fontFamily = mono, fontSize = (t.size - 1).sp, maxLines = 1)
+              Text("  " + d, color = dim, fontFamily = mono, fontSize = (t.size - 1).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+          }
+        }
       }
     }
   }

@@ -84,3 +84,9 @@ object Tone {
   val lime = androidx.compose.ui.graphics.Color(0xFF9BC84B)
   val slate = androidx.compose.ui.graphics.Color(0xFF8D9BB0)
 }
+
+/** Nexa does not use emojis. This removes any that a model sends anyway, and the space they leave. */
+object Emoji {
+  private val re = Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{26FF}\\x{2705}\\x{2728}\\x{274C}\\x{274E}\\x{2753}-\\x{2755}\\x{2757}\\x{2764}\\x{2B50}\\x{2B55}\\x{231A}\\x{231B}\\x{23E9}-\\x{23FA}\\x{200D}\\x{FE0F}\\x{20E3}]")
+  fun strip(s: String): String = if (s.isEmpty()) s else re.replace(s, "").replace(Regex("[ \\t]+(?=\\n|$)"), "")
+}

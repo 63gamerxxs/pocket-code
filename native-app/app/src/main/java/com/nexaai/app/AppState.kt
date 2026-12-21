@@ -943,7 +943,7 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
   private fun setLast(rn: Run, t: String) {
-    val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1) + Msg("assistant", t, rn.trace.toList(), rn.took))); saveSoon()
+    val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1) + Msg("assistant", Emoji.strip(t), rn.trace.toList(), rn.took))); saveSoon()
   }
   private fun whyFailed(e: Exception): String {
     val local = store.providers.firstOrNull()?.base?.contains("127.0.0.1") == true
