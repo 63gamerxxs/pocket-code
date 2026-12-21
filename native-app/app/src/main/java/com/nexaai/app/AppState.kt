@@ -1160,7 +1160,7 @@ class AppState(val store: Store, private val app: Context) {
     Work.useProject(if (projectOf(current) != null) current.project else "")
 
     val map = HashMap<String, Pair<Connector, Tool>>(); val tools = JSONArray()
-    (if (flag("apps") && !unat) connectors else emptyList()).filter { it.tools.isNotEmpty() }.forEach { c ->
+    (if (!unat) connectors else emptyList()).filter { it.tools.isNotEmpty() }.forEach { c ->
       c.tools.filter { c.permFor(it.name) != "never" }.forEach { tl ->
         val fn = "${c.id}_${tl.name}".replace(Regex("[^A-Za-z0-9_-]"), "_").take(64)
         map[fn] = c to tl

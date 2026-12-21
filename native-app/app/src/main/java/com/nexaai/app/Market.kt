@@ -149,6 +149,8 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
   var shownN by remember { mutableStateOf(30) }
   var openP by remember { mutableStateOf<String?>(null) }
   var cat by remember { mutableStateOf("") }
+  var kcat by remember { mutableStateOf("") }
+  var catSheet by remember { mutableStateOf(false) }
   val tapped = remember { mutableStateListOf<String>() }
   var custom by remember { mutableStateOf("") }
   val famous = listOf("github", "google", "gmail", "drive", "slack", "notion", "figma", "linear", "jira", "atlassian", "stripe", "canva", "asana", "context7", "playwright", "supabase", "vercel", "sentry", "cloudflare", "postgres", "filesystem", "memory", "sequential", "puppeteer", "brave", "fetch", "zapier", "airtable", "hubspot")
@@ -182,14 +184,17 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
     }
     SearchBox("Search", q) { q = it }
     val cats = remember(items) { items.map { it.tag }.filter { it.isNotBlank() && it != "web" && it != "MCP Registry" }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key } }
-    if (cats.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Sp.m), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Sp.m), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Chip(if (kcat.isEmpty()) "Categories" else kcat, kcat.isNotEmpty()) { catSheet = true }
       Chip("All", cat.isEmpty()) { cat = ""; shownN = 30 }
       cats.forEach { c -> Chip(c.replaceFirstChar { it.uppercase() }, cat == c) { cat = c; shownN = 30 } }
     }
-    val view = remember(items, cat) {
+    val view = remember(items, cat, kcat) {
       val pop = { d: DItem -> val n = d.name.lowercase(); famous.indexOfFirst { n.contains(it) }.let { if (it < 0) 999 else it } }
-      items.filter { cat.isEmpty() || it.tag == cat }.sortedBy(pop)
+      val words = MarketCats.all.firstOrNull { it.name == kcat }?.words
+      items.filter { (cat.isEmpty() || it.tag == cat) && (words == null || (it.name + " " + it.desc + " " + it.tag).lowercase().let { s -> words.any { w -> s.contains(w) } }) }.sortedBy(pop)
     }
+    if (catSheet) MarketCategories(kcat, { catSheet = false }) { kcat = it; shownN = 30; catSheet = false }
     Box(Modifier.weight(1f).fillMaxWidth()) {
       if (loading) Column(Modifier.fillMaxSize().padding(top = Sp.m), verticalArrangement = Arrangement.spacedBy(12.dp)) { repeat(5) { Skeleton() } }
       else if (err != null || view.isEmpty()) Text(err ?: "Nothing found.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = Sp.m))
@@ -275,5 +280,61 @@ fun Skeleton() {
     bar(Modifier.padding(top = Sp.s).fillMaxWidth().height(13.dp))
     bar(Modifier.padding(top = Sp.xs).fillMaxWidth(0.7f).height(13.dp))
     bar(Modifier.padding(top = Sp.s).fillMaxWidth(0.85f).height(12.dp))
+  }
+}
+
+/** One browse category: its name, icon, icon colour and the words that put an item in it. */
+class MarketCat(val name: String, val icon: String, val tone: androidx.compose.ui.graphics.Color, val words: List<String>)
+
+object MarketCats {
+  val all = listOf(
+    MarketCat("AI models & agents", "cpu", Tone.sky, listOf("ai", "llm", "model", "agent", "gpt", "claude", "gemini", "openai", "prompt", "mcp")),
+    MarketCat("APIs", "plug", Tone.teal, listOf("api", "rest", "graphql", "webhook", "openapi", "sdk", "swagger")),
+    MarketCat("Automation & workflows", "zap", Tone.amber, listOf("automation", "workflow", "zapier", "n8n", "cron", "schedule", "pipeline", "ci/cd", "actions")),
+    MarketCat("Chat history", "clock", Tone.slate, listOf("history", "transcript", "conversation", "session", "log of chats")),
+    MarketCat("Code", "code", Tone.green, listOf("code", "git", "github", "gitlab", "lint", "test", "debug", "refactor", "compiler", "programming", "developer", "typescript", "python", "kotlin")),
+    MarketCat("Contacts & leads", "user", Tone.pink, listOf("contact", "lead", "crm", "hubspot", "people", "prospect", "salesforce")),
+    MarketCat("Databases", "table", Tone.orange, listOf("database", "sql", "postgres", "mysql", "sqlite", "mongo", "supabase", "redis", "firebase", "vector")),
+    MarketCat("Designs & media", "palette", Tone.pink, listOf("design", "figma", "image", "video", "audio", "media", "ui", "ux", "svg", "animation", "photo", "css", "color")),
+    MarketCat("Email & messages", "message-square", Tone.sky, listOf("email", "gmail", "outlook", "slack", "discord", "telegram", "sms", "message", "chat", "teams")),
+    MarketCat("Engineering", "settings", Tone.slate, listOf("engineering", "architecture", "devops", "docker", "kubernetes", "infrastructure", "performance", "security", "review")),
+    MarketCat("Files & documents", "file-text", Tone.green, listOf("file", "document", "pdf", "docx", "xlsx", "pptx", "drive", "dropbox", "markdown", "spreadsheet", "slides")),
+    MarketCat("Finances", "gauge", Tone.amber, listOf("finance", "stripe", "payment", "invoice", "bank", "accounting", "quickbooks", "stock", "crypto", "budget")),
+    MarketCat("Logs & errors", "activity", Tone.red, listOf("log", "error", "sentry", "monitor", "observability", "trace", "datadog", "crash", "incident")),
+    MarketCat("Marketing", "star", Tone.orange, listOf("marketing", "seo", "ads", "campaign", "social", "analytics", "brand", "content", "copywriting")),
+    MarketCat("Notes & memory", "bookmark", Tone.lime, listOf("note", "memory", "notion", "obsidian", "journal", "knowledge", "wiki", "todo")),
+    MarketCat("Reference docs", "clipboard", Tone.teal, listOf("docs", "documentation", "reference", "guide", "manual", "cheatsheet", "spec", "tutorial", "learn")),
+    MarketCat("Sales", "badge-check", Tone.green, listOf("sales", "deal", "pipeline", "quote", "proposal", "outreach", "customer")),
+    MarketCat("Servers & cloud", "cloud", Tone.sky, listOf("server", "cloud", "aws", "azure", "gcp", "cloudflare", "vercel", "deploy", "hosting", "linux", "nginx")),
+    MarketCat("Tickets & tasks", "circle-check", Tone.amber, listOf("ticket", "task", "jira", "linear", "asana", "trello", "issue", "project management", "kanban")),
+    MarketCat("Websites", "globe", Tone.teal, listOf("website", "web", "html", "browser", "scrape", "landing", "seo", "frontend", "react", "page"))
+  )
+}
+
+/** The categories as a pull-up sheet: two columns of coloured tiles. */
+@Composable
+fun MarketCategories(current: String, onClose: () -> Unit, onPick: (String) -> Unit) {
+  val p = LocalPal.current
+  AppSheet(onClose) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = Sp.l)) {
+      Text("Categories", color = p.text, style = Type.title)
+      Text("Show only one kind of extension.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(top = 2.dp, bottom = Sp.l))
+      val all = listOf<MarketCat?>(null) + MarketCats.all
+      all.chunked(2).forEachIndexed { r, pair ->
+        Row(Modifier.fillMaxWidth().padding(bottom = Sp.m).enter(Mx.stagger(r), dyDp = 8f), horizontalArrangement = Arrangement.spacedBy(Sp.m)) {
+          pair.forEach { c ->
+            val name = c?.name ?: ""
+            val sel = name == current
+            Row(Modifier.weight(1f).heightIn(min = 56.dp).clip(rs(16)).background(if (sel) p.accent.copy(alpha = 0.16f) else p.surface).pressable { Haptic.select(); onPick(name) }.padding(horizontal = Sp.m, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
+              val tone = c?.tone ?: p.text
+              Box(Modifier.size(34.dp).clip(rs(11)).background(tone.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Lucide(c?.icon ?: "layout-grid", tone, 19.dp) }
+              Spacer(Modifier.width(Sp.s))
+              Text(c?.name ?: "All", color = p.text, fontSize = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = 18.sp, modifier = Modifier.weight(1f))
+            }
+          }
+          if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+      }
+    }
   }
 }

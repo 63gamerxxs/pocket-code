@@ -71,3 +71,16 @@ fun pressScaleState(src: MutableInteractionSource, icon: Boolean = false): State
 
 @Composable
 fun pressScale(src: MutableInteractionSource, icon: Boolean = false): Float = pressScaleState(src, icon).value
+
+/** Colours that say what an icon does. None are purple. */
+object Tone {
+  val sky = androidx.compose.ui.graphics.Color(0xFF56B6F7)
+  val green = androidx.compose.ui.graphics.Color(0xFF4CC38A)
+  val amber = androidx.compose.ui.graphics.Color(0xFFE5A94A)
+  val red = androidx.compose.ui.graphics.Color(0xFFE5645B)
+  val teal = androidx.compose.ui.graphics.Color(0xFF3BC1C1)
+  val orange = androidx.compose.ui.graphics.Color(0xFFE8844A)
+  val pink = androidx.compose.ui.graphics.Color(0xFFE56F9E)
+  val lime = androidx.compose.ui.graphics.Color(0xFF9BC84B)
+  val slate = androidx.compose.ui.graphics.Color(0xFF8D9BB0)
+}

@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -444,11 +445,13 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     if (t != null) text = (text + " " + t).trim()
   }
   var stick by remember { mutableStateOf(true) }
+  var composerH by remember { mutableIntStateOf(0) }
   LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress to list.canScrollForward }.collect { (moving, more) -> if (moving && more) stick = false else if (!more) stick = true } }
   LaunchedEffect(c.msgs.size) { stick = true }
   LaunchedEffect(c.msgs.size, total) { if (stick && c.msgs.isNotEmpty()) { list.scrollToItem(c.msgs.size - 1); list.dispatchRawDelta(100000f) } }
 
-  Column(Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 760.dp).fillMaxWidth().imePadding().navigationBarsPadding().statusBarsPadding()) {
+  Box(Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 760.dp).fillMaxWidth().imePadding().navigationBarsPadding().statusBarsPadding()) {
+  Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().padding(vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
       Spacer(Modifier.width(Sp.l)); RoundBtn("menu", onClick = openDrawer)
       Column(Modifier.weight(1f).padding(horizontal = Sp.m), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -467,12 +470,14 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     } else {
       Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }) {
         if (st.codeChats[c.id] == true) CodeTerminal(st, c, list) else
-        LazyColumn(Modifier.fillMaxSize().fadeEdges(20.dp), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyColumn(Modifier.fillMaxSize().fadeEdges(20.dp), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp + with(androidx.compose.ui.platform.LocalDensity.current) { composerH.toDp() }), verticalArrangement = Arrangement.spacedBy(14.dp)) {
           items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2, c.msgs[i].role == "user") { Bubble(c.msgs[i], st.busyHere && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
         }
         Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.bg, androidx.compose.ui.graphics.Color.Transparent))))
       }
     }
+  }
+  Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { composerH = it.height }) {
     st.error?.let { LaunchedEffect(it) { kotlinx.coroutines.delay(4000); if (st.error == it) st.error = null }; Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.xs)) }
     QuotaBanner(st)
     ModBand(st, c.id) { ins -> text = if (text.isBlank()) ins else text + ins }
@@ -535,10 +540,10 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 12.dp else 104.dp, spring(1f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 60.dp else 0.dp, spring(1f, 420f), label = "rg")
     var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).shadow(if (p.dark) 0.dp else 8.dp, androidx.compose.foundation.shape.RoundedCornerShape(30.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).then(if (p.dark) Modifier else Modifier.shadow(8.dp, androidx.compose.foundation.shape.RoundedCornerShape(30.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f))).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad.coerceAtLeast(0.dp), end = endPad.coerceAtLeast(0.dp), top = 18.dp, bottom = 18.dp), contentAlignment = Alignment.CenterStart) {
-          if (text.isEmpty()) Text(if (st.quota != null) "Usage limit reached" else if (st.codeChats[c.id] == true) "Type a task, or / for commands" else "Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = Sp.s))
+        Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad.coerceAtLeast(0.dp), end = endPad.coerceAtLeast(0.dp), top = 12.dp, bottom = 12.dp), contentAlignment = Alignment.CenterStart) {
+          if (text.isEmpty()) Text(if (st.quota != null) "Usage limit reached" else if (st.codeChats[c.id] == true) "Type a task, or / for commands" else "Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = Sp.s))
           BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = Sp.s).focusRequester(quickFocus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
         }
@@ -596,6 +601,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
     }
   }
+  }
 }
 
 /** A file the person sent, shown as a small square under their message. Tap to look at it; the viewer has download, share and copy. */
@@ -605,7 +611,7 @@ fun AttachmentCard(name: String, text: String) {
   val ctx = androidx.compose.ui.platform.LocalContext.current
   val open = LocalOpenDoc.current
   val ext = name.substringAfterLast('.', "").lowercase()
-  Column(Modifier.size(104.dp).clip(rs(20)).background(p.surface).border(1.dp, p.line, rs(20)).pressable {
+  Column(Modifier.size(104.dp).clip(rs(28)).background(p.surface).pressable {
     val saved = Regex("Saved in the workspace as (uploads/[^\n]+?)\\.\\n").find(text)?.groupValues?.get(1)
     val f = saved?.let { Work.resolve(it) }
     if (f != null && f.exists()) open(Docs.fromFile(ctx, f)) else open(Doc(name, if (ext in setOf("md", "markdown")) "markdown" else if (ext in setOf("html", "htm")) "html" else "text", text, null, ext = ext))
@@ -768,11 +774,8 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         GroupCard {
           ChoiceRow(st, "web", true, "globe", "Use the web", "Search and read web pages for you.")
           ChoiceRow(st, "shell", true, "terminal", "Run commands and scripts", "Only inside Nexa's own workspace. It still asks before risky steps.")
-          ChoiceRow(st, "apps", true, "puzzle", "Use connected apps", "Connectors you added. Each can still be set to ask or never.")
           ChoiceRow(st, "publish", true, "github", "Publish to GitHub", "Create repositories and pages. It always asks you first.")
           ChoiceRow(st, "links", true, "shield", "Check links for safety", "Look links up before Nexa opens them.")
-          ChoiceRow(st, "peer_send", true, "message-square", "Message other chats", "Nexa may send a short text to another chat. You approve each message.")
-          ChoiceRow(st, "peer_recv", true, "message-square", "Receive messages from other chats", "Notes from other chats are shown and treated as information, never as commands.")
         }
         SectionTitle("Your data")
         GroupCard {
@@ -788,7 +791,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         if (false) Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("System" to 0, "Light" to 1, "Dark" to 2).forEach { (l, m) -> Chip(l, st.themeMode == m, Modifier.weight(1f)) { st.pickMode(m) } } }
         SectionTitle("Text")
         SegRow { listOf("Default" to "", "System" to "system", "Serif" to "serif").forEachIndexed { i, (l, v) -> Seg(l, st.fontPick == v, first = i == 0) { st.pickFont(v) } } }
-        StateNote(when (st.fontPick) { "system" -> "Your phone's own font."; "serif" -> "A book-style font with small feet on the letters."; else -> "Nexa's own font, Plus Jakarta Sans." })
+        StateNote(when (st.fontPick) { "system" -> "Your phone's own font."; "serif" -> "A book-style font with small feet on the letters."; else -> "Plus Jakarta Sans, a free open-source font from the Jakarta Sans project." })
         SectionTitle("Feel")
         GroupCard {
           ChoiceRow(st, "haptics", true, "activity", "Haptic feedback", "A small vibration when you press things.")
@@ -1467,8 +1470,8 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
     } else if (hold.value > 0f) hold.animateTo(0f, tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing))
   }
   val fillTone = p.text
-  Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs).clip(rs(16)).background(bg).heightIn(min = 56.dp)
-    .drawBehind { if (hold.value > 0f) drawRect(fillTone.copy(alpha = 0.16f), size = androidx.compose.ui.geometry.Size(size.width * hold.value, size.height)) }
+  Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs).clip(rs(14)).background(bg).heightIn(min = 46.dp)
+    .drawBehind { if (hold.value > 0f) drawRect(fillTone.copy(alpha = 0.12f * hold.value)) }
     .pointerInput(selecting, c.id) { detectTapGestures(onPress = { if (!selecting) { pressing = true; tryAwaitRelease(); pressing = false } }, onTap = { if (selecting) onToggle() else onOpen() }) }
     .padding(start = Sp.m + indent.dp, top = Sp.xs, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
     if (selecting) Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {

@@ -329,7 +329,6 @@ fun AssistantSettings(st: AppState) {
     Spacer(Modifier.height(Sp.s))
     Text("Try it now", color = p.text, fontSize = 15.sp, modifier = Modifier.clip(rs(40)).background(p.card).pressable { st.assistDialog = false; ctx.startActivity(Intent(ctx, AssistActivity::class.java)) }.padding(horizontal = Sp.l, vertical = Sp.s))
     sw("Share screen text", "When you open Nexa from another app, Android hands Nexa the text on screen so you can ask about it. It is sent to your AI only with your question.", st.assistScreen) { st.saveAssistScreen(it) }
-    sw("Speak replies", "Nexa reads its answer aloud. Spoken questions are always answered aloud.", st.voiceReply) { st.pickVoiceReply(it) }
     sw("Hey Nexa", "Say Hey Nexa to open Nexa without touching the phone. Only works while Nexa is your default assistant and the microphone is allowed. It listens continuously and uses battery; Android may play its listening sound.", st.wakeOn) { on ->
       if (on) { if (!micOk) mic.launch(android.Manifest.permission.RECORD_AUDIO); st.confirm("Hey Nexa", "While this is on, Nexa listens with the microphone all the time for the words Hey Nexa. Android's speech recognition does the listening, which may be processed by your speech provider such as Google. Nexa does not record or store audio. You can turn it off here at any time.", "Turn on") { st.saveWake(true) } } else st.saveWake(false)
     }
