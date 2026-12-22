@@ -53,6 +53,23 @@ object Cmds {
       "COMMAND /memory. Show, in short grouped lines, what you currently remember about the user and this project, from your memory and from NEXA.md if it exists. Offer to correct or forget anything."),
     C("remember", "something to remember", "Save a note to memory right now", ""),
     C("clear", "", "Start a fresh chat", ""),
+    C("status", "", "Show the model, mode, chats, memory and extensions at a glance", ""),
+    C("model", "", "Show the model and effort in use", ""),
+    C("context", "", "Show how long this chat is", ""),
+    C("doctor", "", "Check that the engine, keys and folders are in order", ""),
+    C("permissions", "", "Show the current mode and what Nexa may do without asking", ""),
+    C("config", "", "Show the main settings and where to change them", ""),
+    C("plugins", "", "List the plugins you have", ""),
+    C("skills", "", "List the skills you have", ""),
+    C("mcp", "", "List the connectors you added", ""),
+    C("add-dir", "", "Show the shared folders and how to add one", ""),
+    C("resume", "", "List your latest chats", ""),
+    C("rename", "new title", "Rename this chat", ""),
+    C("export", "", "Print or share this chat from the chat menu", ""),
+    C("simplify", "what to simplify", "Make code or text shorter and clearer without changing what it does",
+      "COMMAND /simplify. Read the target first. Remove duplication and dead code, shorten wording, keep behaviour identical, then check it still works. Say what changed in a few lines."),
+    C("pr-comments", "pull request", "Read the comments on a pull request and answer them",
+      "COMMAND /pr-comments. Read the pull request and its review comments with the GitHub tools, group them, and propose or make the fix for each. Never push without the person asking."),
     C("help", "", "Show every command", "")
   )
 
