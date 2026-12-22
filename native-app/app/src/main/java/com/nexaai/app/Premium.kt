@@ -75,7 +75,7 @@ fun ActionRow(icon: String, title: String, sub: String = "", danger: Boolean = f
   val p = LocalPal.current
   val c = if (danger) DangerRed else p.text
   Row(Modifier.fillMaxWidth().clip(rsIn(24, 8)).then(if (onClick != null) Modifier.pressable(onClick) else Modifier).padding(horizontal = Sp.m, vertical = Sp.m), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(40.dp).clip(rs(48)).background(p.recess), contentAlignment = Alignment.Center) { Lucide(icon, if (danger) DangerRed else p.text, 20.dp) }
+    Box(Modifier.size(40.dp).clip(rs(48)).background(p.recess), contentAlignment = Alignment.Center) { Lucide(icon, if (danger) DangerRed else (Tone.forIcon(icon) ?: p.text), 20.dp) }
     Spacer(Modifier.width(Sp.m))
     Column(Modifier.weight(1f)) {
       Text(title, color = c, style = Type.body, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

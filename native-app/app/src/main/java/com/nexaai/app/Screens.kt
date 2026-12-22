@@ -450,6 +450,15 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
   LaunchedEffect(c.msgs.size) { stick = true }
   LaunchedEffect(c.msgs.size, total) { if (stick && c.msgs.isNotEmpty()) { list.scrollToItem(c.msgs.size - 1); list.dispatchRawDelta(100000f) } }
 
+  var chatMenu by remember { mutableStateOf(false) }
+  var searching by remember(c.id) { mutableStateOf(false) }
+  var outline by remember(c.id) { mutableStateOf(false) }
+  var sq0 by remember(c.id) { mutableStateOf("") }
+  var sAt by remember(c.id) { mutableIntStateOf(0) }
+  val ctxChat = androidx.compose.ui.platform.LocalContext.current
+  val scope0 = androidx.compose.runtime.rememberCoroutineScope()
+  val hits0 = remember(c.msgs.size, sq0) { ChatTools.find(c, sq0) }
+  LaunchedEffect(sAt, hits0) { if (hits0.isNotEmpty()) { stick = false; list.animateScrollToItem(hits0[sAt.coerceIn(0, hits0.size - 1)]) } }
   if (st.codeChats[c.id] == true) { NexaTerminal(st, c); return }
   Box(Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 760.dp).fillMaxWidth().imePadding().navigationBarsPadding().statusBarsPadding()) {
   Column(Modifier.fillMaxSize()) {
@@ -460,8 +469,20 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         if (c.msgs.isNotEmpty()) WavyTitle(c.title)
         if (st.incognito) Text("Incognito", color = p.muted, fontSize = 13.sp, maxLines = 1)
       }
+      if (c.msgs.isNotEmpty()) Box {
+        RoundBtn("ellipsis") { chatMenu = true }
+        AppMenu(chatMenu, { chatMenu = false }, shape = rs(18), containerColor = p.recess) {
+          MenuRow("search", "Search in chat", false) { chatMenu = false; searching = true }
+          MenuRow("list", "Outline", false) { chatMenu = false; outline = true }
+          MenuRow("printer", "Print", false) { chatMenu = false; ChatTools.print(ctxChat, c) }
+        }
+      }
+      Spacer(Modifier.width(Sp.s))
       RoundBtn("ghost", if (st.incognito) p.accent else p.text) { st.toggleIncognito() }; Spacer(Modifier.width(Sp.l))
     }
+    if (searching && c.msgs.isNotEmpty()) ChatSearchBar(sq0, { sq0 = it; sAt = 0 }, hits0.size, sAt.coerceAtMost((hits0.size - 1).coerceAtLeast(0)),
+      { if (hits0.isNotEmpty()) sAt = (sAt - 1 + hits0.size) % hits0.size }, { if (hits0.isNotEmpty()) sAt = (sAt + 1) % hits0.size }, { searching = false; sq0 = "" })
+    if (outline) ChatOutline(c, { i -> scope0.launch { stick = false; list.animateScrollToItem(i) } }, { outline = false })
     val fmOut = androidx.compose.ui.platform.LocalFocusManager.current
     if (c.msgs.isEmpty()) {
       Column(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }.padding(start = Sp.l, end = Sp.l, bottom = 56.dp), verticalArrangement = Arrangement.Center) {

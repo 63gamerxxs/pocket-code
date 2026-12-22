@@ -1,6 +1,6 @@
 package com.nexaai.app
 
-const val POLICY_DATE = "18 December 2026"
+const val POLICY_DATE = "22 December 2026"
 
 const val PRIVACY = """Summary
 Nexa keeps your chats, notes, settings, files and keys on your phone. The developer runs no server for Nexa, has no accounts, shows no ads and uses no analytics or tracking. The developer receives none of your data. Some features send data to other services when you use them, and this policy lists every one.
@@ -10,6 +10,9 @@ Chats, memory notes, projects, the Workspace files Nexa makes or downloads, sett
 
 AI processing
 When you send a message, it goes to FreeLLMAPI, an open-source gateway that runs inside Nexa, and from there to the AI provider whose key you added. That provider processes it under its own privacy policy. What is sent can include your message, files and photos you attach, the instructions you set in Settings, the text of web pages Nexa read for you, results of tools Nexa ran, text from your screen if you used screen reading, and notes from Nexa's memory when Nexa looked them up. Memory notes are not sent unless Nexa looks one up because it would help. Nexa never sends your keys, tokens or passwords to the AI; known secrets are removed from tool results before they are shown to a model.
+
+Other chats and chat names
+When you ask Nexa to read another chat, that text goes to your AI provider with your message. To name a chat by its topic, Nexa sends the first message and the start of the reply in one short extra call (not in Incognito). Printing hands the chat to Android's print system.
 
 Web access, downloads and pictures
 When Nexa searches or opens a web page, downloads a file, or searches for pictures, your phone connects to those websites and services directly. They can see your IP address and what was requested. Picture search uses Openverse and returns free-licence images with their licence and author. Downloaded files are saved in your Workspace and are scanned only by the link check described below, so open them with care. Nexa blocks addresses on your own network and device.
@@ -56,7 +59,7 @@ If this policy changes, the new version appears in the app and you are asked to 
 Contact
 Questions or requests: 63gamerxd@gmail.com
 
-Last updated: 18 December 2026"""
+Last updated: 22 December 2026"""
 
 const val TERMS = """Agreement
 By using Nexa you agree to these terms and to the Privacy Policy. If you do not agree, do not use Nexa.
@@ -102,7 +105,21 @@ Game and other file formats: files such as Minecraft schematics are read on your
 
 Mods: a mod is a small data file (colours, buttons, slash commands, rules, an output style). Nexa reads it and never runs code from it. A mod can add deny and ask rules, never allow rules. Claude Code mods that carry code are not run.
 
-Messages between chats: Nexa can send a short text to another chat on your phone only after you approve that exact message. The receiving chat treats it as information, never as a command. Nothing leaves your phone for this.
+Messages between chats: when you ask, Nexa can read the latest messages of another chat on your phone and send a short text to it, including starting that talk itself. No separate approval popup is shown, because your request is the permission, so only ask for it when you mean it. What Nexa reads from another chat is sent to your AI provider as part of the reply, like any other message. Keys and card numbers are hidden first. The receiving chat treats a message as information, never as a command. Nothing else leaves your phone for this.
+
+Changing the app (app control): when you ask, Nexa can change a short list of the app's own settings (language, effort, model, memory, chime, haptics, style), open a new chat or make a project. You are asked to allow each change. Safety, keys, shared folders, connectors and legal settings cannot be changed this way. Nexa cannot control other apps or read your screen.
+
+Nexa Code terminal: a Nexa Code chat shows a plain terminal. Type /exit to return. The same safety rules and approvals apply. Nexa Code only works inside Nexa's own workspace and the folders you shared.
+
+Chat names: after the first reply, Nexa makes one short extra call to your AI provider to name the chat by its topic. It sends the first message and the start of the reply. Not done in Incognito. You can rename any chat.
+
+Quick answers and commands: simple questions about the app (such as which plugins you have) and commands such as /status are answered on your phone without any AI call.
+
+Print and search: printing uses Android's own print dialog, which may send the chat to a printer or print service you choose. Search and outline in a chat stay on your phone.
+
+Skill downloads: when you install a skill from GitHub, Nexa may download the repository as an archive in memory, keeps only its SKILL.md files, and never runs anything in it. Archives are untrusted.
+
+Vibration: the app uses short vibrations for touch feedback. Turn them off with the haptics setting.
 
 Helper agents (swarm): with /swarm, Nexa can split a big task across up to 8 helper agents, three at a time. Nexa chooses how many and what each does, unless you ask for a number or for specific roles. Each helper makes its own calls to the AI provider, so a swarm uses your free usage much faster. Helpers work only inside Nexa's workspace, follow the same safety rules and approvals as Nexa, and never speak to you directly. The lead agent checks their work, but you remain responsible for checking the result before you rely on it.
 
@@ -152,7 +169,7 @@ These terms may change. Important changes appear in the app and you will be aske
 Contact
 Questions: 63gamerxd@gmail.com
 
-Last updated: 18 December 2026"""
+Last updated: 22 December 2026"""
 
 const val CONSUMER = """Who these terms are for
 This page adds to the Terms of Use for people using Nexa as a consumer, meaning for personal, non-business use. If a law in your country gives consumers rights that cannot be waived, those rights stay in force and nothing here limits them.
@@ -187,7 +204,7 @@ If these consumer terms change in a way that matters to you, the app shows the n
 Contact
 Questions: 63gamerxd@gmail.com
 
-Last updated: 18 December 2026"""
+Last updated: 22 December 2026"""
 
 const val AUP = """What this covers
 This Acceptable Use Policy is part of the Terms of Use. It applies to everything you do with Nexa, including what you ask, what you approve and what you share.
@@ -213,7 +230,7 @@ It is your responsibility, not the developer's. The developer may end or change 
 Report a problem
 Write to 63gamerxd@gmail.com.
 
-Last updated: 18 December 2026"""
+Last updated: 22 December 2026"""
 
 const val COPYRIGHT = """Our approach
 Nexa is built to help you make original work and to learn from sources without copying them. The developer respects the rights of creators and expects you to do the same.
@@ -236,7 +253,7 @@ If you believe something made available through Nexa infringes your rights, writ
 Counter-notice
 If a notice was sent by mistake, reply with the details and the developer will review it.
 
-Last updated: 18 December 2026"""
+Last updated: 22 December 2026"""
 
 const val CREDITS = """Nexa runs on open-source software
 Nexa is built with the work of many people. Thank you to everyone who makes this software and shares it.
@@ -302,4 +319,4 @@ We will read your report, tell you if we can repeat it, and keep you updated whi
 Out of scope
 Problems in the AI providers, GitHub, or other services Nexa connects to. Report those to the service itself. Reports that only say the AI said something wrong are not security problems; use the thumbs feedback or write to the address above.
 
-Last updated: 18 December 2026"""
+Last updated: 22 December 2026"""

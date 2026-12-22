@@ -83,6 +83,21 @@ object Tone {
   val pink = androidx.compose.ui.graphics.Color(0xFFE56F9E)
   val lime = androidx.compose.ui.graphics.Color(0xFF9BC84B)
   val slate = androidx.compose.ui.graphics.Color(0xFF8D9BB0)
+
+  /** A colour for an icon by what it does: safe is green, risky is red, search and links are blue, and so on. Null keeps the normal text colour. */
+  fun forIcon(icon: String): androidx.compose.ui.graphics.Color? = when (icon) {
+    "trash", "trash-2", "shield-off", "flag" -> red
+    "check", "circle-check", "badge-check", "shield-check", "save" -> green
+    "shield", "lock", "key-round", "eye-off", "eye" -> teal
+    "search", "globe", "compass", "external-link", "cloud", "github", "message-square", "user", "home", "info", "share", "refresh-cw" -> sky
+    "bell", "clock", "gauge", "activity", "star", "bookmark" -> amber
+    "folder", "folder-plus", "file", "file-text", "file-plus", "file-code", "file-archive", "clipboard", "printer", "layers", "table" -> orange
+    "download", "upload", "plus", "play" -> green
+    "palette", "sparkles", "pipette", "droplet", "sun", "moon", "image", "film" -> pink
+    "code", "terminal", "cpu", "blocks", "puzzle", "plug", "zap", "layout-grid", "list" -> lime
+    "mic", "volume-2", "music", "phone", "type", "pencil", "scissors", "copy" -> slate
+    else -> null
+  }
 }
 
 /** Nexa does not use emojis. This removes any that a model sends anyway, and the space they leave. */

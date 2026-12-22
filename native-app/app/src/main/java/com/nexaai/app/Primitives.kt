@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -183,13 +184,14 @@ private fun DialogDim(amount: Float) {
 fun AppDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier, dismissButton: (@Composable () -> Unit)? = null,
   title: (@Composable () -> Unit)? = null, text: (@Composable () -> Unit)? = null) {
   val p = LocalPal.current
-  Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
+  val a = remember { Animatable(0f) }
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
+  LaunchedEffect(Unit) { a.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 260f)) }
+  Dialog({ scope.launch { a.animateTo(0f, tween(160, easing = NxEase)); onDismissRequest() } }, DialogProperties(usePlatformDefaultWidth = false)) {
     DialogDim(if (p.dark) 0.55f else 0.32f)
-    val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { a.animateTo(1f, tween(220, easing = NxEase)) }
     CompositionLocalProvider(LocalContentColor provides p.text) {
       Column(modifier.padding(horizontal = Sp.l).widthIn(max = 420.dp).fillMaxWidth()
-        .graphicsLayer { alpha = a.value; val s = 0.96f + 0.04f * a.value; scaleX = s; scaleY = s }
+        .graphicsLayer { alpha = a.value.coerceIn(0f, 1f); val s = 0.96f + 0.04f * a.value; scaleX = s; scaleY = s }
         .surfaceLook(21, pop = true).padding(Sp.l)) {
         if (title != null) { CompositionLocalProvider(LocalContentColor provides p.text) { ProvideTitle(title) }; Spacer(Modifier.height(Sp.m)) }
         if (text != null) { Box(Modifier.weight(1f, fill = false)) { text() }; Spacer(Modifier.height(Sp.l)) }
@@ -210,14 +212,16 @@ private fun ProvideTitle(content: @Composable () -> Unit) {
 @Composable
 fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
   val p = LocalPal.current
-  Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+  val a = remember { Animatable(0f) }
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
+  val close: () -> Unit = { scope.launch { a.animateTo(0f, tween(200, easing = NxEase)); onDismiss() } }
+  LaunchedEffect(Unit) { a.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 170f)) }
+  Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
     DialogDim(if (p.dark) 0.5f else 0.28f)
-    val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { a.animateTo(1f, tween(280, easing = NxEase)) }
     val shape = RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp)
-    Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }, contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }, contentAlignment = Alignment.BottomCenter) {
       CompositionLocalProvider(LocalContentColor provides p.text) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().graphicsLayer { translationY = (1f - a.value) * 80.dp.toPx(); alpha = a.value }
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().graphicsLayer { translationY = (1f - a.value) * 80.dp.toPx(); alpha = a.value.coerceIn(0f, 1f) }
           .clip(shape).background(p.card).border(1.dp, p.line, shape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
           .navigationBarsPadding().padding(top = Sp.s), content = {
             Box(Modifier.align(Alignment.CenterHorizontally).size(width = 34.dp, height = 3.dp).clip(CircleShape).background(p.line))
@@ -244,14 +248,15 @@ private class MenuPos(val margin: Int) : PopupPositionProvider {
 /** A menu that opens next to the thing that was tapped. Call it inside a Box, like the stock one. Extra look arguments are ignored on purpose: every menu looks the same. */
 @Composable
 fun AppMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, shape: Any? = null, containerColor: Any? = null, content: @Composable ColumnScope.() -> Unit) {
-  if (!expanded) return
+  val a = remember { Animatable(0f) }
+  var show by remember { mutableStateOf(expanded) }
+  LaunchedEffect(expanded) { if (expanded) { show = true; a.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 320f)) } else if (show) { a.animateTo(0f, tween(130, easing = NxEase)); show = false } }
+  if (!show) return
   val p = LocalPal.current
   val margin = with(LocalDensity.current) { 13.dp.roundToPx() }
-  val a = remember { Animatable(0f) }
-  LaunchedEffect(Unit) { a.animateTo(1f, tween(180, easing = NxEase)) }
   Popup(MenuPos(margin), onDismissRequest, PopupProperties(focusable = true)) {
     CompositionLocalProvider(LocalContentColor provides p.text) {
-      Column(modifier.padding(vertical = Sp.xs).graphicsLayer { alpha = a.value; val s = 0.95f + 0.05f * a.value; scaleX = s; scaleY = s }
+      Column(modifier.padding(vertical = Sp.xs).graphicsLayer { alpha = a.value.coerceIn(0f, 1f); val s = 0.92f + 0.08f * a.value; scaleX = s; scaleY = s }
         .widthIn(min = 160.dp, max = 280.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).surfaceLook(21, pop = true).padding(vertical = Sp.xs), content = content)
     }
   }

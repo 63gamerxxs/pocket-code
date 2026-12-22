@@ -36,7 +36,7 @@ val DangerRed = Color(0xFFD94F4F)
 fun MenuRow(icon: String, label: String, danger: Boolean, onClick: () -> Unit) {
   val p = LocalPal.current
   Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs, vertical = 2.dp).widthIn(min = 190.dp).clip(rs(12)).background(if (danger) DangerRed.copy(alpha = 0.18f) else Color.Transparent).pressable(onClick).padding(horizontal = Sp.m, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-    Lucide(icon, if (danger) DangerRed else p.text, 20.dp); Spacer(Modifier.width(Sp.m))
+    Lucide(icon, if (danger) DangerRed else (Tone.forIcon(icon) ?: p.text), 20.dp); Spacer(Modifier.width(Sp.m))
     Text(label, color = if (danger) DangerRed else p.text, fontSize = 15.sp, fontWeight = if (danger) FontWeight.Medium else FontWeight.Normal)
   }
 }
