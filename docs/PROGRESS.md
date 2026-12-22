@@ -306,3 +306,12 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - C: chat_read and chat_send without popup; shared-folder rule in prompt; always answer in chosen language; topic chat titles; Answers.kt instant local answers; app_control tool (approval each change); extra commands (status, model, context, doctor, permissions, config, plugins, skills, mcp, add-dir, resume, rename, export, simplify, pr-comments).
 - Not possible: screen or other-app control (needs AccessibilityService, excluded on purpose).
 - Next: D (print, outline, search in chat, legal update, colour theory skill, animations, icon colours, test leftovers).
+
+## Batch 22 (D) - compile verified only, never run on a device
+- Chat menu (ellipsis in header): search in chat (count, prev/next), outline sheet (tap to jump), print (Android print dialog, PDF).
+- Legal: all texts dated 22 December 2026, POLICY_VERSION 2026-12-22 (users re-accept). New clauses: cross-chat read/send, app control, terminal, chat names, quick answers, print, skill zips, vibration. Still needs a Philippines-qualified lawyer.
+- Built-in skills: nexa-color (colour theory and science), nexa-svg, nexa-design (research first).
+- Animations: iOS-like springs on sheets, dialogs, menus; exit animations (menus on any close, sheets and dialogs on tap outside or back).
+- Icons coloured by purpose (Tone.forIcon) in ActionRow and MenuRow.
+- Inputs: tap anywhere in field focuses, placeholder single line with ellipsis. Chat title ellipsis.
+- No testing leftovers found except Self-check (real diagnostic, kept).
