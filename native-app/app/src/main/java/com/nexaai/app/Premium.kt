@@ -153,9 +153,9 @@ fun Modifier.fadeInLtr(key: Any, enabled: Boolean = true, durMs: Int = 750): Mod
 fun WavyTitle(text: String) {
   val p = LocalPal.current
   val full = text.trim()
-  val shown = if (full.length > 30) full.take(29).trimEnd() + "\u2026" else full
+  val shown = if (full.length > 60) full.take(59).trimEnd() + "\u2026" else full
   // The same Text is shown before, during and after the animation, so nothing flicks back when it ends.
-  Text(shown, color = p.text, style = Type.title, maxLines = 1, softWrap = false, modifier = Modifier.fadeInLtr(full))
+  Text(shown, color = p.text, style = Type.title, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fadeInLtr(full))
 }
 
 

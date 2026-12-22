@@ -26,6 +26,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -113,9 +114,10 @@ fun AppTextField(
   val shape = RoundedCornerShape(24.dp)
   Column(modifier) {
     if (label != null) Text(label, color = p.muted, style = Type.caption, modifier = Modifier.padding(start = 2.dp, bottom = Sp.xs))
-    Box(Modifier.fillMaxWidth().heightIn(min = maxOf(minHeight, 48.dp)).clip(shape).background(p.recess).padding(horizontal = Sp.l, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
-      if (value.isEmpty() && placeholder != null) Text(placeholder, color = p.muted.copy(alpha = 0.7f), style = textStyle)
-      BasicTextField(value, onValueChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = singleLine, interactionSource = src,
+    val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+    Box(Modifier.fillMaxWidth().heightIn(min = maxOf(minHeight, 48.dp)).clip(shape).background(p.recess).then(if (enabled) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { try { fr.requestFocus() } catch (_: Exception) { } } else Modifier).padding(horizontal = Sp.l, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+      if (value.isEmpty() && placeholder != null) Text(placeholder, color = p.muted.copy(alpha = 0.7f), style = textStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      BasicTextField(value, onValueChange, Modifier.fillMaxWidth().focusRequester(fr), enabled = enabled, singleLine = singleLine, interactionSource = src,
         textStyle = textStyle.copy(color = p.text), cursorBrush = SolidColor(p.accent),
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions)
