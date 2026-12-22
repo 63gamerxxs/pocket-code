@@ -299,3 +299,10 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Applied at the root: every `pressable` (125 uses) now scales and ticks; buttons, icon buttons, text buttons and Pill scale as a whole; toggle thumb stretches while held; send and destructive confirm give haptics; Discover cards, skill cards, chat and project rows stagger in.
 - Only the principles and numbers were used; no SwiftUI code was copied (the repo's SKILL.md was read in part, the rest was cut off).
 - Compile check only. Not felt on a device.
+
+## Batch 21 (A, B, C) - compile verified only, never run on a device
+- A: floating composer, Market categories sheet, settings cleanup, chat row highlight.
+- B: Nexa Code as a real terminal (ASCII banner, sky blue symbols, tap to type, /exit), no emojis.
+- C: chat_read and chat_send without popup; shared-folder rule in prompt; always answer in chosen language; topic chat titles; Answers.kt instant local answers; app_control tool (approval each change); extra commands (status, model, context, doctor, permissions, config, plugins, skills, mcp, add-dir, resume, rename, export, simplify, pr-comments).
+- Not possible: screen or other-app control (needs AccessibilityService, excluded on purpose).
+- Next: D (print, outline, search in chat, legal update, colour theory skill, animations, icon colours, test leftovers).
