@@ -315,3 +315,10 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Icons coloured by purpose (Tone.forIcon) in ActionRow and MenuRow.
 - Inputs: tap anywhere in field focuses, placeholder single line with ellipsis. Chat title ellipsis.
 - No testing leftovers found except Self-check (real diagnostic, kept).
+
+## Batch 23 - Screen control (AccessibilityService), compile verified only
+- Reverses the earlier "no AccessibilityService" decision at the owner's explicit request. Opt-in: off until turned on in Android accessibility settings, with a disclosure dialog (Settings, Extend Nexa, Screen control).
+- Screen.kt: tool `screen` (status, open_app, read, tap, type, scroll, back, home, wait). Per-task approval, extra approval for send/pay/delete-type presses, 80-step cap, blocked apps (own app, system settings, systemui, installer, permission controller, banking/payment/wallet/password words), password fields never read or typed, secrets not typed, not offered in scheduled tasks.
+- Play Store risk: accessibility apps need Google review and a declaration; may be rejected. Sideload is fine.
+- Android may block opening apps from the background; tool says so.
+- Legal updated (23 December 2026, POLICY_VERSION 2026-12-23).

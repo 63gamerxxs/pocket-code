@@ -1,4 +1,5 @@
 <resources>
+  <string name="screen_service_desc">Lets Nexa open apps, read what is on the screen, tap and type, but only when you ask it to in a chat and allow it. It never touches banking, password, payment or system settings apps. Turn it off here at any time.</string>
   <string name="a11y_desc">Lets Nexa read the text on your screen when you open the floating assistant and ask it for help. Nothing is read in the background.</string>
   <string name="widget_desc">Open a new Nexa chat</string>
 </resources>

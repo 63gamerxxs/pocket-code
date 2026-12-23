@@ -831,7 +831,7 @@ class AppState(val store: Store, private val app: Context) {
       val fl = Folders.load(store)
       if (fl.isNotEmpty()) sb.append("\n\nShared phone folders: ").append(fl.joinToString { "\"" + it.name + "\"" }).append(". When the person names one of these, or says their phone files, save there with folders_write, never with files_write, which only fills the private workspace. To move a workspace file, read it with files_read first, then pass its whole text to folders_write. Use folders_list and folders_read to look inside. Use the workspace only when they ask for it.")
     } catch (_: Exception) { }
-    sb.append("\n\nOther chats and the app: only when the person asks, you may read another chat (chat_read), message it (chat_send, you may start the talk) or change the app with app_control (a few settings, a new chat, a new project). Each app change asks the person first. You cannot control other apps or the screen; say so plainly if asked, and offer a way that works, such as the share sheet or opening the app for them.")
+    sb.append("\n\nOther chats and the app: only when the person asks, you may read another chat (chat_read), message it (chat_send, you may start the talk) or change the app with app_control (a few settings, a new chat, a new project). Each app change asks the person first. Screen control (the screen tool) exists only when the person turned it on in Settings. If it is not available and they want it, say it is off and tell them to turn it on in Settings, Extend Nexa, Screen control. Prefer other tools when they can do the job, and read the screen after every step.")
     sb.append("\n\nWhen you design something (a page, app screen, poster, logo, slide), first search the web for what that kind of design usually looks like and note two or three ideas from real examples, then design it your own way. Use colour with care: a limited palette, one accent, enough contrast for reading, colour that fits the purpose.")
     sb.append(Styles.prompt(store)).append(Peers.render(current.id))
     goals[current.id]?.let { sb.append("\n\nA completion condition is set for this chat: ").append(it.cond).append(". A separate checker reads your work after each turn. Keep working until the condition is clearly met, then say how each part of it is met.") }
@@ -1046,6 +1046,23 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   /** Lists chats or sends one approved message to another chat. */
+  private val screenOk = HashSet<Int>()
+  private suspend fun askAllow(q: String): Boolean {
+    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(q, listOf("Allow", "Don't allow"), false, d); try { d.await() } finally { choice = null } }
+    return r != null && r.startsWith("Allow")
+  }
+  /** One screen step. The first step of a task asks the person once. Risky presses ask again. */
+  private suspend fun screenCall(rn: Run, a: JSONObject): String {
+    if (nobodyHere()) return "Nobody is here. Screen control is off in scheduled runs."
+    val key = System.identityHashCode(rn)
+    if (a.optString("action") != "status" && key !in screenOk) {
+      if (ScreenService.inst == null) return "Screen control is off. Tell the person to turn it on in Settings, Extend Nexa, Screen control."
+      if (!askAllow("Nexa wants to control your screen for this task: open apps, read what is shown, tap and type. It never uses banking, payment, password or system settings apps, and it asks before sending, paying or deleting. Press Stop at any time.")) return "The person did not allow screen control."
+      screenOk.add(key)
+    }
+    return Screen.run(a, { q -> askAllow(q) }, key)
+  }
+
   private suspend fun appControl(rn: Run, a: JSONObject): String {
     val act = a.optString("action")
     if (act == "get") return AppControl.current(this) + "\nYou may change: " + AppControl.keys.joinToString()
@@ -1236,6 +1253,7 @@ class AppState(val store: Store, private val app: Context) {
       if (!unat) Folders.defs(store).forEach { tools.put(it) }
       if (!unat) Peers.defs().forEach { tools.put(it) }
       if (!unat) AppControl.defs().forEach { tools.put(it) }
+      if (!unat && ScreenService.inst != null) Screen.defs().forEach { tools.put(it) }
     }
     rn.job = scope.launch(if (unat) Unattended() else kotlin.coroutines.EmptyCoroutineContext) {
       val sb = StringBuilder()
@@ -1351,6 +1369,13 @@ class AppState(val store: Store, private val app: Context) {
                 else -> if (!memOn || incognito) "Memory is off, nothing saved." else { val n = MemoryTools.add(memory, args.optString("note")); if (n == null) "Nothing to save." else { saveMemory(n); "Saved." } }
               }
               rn.trace[ti] = Step("tool", Work.describe(call.name, args), (args.toString().take(400) + "\n\n" + result).take(1500), "ok"); syncTrace(rn)
+            }
+            else if (call.name in Screen.names) {
+              val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
+              val desc = Screen.describe(args)
+              rn.activity = desc; val ti = rn.trace.size; rn.trace.add(Step("tool", desc, "", "run")); syncTrace(rn)
+              result = try { screenCall(rn, args) } catch (e: CancellationException) { throw e } catch (e: Exception) { "Failed: ${e.message}" }
+              rn.trace[ti] = Step("tool", desc, result.take(1200), if (result.startsWith("Failed")) "err" else "ok"); syncTrace(rn)
             }
             else if (call.name in AppControl.names) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }

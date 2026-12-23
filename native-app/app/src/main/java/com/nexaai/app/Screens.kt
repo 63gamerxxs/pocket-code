@@ -714,6 +714,20 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
   var name by remember { mutableStateOf(st.store.name) }
   var doc by remember { mutableStateOf<String?>(null) }
   var tab by remember { mutableStateOf(if (initialTab == 0) -1 else initialTab) }
+  var screenDlg by remember { mutableStateOf(false) }
+  val ctxScr = androidx.compose.ui.platform.LocalContext.current
+  if (screenDlg) {
+    val on = ScreenService.inst != null
+    AppDialog({ screenDlg = false },
+      confirmButton = { AppTextButton({ screenDlg = false; try { ctxScr.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }) { Text(if (on) "Open settings to turn off" else "I understand, open settings", color = LocalPal.current.text) } },
+      dismissButton = { AppTextButton({ screenDlg = false }) { Text("Cancel", color = LocalPal.current.muted) } },
+      title = { Text("Screen control") },
+      text = { Text((if (on) "It is on now.\n\n" else "It is off now.\n\n") +
+        "What it does: when you ask in a chat and allow it, Nexa can open apps, read the text on the screen, tap, type and scroll, like a person using the phone.\n\n" +
+        "What it reads: the text on the screen of the app it is working in, only during a task you allowed. That text is sent to your AI provider so Nexa can decide the next step. Password fields are never read or typed into.\n\n" +
+        "What it never does: use banking, payment, wallet, password or system settings apps, or press Nexa's own buttons. It asks again before sending, paying, posting or deleting. Press Stop in the chat to end a task.\n\n" +
+        "It works only while the phone is on and unlocked. To turn it on, find Nexa screen control in Android's accessibility settings and switch it on. Switch it off there at any time.", color = LocalPal.current.muted, style = Type.body) })
+  }
   fun save() { st.store.providers = ps; if (name != st.store.name) st.saveName(name) { why -> if (why != null) st.notice = why } }
   val pageTitle = mapOf(0 to "Appearance", 1 to "Models", 2 to "Memory", 3 to "Profile", 4 to "Usage", 5 to "Nexa", 6 to "Extensions", 7 to "Notifications", 8 to "Legal and policies", 9 to "Privacy and choices", 10 to "Self-check")
   androidx.activity.compose.BackHandler(enabled = tab != -1) { save(); tab = -1 }
@@ -843,6 +857,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
           ActionRow("compass", "Discover", "Find connectors, skills and plugins") { openWin(5) }
           ActionRow("mic", "Use Nexa as your assistant", "Hold the home button to open Nexa over any app") { st.assistDialog = true }
           ActionRow("puzzle", "Skills & plugins", "Installed connectors, skills and plugins") { openWin(3) }
+          ActionRow("phone", "Screen control", "Let Nexa operate apps when you ask. Off until you turn it on.") { screenDlg = true }
         }
         SectionTitle("Accounts and safety")
         GroupCard {
