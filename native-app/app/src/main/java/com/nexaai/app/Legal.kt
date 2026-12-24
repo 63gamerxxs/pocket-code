@@ -176,7 +176,7 @@ Skill downloads: when you install a skill from GitHub, Nexa may download the rep
 
 Vibration: the app uses short vibrations for touch feedback. Turn them off with the haptics setting.
 
-Helper agents (swarm): with /swarm, Nexa can split a big task across up to 8 helper agents, three at a time. Nexa chooses how many and what each does, unless you ask for a number or for specific roles. Each helper makes its own calls to the AI provider, so a swarm uses your free usage much faster. Helpers work only inside Nexa's workspace, follow the same safety rules and approvals as Nexa, and never speak to you directly. The lead agent checks their work, but you remain responsible for checking the result before you rely on it.
+Helper agents (swarm): with /swarm, Nexa can split a big task across up to 300 helper agents. Nexa warns you and asks first when a swarm has more than 24 helpers. Nexa chooses how many and what each does, unless you ask for a number or for specific roles. Each helper makes its own calls to the AI provider, so a swarm uses your free usage much faster. Helpers work only inside Nexa's workspace, follow the same safety rules and approvals as Nexa, and never speak to you directly. The lead agent checks their work, but you remain responsible for checking the result before you rely on it.
 
 Goals: when you set a goal with /goal, Nexa makes one extra short call to the AI provider after each turn to check if the goal is met. It stops after 6 turns or when you press Stop.
 

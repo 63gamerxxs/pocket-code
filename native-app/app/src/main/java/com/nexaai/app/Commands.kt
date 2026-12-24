@@ -20,7 +20,7 @@ object Cmds {
     C("learn", "a correction or preference", "Teach Nexa something so it remembers it next time",
       "COMMAND /learn. Turn what the user said (or, if they said nothing, the corrections and preferences they gave earlier in this chat) into short durable rules. Save each with memory_save, then list what you saved in one short line each."),
     C("swarm", "the big task", "Split a big task across several AI agents that work at the same time",
-      "COMMAND /swarm. You are the orchestrator of a swarm. Break the task into up to 8 parts with exact deliverables. Decide the number of helpers and their roles yourself, unless the person said how many helpers they want or what each should do: then follow that exactly (8 is the most). Give independent parts phase 1, assembly phase 2, review phase 3. Call run_agents once with those parts (a role, a clear task and a phase for each, and any shared context). Then read every result against the goal, fix or re-delegate weak parts, combine the results into one finished answer or file, resolve any conflicts and check the whole."),
+      "COMMAND /swarm. You are the orchestrator of a swarm. Break the task into parts with exact deliverables (up to 300; use as many as the work really has independent pieces; the app warns the person above 24). Decide the number of helpers and their roles yourself, unless the person said how many helpers they want or what each should do: then follow that exactly (300 is the most). Give independent parts phase 1, assembly phase 2, review phase 3. Call run_agents once with those parts (a role, a clear task and a phase for each, and any shared context). Then read every result against the goal, fix or re-delegate weak parts, combine the results into one finished answer or file, resolve any conflicts and check the whole."),
     C("grill-me", "what you are building", "Nexa asks one question at a time until it fully understands what you want",
       "COMMAND /grill-me. Interview the user to understand exactly what they need. Ask ONE question at a time with ask_user, offering 2 to 4 likely answers. Base each next question on the last answer. Ask 4 to 7 questions, then write a short requirements summary and ask if you should start. Do not build before that."),
     C("automation", "the routine to automate", "Turn a repeated task into your own one-tap command",
@@ -70,6 +70,7 @@ object Cmds {
       "COMMAND /simplify. Read the target first. Remove duplication and dead code, shorten wording, keep behaviour identical, then check it still works. Say what changed in a few lines."),
     C("pr-comments", "pull request", "Read the comments on a pull request and answer them",
       "COMMAND /pr-comments. Read the pull request and its review comments with the GitHub tools, group them, and propose or make the fix for each. Never push without the person asking."),
+    C("exit", "", "Leave Nexa Code and go back to the normal chat", ""),
     C("help", "", "Show every command", "")
   )
 

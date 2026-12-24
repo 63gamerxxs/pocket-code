@@ -48,6 +48,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
@@ -334,7 +335,7 @@ fun Home(st: AppState) {
           Seg("All", first = true) { val all = shown.map { it.id } + st.chats.filter { st.projectOf(it) != null }.map { it.id }; if (picked.size >= all.distinct().size && pickedP.size >= st.projects.size) { picked.clear(); pickedP.clear() } else { picked.clear(); picked.addAll(all.distinct()); pickedP.clear(); pickedP.addAll(st.projects.map { it.id }) } }
           Seg("Cancel") { selecting = false; picked.clear(); pickedP.clear() }
           Seg("Delete" + if (picked.isEmpty() && pickedP.isEmpty()) "" else " (" + (picked.size + pickedP.size) + ")", tone = DangerRed, strong = picked.isNotEmpty() || pickedP.isNotEmpty()) {
-            if (picked.isNotEmpty() || pickedP.isNotEmpty()) { val ids = picked.toList(); val pids = pickedP.toList(); st.confirm("Delete selected?", "" + ids.size + " chat(s) and " + pids.size + " project(s) are removed. Chats inside a project stay.", "Delete") { st.deleteMany(ids); st.projects.filter { it.id in pids }.forEach { st.deleteProject(it) } }; selecting = false; picked.clear(); pickedP.clear() }
+            if (picked.isNotEmpty() || pickedP.isNotEmpty()) { val ids = picked.toList(); val pids = pickedP.toList(); st.confirm("Delete selected?", "" + ids.size + " chat(s) and " + pids.size + " project(s) are removed. Chats inside a project stay.", "Delete") { st.deleteMany(ids); st.projects.filter { it.id in pids }.forEach { st.deleteProject(it) }; selecting = false; picked.clear(); pickedP.clear() } }
           }
         } }
         Spacer(Modifier.height(Sp.s))
@@ -473,7 +474,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         RoundBtn("ellipsis") { chatMenu = true }
         AppMenu(chatMenu, { chatMenu = false }, shape = rs(18), containerColor = p.recess) {
           MenuRow("search", "Search in chat", false) { chatMenu = false; searching = true }
-          MenuRow("list", "Outline", false) { chatMenu = false; outline = true }
+          MenuRow("list", "Message history", false) { chatMenu = false; outline = true }
           MenuRow("printer", "Print", false) { chatMenu = false; ChatTools.print(ctxChat, c) }
         }
       }
@@ -551,21 +552,25 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
     val quickFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(st.quickSeq) { if (st.quickSeq > 0) { kotlinx.coroutines.delay(350); try { quickFocus.requestFocus() } catch (_: Exception) {} } }
-    val expanded = focused
+    val expanded = focused || text.isNotEmpty()
     androidx.activity.compose.BackHandler(enabled = focused) { focusMgr.clearFocus() }
     // The box goes back to its small size when the keyboard closes.
     val imeBottom = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
     var imeSeen by remember { mutableStateOf(false) }
     LaunchedEffect(imeBottom > 0) { if (imeBottom > 0) imeSeen = true else if (imeSeen) { imeSeen = false; focusMgr.clearFocus() } }
-    val startPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 12.dp else 52.dp, spring(1f, 420f), label = "sp")
-    val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 12.dp else 104.dp, spring(1f, 420f), label = "ep")
+    val startPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 0.dp else 52.dp, spring(1f, 420f), label = "sp")
+    val endPad by androidx.compose.animation.core.animateDpAsState(if (expanded) 0.dp else 104.dp, spring(1f, 420f), label = "ep")
     val rowGap by androidx.compose.animation.core.animateDpAsState(if (expanded) 60.dp else 0.dp, spring(1f, 420f), label = "rg")
+    val topPad by androidx.compose.animation.core.animateDpAsState(if (expanded && text.isNotEmpty()) 22.dp else 12.dp, spring(1f, 420f), label = "tp")
+    var fieldLines by remember { mutableIntStateOf(1) }
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).then(if (p.dark) Modifier else Modifier.shadow(8.dp, androidx.compose.foundation.shape.RoundedCornerShape(30.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f))).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad.coerceAtLeast(0.dp), end = endPad.coerceAtLeast(0.dp), top = 12.dp, bottom = 12.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad.coerceAtLeast(0.dp), end = endPad.coerceAtLeast(0.dp), top = topPad.coerceAtLeast(0.dp), bottom = 12.dp)
+          .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+          .drawWithContent { drawContent(); if (fieldLines > 6) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Black, startY = 0f, endY = 28.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 28.dp.toPx()), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) }, contentAlignment = if (expanded) Alignment.TopStart else Alignment.CenterStart) {
           if (text.isEmpty()) Text(if (st.quota != null) "Usage limit reached" else if (st.codeChats[c.id] == true) "Type a task, or / for commands" else "Message", color = p.muted, fontSize = 16.sp, lineHeight = 24.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = Sp.s))
-          BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = Sp.s).focusRequester(quickFocus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6,
+          BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = Sp.s).focusRequester(quickFocus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6, visualTransformation = CmdHi.transform(Tone.sky), onTextLayout = { fieldLines = it.lineCount },
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
         }
         Spacer(Modifier.height(rowGap.coerceAtLeast(0.dp)))
@@ -594,7 +599,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
           Box {
             Row(Modifier.padding(start = Sp.s).height(44.dp).clip(rs(40)).background(btnBg).pressable { effMenu = true }.padding(horizontal = Sp.l), verticalAlignment = Alignment.CenterVertically) {
               Text(st.model.substringAfterLast('/').take(16).ifBlank { "auto" }.replaceFirstChar { it.uppercase() }, color = p.text, fontSize = 14.sp, maxLines = 1)
-              Text("  " + st.effort.replaceFirstChar { it.uppercase() }, color = p.muted, fontSize = 14.sp, maxLines = 1)
+              if (!st.model.substringAfterLast('/').ifBlank { "auto" }.equals(st.effort, true)) Text("  " + st.effort.replaceFirstChar { it.uppercase() }, color = p.muted, fontSize = 14.sp, maxLines = 1)
             }
             AppMenu(effMenu, { effMenu = false }, shape = rs(20), containerColor = p.card) {
               listOf("auto", "low", "medium", "high").forEach { e -> AppMenuItem({ Text(e.replaceFirstChar { it.uppercase() }, color = if (st.effort == e) p.accent else p.text) }, { st.pickEffort(e); effMenu = false }) }
@@ -673,7 +678,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
       }
       var umenu by remember { mutableStateOf(false) }
       if (body.isNotEmpty()) Box { Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.card).border(1.dp, p.line, shape).pressableLong({ umenu = true }) { }.padding(horizontal = Sp.l, vertical = Sp.m)) {
-        Text(body, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(remember(body) { CmdHi.annotate(body, Tone.sky) }, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = Sp.s))
       }
         AppMenu(umenu, { umenu = false }, shape = rs(18), containerColor = p.recess) {
@@ -1511,21 +1516,28 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
     .drawBehind { if (hold.value > 0f) drawRect(fillTone.copy(alpha = 0.12f * hold.value)) }
     .pointerInput(selecting, c.id) { detectTapGestures(onPress = { if (!selecting) { pressing = true; tryAwaitRelease(); pressing = false } }, onTap = { if (selecting) onToggle() else onOpen() }) }
     .padding(start = Sp.m + indent.dp, top = Sp.xs, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
-    if (selecting) Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-      if (selected) Box(Modifier.size(20.dp).clip(rs(6)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 14.dp) } else Lucide("square", p.muted, 20.dp)
+    androidx.compose.animation.AnimatedVisibility(selecting,
+      enter = androidx.compose.animation.fadeIn(tween(260, easing = NxEase)) + androidx.compose.animation.slideInHorizontally(tween(300, easing = NxEase)) { -it } + androidx.compose.animation.expandHorizontally(tween(300, easing = NxEase), expandFrom = Alignment.Start),
+      exit = androidx.compose.animation.fadeOut(tween(220, easing = NxEase)) + androidx.compose.animation.slideOutHorizontally(tween(260, easing = NxEase)) { -it } + androidx.compose.animation.shrinkHorizontally(tween(260, easing = NxEase), shrinkTowards = Alignment.Start)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(20.dp).clip(rs(6)).background(if (selected) p.accent else p.muted.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) { if (selected) Lucide("check", p.onAccent, 14.dp) }
+        Spacer(Modifier.width(Sp.m))
+      }
     }
-    else if (st.runs[c.id]?.busy == true) AppSpinner(Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
-    else when (st.doneMark[c.id]) {
-      "file" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 13.dp) }
-      "reply" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) { Lucide("check", p.accent, 13.dp) }
-      else -> Unit
+    if (!selecting) {
+      if (st.runs[c.id]?.busy == true) AppSpinner(Modifier.size(18.dp), color = p.accent, strokeWidth = 2.dp)
+      else when (st.doneMark[c.id]) {
+        "file" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent), contentAlignment = Alignment.Center) { Lucide("check", p.onAccent, 13.dp) }
+        "reply" -> Box(Modifier.size(20.dp).clip(rs(20)).background(p.accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) { Lucide("check", p.accent, 13.dp) }
+        else -> Unit
+      }
+      if (st.runs[c.id]?.busy == true || st.doneMark[c.id] != null) Spacer(Modifier.width(Sp.m))
     }
-    if (selecting || st.runs[c.id]?.busy == true || st.doneMark[c.id] != null) Spacer(Modifier.width(Sp.m))
     Column(Modifier.weight(1f)) {
       Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
       st.projectOf(c)?.let { if (indent == 0) Text(it.name, color = p.muted, fontSize = 12.sp, maxLines = 1) }
     }
-    if (selecting) Spacer(Modifier.size(48.dp))
+    androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.expandHorizontally(tween(280, easing = NxEase)), exit = androidx.compose.animation.shrinkHorizontally(tween(240, easing = NxEase))) { Spacer(Modifier.size(48.dp)) }
     if (!selecting) Box {
       AppIconButton({ menu = true }) { Lucide("ellipsis", p.muted, 20.dp) }
       AppMenu(menu, { menu = false }, shape = rs(18), containerColor = p.recess) {

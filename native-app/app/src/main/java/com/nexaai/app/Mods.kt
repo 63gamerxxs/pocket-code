@@ -316,7 +316,7 @@ fun NexaTerminal(st: AppState, c: Chat) {
     val x = input.trim(); if (x.isEmpty()) return
     input = ""
     when {
-      x == "/exit" -> { st.codeChats[c.id] = false; st.notice = "Back to the normal chat" }
+      x.equals("/exit", true) || x.equals("exit", true) -> { st.codeChats[c.id] = false; st.notice = "Back to the normal chat" }
       x == "/stop" -> st.stop()
       st.limited() -> { st.quotaHidden = false; st.notice = "Usage limit reached. It resets later." }
       st.busy && !st.busyHere -> st.notice = "Nexa is still working in another chat"
@@ -324,7 +324,7 @@ fun NexaTerminal(st: AppState, c: Chat) {
     }
   }
   Box(Modifier.fillMaxSize().background(bg)) {
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
+    androidx.compose.foundation.text.selection.SelectionContainer { androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
       .pointerInput(Unit) { detectTapGestures { focus.requestFocus(); kb?.show() } },
       state = state, contentPadding = PaddingValues(horizontal = Sp.l, vertical = Sp.m), verticalArrangement = Arrangement.spacedBy(Sp.m)) {
       item(key = "head") {
@@ -342,7 +342,7 @@ fun NexaTerminal(st: AppState, c: Chat) {
         val last = i == n - 1
         if (m.role == "user") {
           val body = m.text.replace(Regex("\\[\\[img:.+?]]"), "").replace(Regex("(?s)\n*File: [^\n]+\n```\n.*?\n```"), "").trim()
-          Row { Text(t.prompt + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh, fontWeight = FontWeight.Bold); Text(body, color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh) }
+          Row { Text(t.prompt + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh, fontWeight = FontWeight.Bold); Text(CmdHi.annotate(body, acc), color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh) }
         } else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           m.trace.filter { it.kind != "links" }.forEach { s ->
             val run = s.state == "run" && busy && last
@@ -363,7 +363,7 @@ fun NexaTerminal(st: AppState, c: Chat) {
             if (input.isEmpty()) Text(if (st.limited()) "usage limit reached" else if (busy) "working, type /stop to stop" else "tap here to type", color = dim.copy(alpha = 0.6f), fontFamily = mono, fontSize = fs, lineHeight = lh, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             androidx.compose.foundation.text.BasicTextField(input, { input = it }, Modifier.fillMaxWidth().focusRequester(focus),
               textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh),
-              cursorBrush = androidx.compose.ui.graphics.SolidColor(acc),
+              cursorBrush = androidx.compose.ui.graphics.SolidColor(acc), visualTransformation = CmdHi.transform(acc),
               keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None),
               keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { go() }))
           }
@@ -371,7 +371,7 @@ fun NexaTerminal(st: AppState, c: Chat) {
       }
       if (input.startsWith("/") && !input.contains(' ')) item(key = "sug") {
         val q = input.drop(1)
-        val all = listOf("exit" to "Leave Nexa Code and go back to the normal chat", "stop" to "Stop what Nexa is doing") + Cmds.every().map { it.name to it.desc }
+        val all = listOf("exit" to "Leave Nexa Code and go back to the normal chat", "stop" to "Stop what Nexa is doing") + Cmds.every().map { it.name to it.desc }.filter { it.first != "exit" && it.first != "stop" }
         Column {
           all.filter { it.first.startsWith(q, true) }.take(6).forEach { (nm, d) ->
             Row(Modifier.pressable { input = "/$nm " }.padding(vertical = 3.dp)) {
@@ -381,6 +381,6 @@ fun NexaTerminal(st: AppState, c: Chat) {
           }
         }
       }
-    }
+    } }
   }
 }

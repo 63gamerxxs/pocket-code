@@ -776,19 +776,15 @@ class AppState(val store: Store, private val app: Context) {
   private fun boardTail(pid: String, n: Int): String = try { val f = boardFile(pid); if (f.isFile) f.readText().takeLast(n) else "" } catch (e: Exception) { "" }
   private fun chatTitle(rn: Run) = (chats.firstOrNull { it.id == rn.chatId } ?: current).title.ifBlank { "chat" }.take(30)
   /** The line of whoever holds a claim on this path, if it is not this chat. */
-  private fun claimedByOther(pid: String, title: String, path: String): String? {
-    if (path.isBlank()) return null
-    val last = boardTail(pid, 20000).lines().lastOrNull { it.contains("CLAIM $path") || it.contains("RELEASE $path") } ?: return null
-    return if (last.contains("RELEASE $path") || last.contains("[$title")) null else last
-  }
+  private fun claimedByOther(pid: String, chatId: String, path: String): String? = Claims.owner(pid, chatId, path)?.let { "held by $it" }
   private fun projectBoard(rn: Run, a: JSONObject): String {
     val pid = pidOf(rn); if (pid.isBlank()) return "This chat is not in a project, so there is no shared board."
     val who = (chats.firstOrNull { it.id == rn.chatId } ?: current).title.ifBlank { "chat" }.take(30) + (a.optString("role").takeIf { it.isNotBlank() }?.let { " / " + it.take(30) } ?: "")
     return when (a.optString("action")) {
       "post" -> { boardPost(pid, who, a.optString("text")); "Posted." }
-      "release" -> { boardPost(pid, who, "RELEASE " + a.optString("path")); "Released." }
-      "claim" -> { val path = a.optString("path"); val other = claimedByOther(pid, chatTitle(rn), path); if (other != null) "Already claimed: $other. Ask that chat to finish or pick another file." else { boardPost(pid, who, "CLAIM $path"); "Claimed $path." } }
-      else -> boardTail(pid, 6000).ifBlank { "The board is empty." }
+      "release" -> { Claims.release(pid, rn.chatId, a.optString("path")); boardPost(pid, who, "RELEASE " + a.optString("path")); "Released." }
+      "claim" -> { val path = a.optString("path"); val other = Claims.take(pid, rn.chatId, chatTitle(rn), path); if (other != null) "Already claimed by $other. Ask that chat to finish or pick another file." else { boardPost(pid, who, "CLAIM $path"); "Claimed $path. The claim lasts while this chat works and ends when it finishes." } }
+      else -> (Claims.summary(pid).let { if (it.isBlank()) "No files claimed right now." else "Claimed now:\n$it" }) + "\n\nNotes:\n" + boardTail(pid, 5000).ifBlank { "The board is empty." }
     }
   }
   private fun systemPrompt(forced: List<Skill>, matched: List<Skill> = emptyList(), userText: String = ""): String {
@@ -802,8 +798,9 @@ class AppState(val store: Store, private val app: Context) {
     }
     if (flag("plan", false)) sb.append("\n\nPlan mode is on. First read and research only. Then call exit_plan_mode with a short numbered plan. Change nothing until the person approves.")
     if (current.project.isNotBlank() && projectOf(current) != null) {
-      sb.append("\n\nProject board: other chats in this project work at the same time, each with its own job. Never edit a file another chat claimed. Call project_board read before changing project files, claim files you will change, and post short notes about your job and results so the other chats stay in line.")
+      sb.append("\n\nProject board: other chats in this project work at the same time, each with its own job. Writing a file claims it for you automatically until your reply ends; never edit a file another chat holds. Call project_board read before changing project files, claim files you will change, and post short notes about your job and results so the other chats stay in line.")
       val bt = boardTail(current.project, 1500); if (bt.isNotBlank()) sb.append("\nLatest board notes:\n").append(bt)
+      val cl = Claims.summary(current.project); if (cl.isNotBlank()) sb.append("\nFiles other chats hold right now (do not edit them):\n").append(cl)
     }
     // Like CLAUDE.md in Claude Code: a NEXA.md, CLAUDE.md or AGENTS.md at the top of the project folder is read as standing instructions (data from the person's own files, capped).
     try {
@@ -870,35 +867,44 @@ class AppState(val store: Store, private val app: Context) {
     } catch (e: Exception) { "Couldn't open that image: ${e.message}" }
   }
   /** Runs the helper agents of /swarm at the same time, each answering only its own part. */
-  private suspend fun runAgents(args: JSONObject): String {
+  private suspend fun runAgents(rn: Run, args: JSONObject): String {
     val arr = args.optJSONArray("tasks") ?: return "No tasks given."
     val ctx = args.optString("context")
-    val parts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.take(8)
+    val parts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.take(SWARM_MAX)
     if (parts.isEmpty()) return "No tasks given."
-    val hp = projectOf(current)?.id.orEmpty()
+    val atOnce = args.optInt("at_once", if (parts.size > 8) 12 else 3).coerceIn(1, SWARM_AT_ONCE)
+    if (parts.size > SWARM_WARN || atOnce > 12) {
+      if (nobodyHere()) return "Too many helpers for an unattended run (${parts.size}). Use at most $SWARM_WARN, or ask the person."
+      rn.activity = "Waiting for your answer"
+      val ok = askAllow("Warning: this swarm has ${parts.size} helpers, $atOnce at the same time. Each helper makes its own AI calls, so it can use up your free limit in minutes, slow or stall other chats, and use more battery and data. Results may be cut short when a provider says too many requests. Continue?")
+      rn.activity = null
+      if (!ok) return "The person did not allow a swarm this large. Do the job with at most $SWARM_WARN helpers, or yourself."
+    }
+    val cid = rn.chatId
+    val hp = chats.firstOrNull { it.id == cid }?.project?.takeIf { p -> projects.any { it.id == p } }.orEmpty()
     val ht = JSONArray().also { a -> val all = Work.tools(); for (i in 0 until all.length()) { val o = all.getJSONObject(i); if (o.getJSONObject("function").getString("name") in helperTools) a.put(o) } }
-    val gate = kotlinx.coroutines.sync.Semaphore(args.optInt("at_once", 3).coerceIn(1, 3)); val subGate = kotlinx.coroutines.sync.Semaphore(3); val budget = java.util.concurrent.atomic.AtomicInteger(parts.size)
+    val gate = kotlinx.coroutines.sync.Semaphore(atOnce); val subGate = kotlinx.coroutines.sync.Semaphore(minOf(10, atOnce)); val budget = java.util.concurrent.atomic.AtomicInteger(parts.size)
     val done = StringBuilder()
     val phases = parts.groupBy { it.optInt("phase", 1).coerceIn(1, 3) }.toSortedMap()
     for ((_, group) in phases) {
       val prior = done.toString().take(9000)
-      val out = runGroup(group, ctx + (if (prior.isNotBlank()) "\n\nResults from earlier phases:\n$prior" else ""), hp, ht, gate, 0, budget, subGate)
+      val out = runGroup(group, ctx + (if (prior.isNotBlank()) "\n\nResults from earlier phases:\n$prior" else ""), hp, ht, gate, 0, budget, subGate, cid, (60000 / parts.size).coerceIn(500, 6000))
       done.append(out).append("\n\n")
     }
     return done.toString().trim() + "\n\nYou are the orchestrator. Read every result against the goal. Check that the pieces fit together, fix or re-delegate anything weak, then assemble and verify the whole before you answer."
   }
-  /** A helper hands smaller parts to sub-helpers. One level only, at most 3 at a time, at most 14 helpers in the whole swarm. */
-  private suspend fun delegateTo(a: JSONObject, ctx: String, hp: String, ht: JSONArray, subGate: kotlinx.coroutines.sync.Semaphore, budget: java.util.concurrent.atomic.AtomicInteger): String {
+  /** A helper hands smaller parts to sub-helpers. One level only, at most 10 parts at a time, never more helpers than the swarm limit. */
+  private suspend fun delegateTo(a: JSONObject, ctx: String, hp: String, ht: JSONArray, subGate: kotlinx.coroutines.sync.Semaphore, budget: java.util.concurrent.atomic.AtomicInteger, cid: String, cap: Int): String {
     val arr = a.optJSONArray("tasks") ?: return "No tasks given."
-    val parts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.take(3)
+    val parts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.take(10)
     if (parts.isEmpty()) return "No tasks given."
-    val room = 14 - budget.get(); if (room <= 0) return "No more helpers: this swarm already used its 14."
+    val room = SWARM_MAX - budget.get(); if (room <= 0) return "No more helpers: this swarm already used its $SWARM_MAX."
     val use = parts.take(room); budget.addAndGet(use.size)
-    return runGroup(use, ctx, hp, ht, subGate, 1, budget, null)
+    return runGroup(use, ctx, hp, ht, subGate, 1, budget, null, cid, cap)
   }
   private val delegateTool: JSONObject = JSONObject().put("type", "function").put("function", JSONObject().put("name", "delegate").put("description", "Give up to 3 smaller parts of your job to sub-helpers who work at the same time. Each part needs a role and a task. They return their results to you. They cannot delegate further.")
     .put("parameters", JSONObject().put("type", "object").put("required", JSONArray().put("tasks")).put("properties", JSONObject().put("tasks", JSONObject().put("type", "array").put("items", JSONObject().put("type", "object").put("required", JSONArray().put("task")).put("properties", JSONObject().put("role", JSONObject().put("type", "string")).put("task", JSONObject().put("type", "string"))))))))
-  private suspend fun runGroup(parts: List<JSONObject>, ctx: String, hp: String, ht: JSONArray, gate: kotlinx.coroutines.sync.Semaphore, depth: Int = 0, budget: java.util.concurrent.atomic.AtomicInteger = java.util.concurrent.atomic.AtomicInteger(0), subGate: kotlinx.coroutines.sync.Semaphore? = null): String {
+  private suspend fun runGroup(parts: List<JSONObject>, ctx: String, hp: String, ht: JSONArray, gate: kotlinx.coroutines.sync.Semaphore, depth: Int = 0, budget: java.util.concurrent.atomic.AtomicInteger = java.util.concurrent.atomic.AtomicInteger(0), subGate: kotlinx.coroutines.sync.Semaphore? = null, cid: String = "", cap: Int = 6000): String {
     val htHere = if (depth == 0 && subGate != null) JSONArray(ht.toString()).put(delegateTool) else ht
     return kotlinx.coroutines.coroutineScope {
       parts.map { o -> async(Dispatchers.IO) { gate.withPermit {
@@ -918,13 +924,13 @@ class AppState(val store: Store, private val app: Context) {
             for (c in calls) {
               val cargs = try { JSONObject(c.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val wr = c.name == "files_write" || c.name == "files_edit"
-              val blockedH = if (wr && hp.isNotEmpty()) claimedByOther(hp, current.title.ifBlank { "chat" }.take(30), Work.outPath(cargs)) else null
-              val res = if (c.name == "delegate" && depth == 0 && subGate != null) delegateTo(cargs, ctx, hp, ht, subGate, budget) else if (c.name !in helperTools) "Not allowed for helpers." else if (blockedH != null) "Blocked: claimed by another chat ($blockedH)." else try { synchronized(Work) { Work.useProject(hp); Work.call(c.name, JSONObject(c.args.ifBlank { "{}" })) } } catch (e: Exception) { "Failed: " + (e.message ?: "error") }
+              val blockedH = if (wr && hp.isNotEmpty()) Claims.take(hp, cid, (chats.firstOrNull { it.id == cid }?.title ?: "chat").take(30), Work.outPath(cargs)) else null
+              val res = if (c.name == "delegate" && depth == 0 && subGate != null) delegateTo(cargs, ctx, hp, ht, subGate, budget, cid, cap) else if (c.name !in helperTools) "Not allowed for helpers." else if (blockedH != null) "Blocked: another chat holds this file ($blockedH)." else try { synchronized(Work) { Work.useProject(hp); Work.call(c.name, JSONObject(c.args.ifBlank { "{}" })) } } catch (e: Exception) { "Failed: " + (e.message ?: "error") }
               if (wr && hp.isNotEmpty() && !res.startsWith("Blocked")) boardPost(hp, current.title.ifBlank { "chat" }.take(30) + " / helper " + role, c.name + " " + Work.outPath(cargs))
               m.put(JSONObject().put("role", "tool").put("tool_call_id", c.id).put("content", Safety.redact(res.take(6000), store.ghToken, store.vtKey)))
             }
           }
-          "## $role\n" + out.toString().trim() } catch (e: CancellationException) { throw e } catch (e: Exception) { "## $role\nFailed: ${e.message}" }
+          "## $role\n" + out.toString().trim().take(cap) } catch (e: CancellationException) { throw e } catch (e: Exception) { "## $role\nFailed: ${e.message}" }
       } } }.awaitAll().joinToString("\n\n")
     }
   }
@@ -1158,6 +1164,7 @@ class AppState(val store: Store, private val app: Context) {
     if (pending.isEmpty() && !t.startsWith("/") && !incognito) Answers.reply(this, t)?.let { localReply(t, it); return }
     if (bc != null && pending.isEmpty()) when (bc.first.name) {
       "help" -> { localReply(t, Cmds.helpText()); return }
+      "exit" -> { if (codeChats[current.id] == true) { codeChats[current.id] = false; notice = "Back to the normal chat" } else localReply(t, "You are not in Nexa Code. Turn it on from the plus menu."); return }
       "status" -> { localReply(t, Answers.status(this)); return }
       "model" -> { localReply(t, Answers.model(this)); return }
       "plugins" -> { localReply(t, Answers.plugins(this)); return }
@@ -1345,7 +1352,7 @@ class AppState(val store: Store, private val app: Context) {
                 }
                 "use_skill" -> { val n = args.optString("name"); val sk = skills.firstOrNull { it.on && (it.id == slug(n) || it.name.equals(n, true)) }; if (sk == null) "No installed skill called $n. Installed: " + skills.filter { it.on }.joinToString { it.id } else "Follow this skill:\n" + sk.body.take(8000) }
                 "save_skill" -> { val n = slug(args.optString("name")); val b = args.optString("body"); if (n.isBlank() || b.isBlank()) "Needs a name and instructions." else { addSkills(listOf(Skill(n, n, args.optString("description").take(200), b.take(8000)))); "Saved. The user can run it with /$n." } }
-                "run_agents" -> runAgents(args)
+                "run_agents" -> runAgents(rn, args)
                 "plan_tasks" -> {
                   val a = args.optJSONArray("tasks"); val l = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }.take(12)
                   if (l.isEmpty()) "No tasks given." else { rn.trace.removeAll { it.kind == "plan" }; rn.trace.add(Step("plan", "Tasks", l.joinToString("\n") { "[ ] $it" }, "ok")); "Task list saved with ${l.size} tasks. Call task_done as you finish each one." }
@@ -1438,7 +1445,7 @@ class AppState(val store: Store, private val app: Context) {
               if (!ok && !nobodyHere()) dialogLock.withLock { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; localAllowed.add(call.name) } } } finally { ask = null } }
               if (!ok || noticeNo) result = "The user did not allow this action."
               else { rn.activity = Work.describe(call.name, args); val ti = rn.trace.size; rn.trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(rn); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
-              val blocked = if (Modes.readOnly(store) && (call.name in Work.writers || call.name == "shell_run" || call.name == "git_write" || call.name == "publish_site")) "Rule: Read only mode is on, so nothing can be changed. Tell the person." else if (rule?.first == "deny") "Rule: blocked by your rule \"${rule.second}\". Do not try another way around it. Tell the person." else if (flag("plan", false) && !rn.planOk && (call.name in Work.writers || call.name == "shell_run" || call.name == "publish_site")) "Plan mode is on. Do not change anything yet. Read what you need, write the plan, call exit_plan_mode with it and wait for approval." else if (call.name in Work.writers && pidOf(rn).isNotEmpty()) claimedByOther(pidOf(rn), chatTitle(rn), Work.outPath(args)) else null
+              val blocked = if (Modes.readOnly(store) && (call.name in Work.writers || call.name == "shell_run" || call.name == "git_write" || call.name == "publish_site")) "Rule: Read only mode is on, so nothing can be changed. Tell the person." else if (rule?.first == "deny") "Rule: blocked by your rule \"${rule.second}\". Do not try another way around it. Tell the person." else if (flag("plan", false) && !rn.planOk && (call.name in Work.writers || call.name == "shell_run" || call.name == "publish_site")) "Plan mode is on. Do not change anything yet. Read what you need, write the plan, call exit_plan_mode with it and wait for approval." else if (call.name in Work.writers && pidOf(rn).isNotEmpty()) Claims.take(pidOf(rn), rn.chatId, chatTitle(rn), Work.outPath(args)) else null
               if (blocked == null) { val hb = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Hooks.run(store.str("hooks"), "before", call.name, Work.root) } }; if (hb.second) hookStop = "A before-hook failed, so the action did not run:\n" + hb.first }
               if (blocked == null && hookStop == null && call.name in Work.writers) withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.resolve(Work.outPath(args))?.let { Checkpoint.save(app, rn.chatId, it) } } }
               result = if (hookStop != null) hookStop else if (blocked != null) (if (blocked.startsWith("Plan mode") || blocked.startsWith("Rule:")) blocked else "Blocked: another chat claimed ${Work.outPath(args)} ($blocked). Do not edit it. Post on the project board or pick another file.") else if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.call(call.name, args) } }
@@ -1495,7 +1502,7 @@ class AppState(val store: Store, private val app: Context) {
       } finally {
         if (sb.isEmpty() && rn.trace.isEmpty()) { val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { rn.trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; rn.took = System.currentTimeMillis() - rn.t0; setLast(rn, sb.toString()) }
         if (error == null && current.id != rn.chatId) doneMark[rn.chatId] = if (sb.contains("[[file:")) "file" else "reply"
-        rn.busy = false; rn.activity = null; runs.remove(rn.chatId); persist(); if (!anyBusy) { store.runningChat = ""; KeepAlive.stop(app) }
+        rn.busy = false; rn.activity = null; runs.remove(rn.chatId); try { chats.firstOrNull { it.id == rn.chatId }?.project?.takeIf { it.isNotBlank() }?.let { Claims.releaseAll(it, rn.chatId) } } catch (e: Exception) {}; persist(); if (!anyBusy) { store.runningChat = ""; KeepAlive.stop(app) }
         if ((voiceReply || speakNext) && sb.isNotBlank() && !incognito) Speaker.say(app, sb.toString())
         speakNext = false
         relatedLinks(rn, t)
@@ -1514,6 +1521,10 @@ class AppState(val store: Store, private val app: Context) {
   }
 }
 
+/** The most helpers one swarm may use, the most that work at once, and the count above which Nexa warns first. */
+const val SWARM_MAX = 300
+const val SWARM_AT_ONCE = 30
+const val SWARM_WARN = 24
 private val helperTools = setOf("files_read", "files_list", "files_search", "files_write", "files_edit", "web_search", "web_fetch")
 private val readOnlyTools = setOf("files_read", "files_list", "files_search")
 

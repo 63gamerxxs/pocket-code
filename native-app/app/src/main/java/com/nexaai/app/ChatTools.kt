@@ -70,19 +70,20 @@ fun ChatSearchBar(q: String, onQ: (String) -> Unit, count: Int, at: Int, onPrev:
   }
 }
 
-/** The questions of the chat as a short list. Tap one to jump to it. */
+/** The messages of the chat, oldest first. Tap one to jump to it. */
 @Composable
 fun ChatOutline(c: Chat, onJump: (Int) -> Unit, onDismiss: () -> Unit) {
   val p = LocalPal.current
-  val asks = c.msgs.withIndex().filter { it.value.role == "user" && it.value.text.isNotBlank() }
+  val all = c.msgs.withIndex().filter { it.value.text.isNotBlank() }
   AppSheet(onDismiss) {
-    Text("Outline", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.s))
-    if (asks.isEmpty()) Text("Nothing to show yet.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.s))
-    LazyColumn(Modifier.heightIn(max = 420.dp)) {
-      itemsIndexed(asks) { n, a ->
-        Row(Modifier.fillMaxWidth().pressable { onJump(a.index); onDismiss() }.padding(horizontal = Sp.l, vertical = Sp.m), verticalAlignment = Alignment.CenterVertically) {
-          Text("${n + 1}", color = p.muted, fontSize = 13.sp, modifier = Modifier.width(28.dp))
-          Text(a.value.text.replace(Regex("\\[\\[(file|img):.+?]]"), "").replace(Regex("\\s+"), " ").trim().take(120), color = p.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text("Messages", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.s))
+    if (all.isEmpty()) Text("Nothing to show yet.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.s))
+    LazyColumn(Modifier.heightIn(max = 460.dp)) {
+      itemsIndexed(all) { _, a ->
+        val you = a.value.role == "user"
+        Column(Modifier.fillMaxWidth().pressable { onJump(a.index); onDismiss() }.padding(horizontal = Sp.l, vertical = Sp.m)) {
+          Text(if (you) "You" else "Nexa", color = if (you) p.text else p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+          Text(a.value.text.replace(Regex("\\[\\[(file|img):.+?]]"), "").replace(Regex("\\s+"), " ").trim().take(160), color = if (you) p.text else p.muted, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
       }
     }
