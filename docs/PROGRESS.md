@@ -328,5 +328,11 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - COMPLETED: chats working in one project use per-chat file claims (Claims.kt, `.nexa/claims.json`): writes claim the file automatically, claims expire after 20 minutes and drop when the chat's run ends, other chats see who holds what.
 - COMPLETED: swarm up to 300 helpers, up to 30 at once, warning dialog above 24 helpers or 12 at once, helper results trimmed so 300 results fit the orchestrator's context.
 - COMPLETED: restricted-settings instructions in the Screen control dialog.
-- NEXT: keep-working mode (time budget, standing approval, stuck check, notifications, scheduled repeat); investigate connectors shown without Wi-Fi; stable release signing key for Play Protect.
 - VERIFIED: compiles in CI only. Not run on a device.
+
+## Batch 25
+- COMPLETED: connectors list now comes only from the live MCP registry (3 pages of 100 when browsing); no built-in list; offline shows a clear message.
+- COMPLETED: keep-working mode for screen control: first call names task and apps; approval offers allow-once, 1, 4 or 8 hours; time budget replaces the 80-step cap; app allowlist; stuck/repeat/no-change check; off-task check; progress notice every 15 min; "needs you" alert; risky press unanswered 10 min = skipped, 3 skips stop the task; long runs drop old steps from the conversation.
+- COMPLETED: scheduled tasks can opt in to screen control (apps + time limit, covered by the task approval); risky presses are skipped there.
+- COMPLETED: CI builds a signed release when KEYSTORE_B64, KEYSTORE_PASS, KEY_ALIAS and KEY_PASS secrets exist (artifact Nexa-signed-release).
+- VERIFIED: compile in CI only. Not run on a device.

@@ -128,6 +128,16 @@ object Notify {
       nm.notify(7, n)
     } catch (e: Exception) { }
   }
+  /** A louder notice for "Nexa needs you" and "Nexa stopped". */
+  fun alert(ctx: android.content.Context, title: String, text: String) {
+    try {
+      val nm = ctx.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+      if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(android.app.NotificationChannel("needs", "Nexa needs you", android.app.NotificationManager.IMPORTANCE_HIGH))
+      val open = android.app.PendingIntent.getActivity(ctx, 0, android.content.Intent(ctx, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), android.app.PendingIntent.FLAG_IMMUTABLE)
+      val n = androidx.core.app.NotificationCompat.Builder(ctx, "needs").setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title).setContentText(text.take(120)).setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text.take(300))).setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH).setContentIntent(open).setAutoCancel(true).build()
+      nm.notify(8, n)
+    } catch (e: Exception) { }
+  }
 }
 
 /** A soft layered shadow so surfaces sit above the background. */

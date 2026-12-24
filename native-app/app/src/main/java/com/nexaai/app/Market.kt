@@ -27,30 +27,34 @@ object Market {
   private var skillCache: List<DItem>? = null
   private var pluginCache: List<DItem>? = null
 
-  fun connectors(q: String): List<DItem> = Catalog.search(q)
 
-  /** Built-in list first, then the official MCP registry, so the person can find far more than the short list. */
-  suspend fun connectorsAll(q: String): List<DItem> {
-    val local = Catalog.search(q)
-    val net = try { registry(q) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
-    return local + net.filter { n -> local.none { it.a == n.a } }
-  }
+  /** Connectors come only from the live official MCP registry, never from a list stored in the app. Without internet this fails and the screen says so. */
+  suspend fun connectorsAll(q: String): List<DItem> = registry(q)
 
-  /** Remote MCP servers listed in the official registry (registry.modelcontextprotocol.io). Only servers with an https address can be connected. */
+  /** Remote MCP servers listed in the official registry (registry.modelcontextprotocol.io). Only servers with an https address can be connected. Up to 3 pages of 100 when browsing. */
   suspend fun registry(q: String): List<DItem> = withContext(Dispatchers.IO) {
-    val url = "https://registry.modelcontextprotocol.io/v0/servers?limit=60" + (if (q.isNotBlank()) "&search=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") else "")
-    val t = Gh.get(url, "application/json") ?: return@withContext emptyList()
-    val arr = JSONObject(t).optJSONArray("servers") ?: return@withContext emptyList()
-    val out = ArrayList<DItem>()
-    for (i in 0 until arr.length()) {
-      val e = arr.optJSONObject(i) ?: continue
-      val srv = e.optJSONObject("server") ?: e
-      val remotes = srv.optJSONArray("remotes") ?: continue
-      var addr = ""
-      for (k in 0 until remotes.length()) { val u = remotes.optJSONObject(k)?.optString("url").orEmpty(); if (u.startsWith("https://")) { addr = u; break } }
-      if (addr.isEmpty()) continue
-      val name = srv.optString("title").ifBlank { srv.optString("name").substringAfterLast('/') }
-      out.add(DItem(0, name, srv.optString("description").take(300), addr, "", "MCP Registry"))
+    val out = ArrayList<DItem>(); var cursor = ""; var page = 0; var reached = false
+    val maxPages = if (q.isBlank()) 3 else 1
+    while (page++ < maxPages) {
+      val url = "https://registry.modelcontextprotocol.io/v0/servers?limit=100" + (if (q.isNotBlank()) "&search=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") else "") + (if (cursor.isNotEmpty()) "&cursor=" + java.net.URLEncoder.encode(cursor, "UTF-8") else "")
+      val t = Gh.get(url, "application/json")
+      if (t == null) { if (!reached) throw IOException("No internet connection, so the live connector list can't load. Connect to Wi-Fi or mobile data and try again."); break }
+      reached = true
+      val root = JSONObject(t)
+      val arr = root.optJSONArray("servers") ?: break
+      for (i in 0 until arr.length()) {
+        val e = arr.optJSONObject(i) ?: continue
+        val srv = e.optJSONObject("server") ?: e
+        val remotes = srv.optJSONArray("remotes") ?: continue
+        var addr = ""
+        for (k in 0 until remotes.length()) { val u = remotes.optJSONObject(k)?.optString("url").orEmpty(); if (u.startsWith("https://")) { addr = u; break } }
+        if (addr.isEmpty()) continue
+        val name = srv.optString("title").ifBlank { srv.optString("name").substringAfterLast('/') }
+        val host = try { java.net.URI(addr).host.orEmpty().removePrefix("mcp.").removePrefix("api.") } catch (e2: Exception) { "" }
+        out.add(DItem(0, name, srv.optString("description").take(300), addr, "", host.ifBlank { "MCP Registry" }))
+      }
+      cursor = root.optJSONObject("metadata")?.optString("nextCursor").orEmpty()
+      if (cursor.isEmpty() || cursor == "null") break
     }
     out.distinctBy { it.a }
   }
@@ -183,7 +187,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
       return@Column
     }
     SearchBox("Search", q) { q = it }
-    val cats = remember(items) { items.map { it.tag }.filter { it.isNotBlank() && it != "web" && it != "MCP Registry" }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key } }
+    val cats = remember(items) { items.filter { it.kind != 0 }.map { it.tag }.filter { it.isNotBlank() && it != "web" && it != "MCP Registry" }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key } }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Sp.m), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Chip(if (kcat.isEmpty()) "Categories" else kcat, kcat.isNotEmpty()) { catSheet = true }
       Chip("All", cat.isEmpty()) { cat = ""; shownN = 30 }

@@ -35,6 +35,31 @@ object Screen {
   private val steps = HashMap<Int, Int>()
   private val nodes = ArrayList<AccessibilityNodeInfo>()
 
+  /**
+   * One task of keep-working mode. The person sets a time budget in place of the 80 step cap and names the task and the apps.
+   * It stops by itself when the time ends, when it repeats itself or makes no progress, when it leaves the apps, or when risky presses go unanswered.
+   */
+  class Sess(val task: String, val apps: List<String>, val minutes: Int, val standing: Boolean) {
+    val start = System.currentTimeMillis()
+    val deadline = if (minutes > 0) start + minutes * 60_000L else 0L
+    val pkgs = HashSet<String>(); val hist = ArrayList<String>(); val reads = ArrayList<Int>()
+    var stuck = 0; var off = 0; var skipped = 0; var stopped: String? = null; var lastNote = start
+  }
+  private val sess = HashMap<Int, Sess>()
+  fun begin(key: Int, minutes: Int, apps: List<String>, task: String, standing: Boolean = false) { sess[key] = Sess(task, apps, minutes, standing); steps.remove(key) }
+  fun end(key: Int) { sess.remove(key); steps.remove(key) }
+  fun keeping(key: Int): Boolean = sess[key]?.let { it.deadline > 0 && it.stopped == null && System.currentTimeMillis() < it.deadline } == true
+  fun standing(key: Int): Boolean = sess[key]?.standing == true
+  fun brief(key: Int): String? = sess[key]?.let { "Task: " + it.task + ". Approved apps: " + it.apps.joinToString() + "." + (if (it.deadline > 0) " Minutes left: " + maxOf(0, (it.deadline - System.currentTimeMillis()) / 60000) + "." else "") }
+  private fun halt(svc: android.content.Context?, s: Sess, why: String): String {
+    s.stopped = why
+    if (svc != null) Notify.alert(svc, "Nexa stopped", "Because $why. Task: " + s.task.take(80))
+    return "Stopped: $why. Tell the person what was done and what is left."
+  }
+  /** A risky press went unanswered or was refused while nobody could answer. Three of them end the task. */
+  fun noteSkip(key: Int) { val s = sess[key] ?: return; s.skipped++; if (s.skipped >= 3 && s.stopped == null) halt(ScreenService.inst, s, "three risky steps were skipped with nobody to answer") }
+  private fun isLauncher(svc: ScreenService, pk: String): Boolean = try { svc.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName == pk } catch (e: Exception) { false }
+
   private val blockWords = listOf("bank", "wallet", "gcash", "paymaya", "maya", "paypal", "binance", "crypto", "coinbase", "authenticator", "lastpass",
     "bitwarden", "1password", "keepass", "dashlane", "keeper", "revolut", "venmo", "cashapp", "stripe", "payment", "pay.", "finance", "vending", "password")
   private val blockExact = setOf("com.nexaai.app", "com.android.settings", "com.android.systemui", "com.android.packageinstaller", "com.google.android.packageinstaller",
@@ -46,6 +71,8 @@ object Screen {
     val props = JSONObject()
       .put("action", JSONObject().put("type", "string").put("enum", JSONArray(listOf("status", "open_app", "read", "tap", "type", "scroll", "back", "home", "wait"))).put("description", "status: is screen control on. open_app: open an app by name. read: list what is on screen with numbers. tap: press an item by number or by its text. type: write text into a field. scroll: up or down. back and home: system buttons. wait: pause."))
       .put("app", str("App name for open_app"))
+      .put("task", str("Only in your first call: what you are going to do, in one line. The person approves exactly this."))
+      .put("apps", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "Only in your first call: the names of the apps you will use. You may only use these."))
       .put("index", JSONObject().put("type", "integer").put("description", "Item number from the latest read"))
       .put("text", str("For tap: visible text to press. For type: the text to write."))
       .put("direction", str("up or down for scroll"))
@@ -121,9 +148,38 @@ object Screen {
     if (svc == null) return "Screen control is off. Tell the person to turn it on in Settings, Extend Nexa, Screen control."
     val n = (steps[key] ?: 0) + 1; steps[key] = n
     if (steps.size > 20) steps.keys.firstOrNull { it != key }?.let { steps.remove(it) }
-    if (n > MAX_STEPS) return "Step limit reached for this task. Ask the person if they want to continue."
+    val s = sess[key]; val now = System.currentTimeMillis()
+    if (s != null) {
+      s.stopped?.let { return "Stopped: $it. Tell the person what was done and what is left." }
+      if (s.deadline > 0 && now > s.deadline) return halt(svc, s, "the time budget ended")
+      if (s.deadline > 0 && now - s.lastNote > 15 * 60_000L) { s.lastNote = now; Notify.done(svc, "Nexa is still working", s.task.take(60) + " · " + maxOf(0, (s.deadline - now) / 60000) + " min left") }
+    }
+    if ((s == null || s.deadline == 0L) && n > MAX_STEPS) return "Step limit reached for this task. Ask the person if they want to continue."
+    if (s != null && act != "wait") {
+      val sig = act + "|" + a.optInt("index", -1) + "|" + a.optString("text").take(30) + "|" + a.optString("direction") + "|" + a.optString("app").lowercase()
+      s.hist.add(sig); if (s.hist.size > 8) s.hist.removeAt(0)
+      if (act != "read" && s.hist.count { it == sig } >= 4) {
+        s.hist.clear(); s.stuck++
+        return if (s.stuck >= 2) halt(svc, s, "it kept repeating the same step") else "Stuck check: you repeated the same step 4 times with no change. Try a different way, or stop and tell the person."
+      }
+    }
     when (act) {
-      "read" -> return read(svc)
+      "read" -> {
+        val pkR = currentPkg(svc)
+        if (s != null && s.apps.isNotEmpty() && pkR.isNotEmpty() && pkR !in s.pkgs && !isLauncher(svc, pkR)) {
+          s.off++
+          return if (s.off >= 3) halt(svc, s, "it left the approved apps") else "Off task: this app is not one of the approved apps (" + s.apps.joinToString() + "). Go back or home, then open an approved app. Nothing was read."
+        }
+        val r = read(svc)
+        if (s != null) {
+          s.reads.add(r.hashCode()); if (s.reads.size > 5) s.reads.removeAt(0)
+          if (s.reads.size == 5 && s.reads.all { it == s.reads[0] } && s.hist.count { !it.startsWith("read") } >= 3) {
+            s.reads.clear(); s.stuck++
+            return if (s.stuck >= 2) halt(svc, s, "the screen stopped changing") else "Stuck check: the screen has not changed over several steps. Try something different, or stop and tell the person."
+          }
+        }
+        return r
+      }
       "back" -> { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); delay(500); return "Done." }
       "home" -> { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME); delay(500); return "Done." }
       "wait" -> { delay(a.optLong("ms", 1000).coerceIn(100, 3000)); return "Done." }
@@ -136,6 +192,11 @@ object Screen {
           ?: return "No app named \"$want\" was found."
         val pk = hit.activityInfo.packageName
         blocked(pk)?.let { return it }
+        if (s != null && s.apps.isNotEmpty()) {
+          val lb = hit.loadLabel(pm).toString().lowercase()
+          if (s.apps.none { lb.contains(it) || it.contains(lb) }) { s.off++; return if (s.off >= 3) halt(svc, s, "it tried to open apps that were not approved") else "Not approved: " + hit.loadLabel(pm) + " is not in the approved list (" + s.apps.joinToString() + ")." }
+        }
+        s?.pkgs?.add(pk)
         val i = pm.getLaunchIntentForPackage(pk) ?: return "That app cannot be opened."
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try { svc.startActivity(i); delay(1200); "Opened " + hit.loadLabel(pm) + ". Read the screen next." } catch (e: Exception) { "Android blocked opening the app from the background. Ask the person to open it, or try the home screen and tap its icon." }
@@ -144,6 +205,10 @@ object Screen {
     val pk = currentPkg(svc)
     if (pk.isEmpty()) return "Nothing on screen. The screen may be off or locked."
     blocked(pk)?.let { return it }
+    if (s != null && s.apps.isNotEmpty() && pk !in s.pkgs && !isLauncher(svc, pk)) {
+      s.off++
+      return if (s.off >= 3) halt(svc, s, "it left the approved apps") else "Off task: this app is not one of the approved apps (" + s.apps.joinToString() + "). Go back or home, then open an approved app."
+    }
     when (act) {
       "tap" -> {
         val idx = a.optInt("index", -1); val txt = a.optString("text").trim()

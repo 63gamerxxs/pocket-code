@@ -266,6 +266,8 @@ class AppState(val store: Store, private val app: Context) {
   init { AppFlags.haptics = store.flag("haptics", true); Work.mediaStore = store }
   var schedWarn by mutableStateOf(store.str("sched_warn"))
   var nextUnattended = false
+  class SchedScreen(val task: String, val apps: List<String>, val minutes: Int)
+  private var nextScreen: SchedScreen? = null
   var notifyOn by mutableStateOf(store.notify)
   fun pickNotify(v: Boolean) { notifyOn = v; store.notify = v }
   /** Code mode is on only while the terminal chat, Code & files or the browser is open. */
@@ -1059,14 +1061,42 @@ class AppState(val store: Store, private val app: Context) {
   }
   /** One screen step. The first step of a task asks the person once. Risky presses ask again. */
   private suspend fun screenCall(rn: Run, a: JSONObject): String {
-    if (nobodyHere()) return "Nobody is here. Screen control is off in scheduled runs."
     val key = System.identityHashCode(rn)
+    if (nobodyHere() && !Screen.standing(key)) return "Nobody is here. Screen control is off in scheduled runs unless the person allowed it for that task."
     if (a.optString("action") != "status" && key !in screenOk) {
       if (ScreenService.inst == null) return "Screen control is off. Tell the person to turn it on in Settings, Extend Nexa, Screen control."
-      if (!askAllow("Nexa wants to control your screen for this task: open apps, read what is shown, tap and type. It never uses banking, payment, password or system settings apps, and it asks before sending, paying or deleting. Press Stop at any time.")) return "The person did not allow screen control."
-      screenOk.add(key)
+      val task = a.optString("task").trim().take(160); val aa = a.optJSONArray("apps")
+      val apps = if (aa == null) emptyList() else (0 until aa.length()).map { aa.optString(it).trim().lowercase() }.filter { it.isNotBlank() }.take(8)
+      if (task.isBlank() || apps.isEmpty()) return "Before starting, call screen again with task (what you will do, one line) and apps (the names of the apps you will use). The person approves exactly that."
+      rn.activity = "Waiting for your answer"; if (!AppFlags.fg) Notify.alert(app, "Nexa needs you", "Approve screen control: " + task.take(80))
+      val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Nexa wants to control your screen.\nTask: $task\nApps: " + apps.joinToString() + "\n\nIt never uses banking, payment, password or system settings apps, and it asks before sending, paying or deleting. Keep working replaces the step limit with a time limit, and stops by itself when time ends, when it gets stuck, or when it leaves these apps. Press Stop at any time.", listOf("Allow this task", "Keep working 1 hour", "Keep working 4 hours", "Keep working 8 hours", "Don't allow"), false, d); try { d.await() } finally { choice = null } }
+      rn.activity = null
+      val mins = when { r == null || r.startsWith("Don't") -> -1; r.contains("1 hour") -> 60; r.contains("4 hours") -> 240; r.contains("8 hours") -> 480; else -> 0 }
+      if (mins < 0) return "The person did not allow screen control."
+      Screen.begin(key, mins, apps, task); screenOk.add(key)
     }
-    return Screen.run(a, { q -> askAllow(q) }, key)
+    return Screen.run(a, { q -> screenAsk(key, q) }, key)
+  }
+  /** A risky press. Normally asks and waits. In keep working mode it also sends a "needs you" alert and waits at most 10 minutes; no answer means skip. */
+  private suspend fun screenAsk(key: Int, q: String): Boolean {
+    if (nobodyHere()) { Screen.noteSkip(key); return false }
+    if (!Screen.keeping(key)) return askAllow(q)
+    if (!AppFlags.fg) Notify.alert(app, "Nexa needs you", q.take(120))
+    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(q, listOf("Allow", "Don't allow"), false, d); try { kotlinx.coroutines.withTimeoutOrNull(10 * 60_000L) { d.await() } } finally { choice = null } }
+    if (r == null) { Screen.noteSkip(key); return false }
+    return r.startsWith("Allow")
+  }
+  /** Keep working mode runs for hours, so old steps are dropped from the conversation, keeping the first system messages and the latest 30. */
+  private fun trimLong(msgs: JSONArray, key: Int) {
+    var first = 0; while (first < msgs.length() && msgs.getJSONObject(first).optString("role") == "system") first++
+    val from = msgs.length() - 30; if (from <= first) return
+    var i = from; while (i < msgs.length() && msgs.getJSONObject(i).optString("role") == "tool") i++
+    if (i >= msgs.length()) return
+    val out = JSONArray(); for (j in 0 until first) out.put(msgs.get(j))
+    out.put(JSONObject().put("role", "system").put("content", "Keep working mode. " + (Screen.brief(key) ?: "") + " Older steps were dropped to save memory. Read the screen first, then carry on with the task."))
+    for (j in i until msgs.length()) out.put(msgs.get(j))
+    while (msgs.length() > 0) msgs.remove(0)
+    for (j in 0 until out.length()) msgs.put(out.get(j))
   }
 
   private suspend fun appControl(rn: Run, a: JSONObject): String {
@@ -1129,13 +1159,15 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   /** Runs a scheduled task in its own chat, unattended. Only Sched calls this. The chat the person has open is put back afterwards. */
-  fun runScheduled(name: String, prompt: String) {
+  fun runScheduled(name: String, prompt: String, screenApps: List<String> = emptyList(), minutes: Int = 10) {
     if (limited()) { Notify.done(app, "Scheduled task skipped", "\"$name\" did not run because the usage limit is full. It resets by itself."); KeepAlive.stop(app); return }
     if (incognito) { Notify.done(app, "Scheduled task skipped", "\"$name\" did not run because a private chat is open."); KeepAlive.stop(app); return }
     val prev = current
     current = Chat(title = name.take(40))
     nextUnattended = true
-    try { send(prompt) } finally { nextUnattended = false }
+    val withScreen = screenApps.isNotEmpty() && ScreenService.inst != null
+    if (withScreen) nextScreen = SchedScreen(name, screenApps, minutes)
+    try { send(if (withScreen) prompt + "\n\nYou may use the screen tool for this task only, in these apps only: " + screenApps.joinToString() + ". Time budget: $minutes minutes. Nobody is watching: presses that would send, pay or delete are skipped. If the phone looks locked, stop and say so. Your first screen call must include task and apps." else prompt) } finally { nextUnattended = false; nextScreen = null }
     val rn = curRun
     val id = current.id
     if (rn == null || !rn.unattended) { current = prev; KeepAlive.stop(app); return }
@@ -1143,7 +1175,7 @@ class AppState(val store: Store, private val app: Context) {
       val reply = chats.firstOrNull { it.id == id }?.msgs?.lastOrNull()?.text.orEmpty().trim().ifBlank { "Finished." }
       Notify.done(app, "Scheduled task: $name", reply.take(110))
     }
-    scope.launch { delay(10 * 60_000L); if (rn.busy) { rn.job?.cancel(); Notify.done(app, "Scheduled task stopped", "\"$name\" ran for 10 minutes and was stopped.") } }
+    scope.launch { val lim = if (withScreen) minutes.coerceIn(10, 480) else 10; delay(lim * 60_000L); if (rn.busy) { rn.job?.cancel(); Notify.done(app, "Scheduled task stopped", "\"$name\" ran for $lim minutes and was stopped.") } }
     current = prev
   }
 
@@ -1234,6 +1266,8 @@ class AppState(val store: Store, private val app: Context) {
     val asked = current.copy(title = if (first) t.ifEmpty { files.first().name }.take(40) else current.title, msgs = current.msgs + Msg("user", shown))
     current = asked.copy(msgs = asked.msgs + Msg("assistant", "")); upsert(current); val rn = Run(current.id); runs[current.id] = rn
     val unat = nextUnattended; nextUnattended = false; rn.unattended = unat
+    val scr = nextScreen; nextScreen = null
+    if (scr != null) { val k = System.identityHashCode(rn); Screen.begin(k, scr.minutes, scr.apps, scr.task, true); screenOk.add(k) }
     if (!incognito) store.runningChat = current.id
     KeepAlive.start(app); val logStart = Browse.log.size
     Work.useProject(if (projectOf(current) != null) current.project else "")
@@ -1260,7 +1294,7 @@ class AppState(val store: Store, private val app: Context) {
       if (!unat) Folders.defs(store).forEach { tools.put(it) }
       if (!unat) Peers.defs().forEach { tools.put(it) }
       if (!unat) AppControl.defs().forEach { tools.put(it) }
-      if (!unat && ScreenService.inst != null) Screen.defs().forEach { tools.put(it) }
+      if ((!unat || scr != null) && ScreenService.inst != null) Screen.defs().forEach { tools.put(it) }
     }
     rn.job = scope.launch(if (unat) Unattended() else kotlin.coroutines.EmptyCoroutineContext) {
       val sb = StringBuilder()
@@ -1287,7 +1321,8 @@ class AppState(val store: Store, private val app: Context) {
         var round = 0; var emptyTries = 0
         val seeQueue = mutableListOf<String>()
         val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false; val touched = LinkedHashSet<String>(); var nudged = false; var pageDirty = false; var verifyNudges = 0; var fixRounds = 0
-        while (round++ < 16) {
+        while (round++ < 16 || Screen.keeping(System.identityHashCode(rn))) {
+          if (Screen.keeping(System.identityHashCode(rn)) && msgs.length() > 70) trimLong(msgs, System.identityHashCode(rn))
           drainSteer(rn, msgs, sb)
           rn.activity = "Thinking"
           val ri = rn.trace.size; val rTitle = rn.activity!!; rn.trace.add(Step("think", rTitle, "", "run")); syncTrace(rn)
@@ -1502,7 +1537,7 @@ class AppState(val store: Store, private val app: Context) {
       } finally {
         if (sb.isEmpty() && rn.trace.isEmpty()) { val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { rn.trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; rn.took = System.currentTimeMillis() - rn.t0; setLast(rn, sb.toString()) }
         if (error == null && current.id != rn.chatId) doneMark[rn.chatId] = if (sb.contains("[[file:")) "file" else "reply"
-        rn.busy = false; rn.activity = null; runs.remove(rn.chatId); try { chats.firstOrNull { it.id == rn.chatId }?.project?.takeIf { it.isNotBlank() }?.let { Claims.releaseAll(it, rn.chatId) } } catch (e: Exception) {}; persist(); if (!anyBusy) { store.runningChat = ""; KeepAlive.stop(app) }
+        Screen.end(System.identityHashCode(rn)); screenOk.remove(System.identityHashCode(rn)); rn.busy = false; rn.activity = null; runs.remove(rn.chatId); try { chats.firstOrNull { it.id == rn.chatId }?.project?.takeIf { it.isNotBlank() }?.let { Claims.releaseAll(it, rn.chatId) } } catch (e: Exception) {}; persist(); if (!anyBusy) { store.runningChat = ""; KeepAlive.stop(app) }
         if ((voiceReply || speakNext) && sb.isNotBlank() && !incognito) Speaker.say(app, sb.toString())
         speakNext = false
         relatedLinks(rn, t)

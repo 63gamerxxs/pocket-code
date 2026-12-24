@@ -51,3 +51,20 @@ jobs:
           unzip -l native-app/app/build/outputs/apk/debug/app-debug.apk | grep -q "libc++_shared.so" || { echo "libc++_shared.so is missing"; exit 1; }
       - uses: actions/upload-artifact@v4
         with: { name: Nexa-native-apk, path: native-app/app/build/outputs/apk/debug/app-debug.apk }
+      - name: Build a signed release (only when the signing secrets exist)
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/nexa.jks"
+            KEYSTORE_FILE="$RUNNER_TEMP/nexa.jks" gradle -p native-app assembleRelease --no-daemon
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "No signing key set, skipping the release build."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: env.SIGNED == '1'
+        with: { name: Nexa-signed-release, path: native-app/app/build/outputs/apk/release/app-release.apk }

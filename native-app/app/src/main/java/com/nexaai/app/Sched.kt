@@ -39,7 +39,7 @@ import java.util.Calendar
  *    would need a yes is refused. It stops after 10 minutes. It uses the notification stream for its finished sound.
  */
 class SchedTask(val id: String, val name: String, val prompt: String, val kind: String, val hour: Int, val minute: Int, val everyH: Int,
-  var on: Boolean, var keep: Boolean, var last: Long, var tok: String)
+  var on: Boolean, var keep: Boolean, var last: Long, var tok: String, val screen: Boolean = false, val apps: String = "", val minutes: Int = 30)
 
 object Sched {
   const val MAX_TASKS = 6
@@ -47,22 +47,22 @@ object Sched {
 
   fun load(store: Store): List<SchedTask> = try {
     val a = JSONArray(store.str("sched_tasks", "[]"))
-    (0 until a.length()).map { val o = a.getJSONObject(it); SchedTask(o.getString("id"), o.getString("n"), o.getString("p"), o.getString("k"), o.optInt("h"), o.optInt("m"), o.optInt("e", 1), o.optBoolean("on"), o.optBoolean("keep"), o.optLong("last"), o.optString("t")) }
+    (0 until a.length()).map { val o = a.getJSONObject(it); SchedTask(o.getString("id"), o.getString("n"), o.getString("p"), o.getString("k"), o.optInt("h"), o.optInt("m"), o.optInt("e", 1), o.optBoolean("on"), o.optBoolean("keep"), o.optLong("last"), o.optString("t"), o.optBoolean("sc"), o.optString("ap"), o.optInt("mi", 30)) }
   } catch (e: Exception) { emptyList() }
 
   fun save(store: Store, l: List<SchedTask>) {
-    val a = JSONArray(); l.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", it.prompt).put("k", it.kind).put("h", it.hour).put("m", it.minute).put("e", it.everyH).put("on", it.on).put("keep", it.keep).put("last", it.last).put("t", it.tok)) }
+    val a = JSONArray(); l.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", it.prompt).put("k", it.kind).put("h", it.hour).put("m", it.minute).put("e", it.everyH).put("on", it.on).put("keep", it.keep).put("last", it.last).put("t", it.tok).put("sc", it.screen).put("ap", it.apps).put("mi", it.minutes)) }
     store.setStr("sched_tasks", a.toString())
   }
 
-  private fun sig(t: SchedTask): String = MessageDigest.getInstance("SHA-256").digest("${t.id}|${t.name}|${t.prompt}|${t.kind}|${t.hour}|${t.minute}|${t.everyH}".toByteArray()).joinToString("") { "%02x".format(it) }
+  private fun sig(t: SchedTask): String = MessageDigest.getInstance("SHA-256").digest("${t.id}|${t.name}|${t.prompt}|${t.kind}|${t.hour}|${t.minute}|${t.everyH}|${t.screen}|${t.apps}|${t.minutes}".toByteArray()).joinToString("") { "%02x".format(it) }
   fun tokOk(t: SchedTask): Boolean = t.tok.isNotEmpty() && Crypto.dec(t.tok) == "ok:" + sig(t)
   fun masterOk(store: Store): Boolean = Crypto.dec(store.str("sched_master")) == MASTER
 
   fun summary(t: SchedTask): String = if (t.kind == "daily") "Every day at %02d:%02d".format(t.hour, t.minute) else "Every ${t.everyH} hour" + (if (t.everyH == 1) "" else "s")
 
-  fun make(name: String, prompt: String, kind: String, hour: Int, minute: Int, everyH: Int): SchedTask =
-    SchedTask(java.util.UUID.randomUUID().toString().take(8), name.trim().take(40), prompt.trim().take(300), kind, hour.coerceIn(0, 23), minute.coerceIn(0, 59), everyH.coerceIn(1, 24), false, true, 0L, "")
+  fun make(name: String, prompt: String, kind: String, hour: Int, minute: Int, everyH: Int, screen: Boolean = false, apps: String = "", minutes: Int = 30): SchedTask =
+    SchedTask(java.util.UUID.randomUUID().toString().take(8), name.trim().take(40), prompt.trim().take(300), kind, hour.coerceIn(0, 23), minute.coerceIn(0, 59), everyH.coerceIn(1, 24), false, true, 0L, "", screen && apps.isNotBlank(), apps.trim().take(120), minutes.coerceIn(10, 480))
 
   /** The person said yes to background tasks. This is the only place the master approval is written. */
   fun approveMaster(ctx: Context, store: Store, add: SchedTask? = null) {
@@ -145,7 +145,7 @@ object Sched {
         withContext(Dispatchers.Main) {
           val st = Holder.s ?: AppState(Store(ctx.applicationContext), ctx.applicationContext).also { Holder.s = it }
           if (Engine.state != "ready") { Notify.done(ctx, "Scheduled task did not run", "\"${t.name}\": Nexa's engine was not ready."); KeepAlive.stop(ctx.applicationContext) }
-          else st.runScheduled(t.name, t.prompt)
+          else st.runScheduled(t.name, t.prompt, if (t.screen) t.apps.split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }.take(8) else emptyList(), t.minutes)
         }
       } catch (_: Exception) {} finally { done() }
     }
@@ -207,6 +207,7 @@ fun ScheduledSection(st: AppState) {
 
   if (form) {
     var name by remember { mutableStateOf("") }; var prompt by remember { mutableStateOf("") }
+    var useScr by remember { mutableStateOf(false) }; var apps by remember { mutableStateOf("") }; var mins by remember { mutableStateOf(30) }
     var kind by remember { mutableStateOf("daily") }; var hh by remember { mutableStateOf("8") }; var mm by remember { mutableStateOf("0") }; var ev by remember { mutableStateOf("6") }
     AppDialog(onDismissRequest = { form = false }, title = { Text("New scheduled task") },
       text = { Column(Modifier.verticalScrollCompat(), verticalArrangement = Arrangement.spacedBy(Sp.m)) {
@@ -217,9 +218,14 @@ fun ScheduledSection(st: AppState) {
           AppTextField(hh, { hh = it.filter { c -> c.isDigit() }.take(2) }, Modifier.weight(1f), label = "Hour (0-23)", singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
           AppTextField(mm, { mm = it.filter { c -> c.isDigit() }.take(2) }, Modifier.weight(1f), label = "Minute (0-59)", singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
         } else AppTextField(ev, { ev = it.filter { c -> c.isDigit() }.take(2) }, Modifier.fillMaxWidth(), label = "Every how many hours (1-24)", singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+        ActionRow("phone", "Use apps on the screen", if (useScr) "On. Needs screen control switched on, the phone awake and unlocked." else "Off", trailing = { AppToggle(useScr, { useScr = it }) })
+        if (useScr) {
+          AppTextField(apps, { apps = it.take(120) }, Modifier.fillMaxWidth(), label = "Apps it may use, separated by commas", singleLine = true)
+          SegRow { listOf(15, 30, 60, 120).forEachIndexed { i, m -> Seg(if (m < 60) "$m min" else "${m / 60} h", mins == m, first = i == 0) { mins = m } } }
+        }
       } },
       confirmButton = { AppTextButton({
-        if (name.isNotBlank() && prompt.isNotBlank()) { val t = Sched.make(name, prompt, kind, hh.toIntOrNull() ?: 8, mm.toIntOrNull() ?: 0, ev.toIntOrNull() ?: 6); form = false; ask = t }
+        if (name.isNotBlank() && prompt.isNotBlank() && (!useScr || apps.isNotBlank())) { val t = Sched.make(name, prompt, kind, hh.toIntOrNull() ?: 8, mm.toIntOrNull() ?: 0, ev.toIntOrNull() ?: 6, useScr, apps, mins); form = false; ask = t }
       }) { Text("Next") } },
       dismissButton = { AppTextButton({ form = false }) { Text("Cancel") } })
   }
@@ -229,6 +235,7 @@ fun ScheduledSection(st: AppState) {
       text = { Column(verticalArrangement = Arrangement.spacedBy(Sp.s)) {
         Text("\"${t.name}\": ${Sched.summary(t)}", color = p.text, style = Type.body)
         Text(t.prompt, color = p.muted, style = Type.secondary)
+        if (t.screen) Text("It may use these apps on your screen: ${t.apps}, for up to ${t.minutes} minutes. It never uses banking, payment, password or system settings apps. Nobody can answer while it runs, so it skips anything that would send, pay or delete, and it stops if it gets stuck or leaves these apps. The phone must be awake and unlocked.", color = p.text, style = Type.secondary)
         Text("Nexa will wake up at that time, even if the app is closed, and show a \"Nexa is working\" notice while it runs. It uses your internet and your AI quota. It cannot run commands, publish, open the browser or use connected apps, and it skips anything that needs your OK.", color = p.muted, style = Type.secondary)
         Text("If you turn this off later, every scheduled task stops and Nexa asks you again before any task can run.", color = p.muted, style = Type.secondary)
       } },
