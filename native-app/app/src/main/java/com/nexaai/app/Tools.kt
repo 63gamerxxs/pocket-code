@@ -229,12 +229,19 @@ fun BrowserPane() {
   var mark by remember { mutableStateOf(0) }
   val desktop = remember { mutableStateListOf<Int>() }
   var zoom by remember { mutableStateOf(100) }
-  fun urlFor(t: String): String { val s = t.trim(); return if (s.startsWith("http://") || s.startsWith("https://")) s else if (s.contains('.') && !s.contains(' ')) "https://$s" else "https://www.google.com/search?q=" + java.net.URLEncoder.encode(s, "UTF-8") }
+  fun urlFor(t: String): String { val s = t.trim(); return if (s.startsWith("http://") || s.startsWith("https://")) s else if (s.contains('.') && !s.contains(' ')) "https://$s" else SiteBlock.safeSearch("https://www.google.com/search?q=" + java.net.URLEncoder.encode(s, "UTF-8")) }
   fun newTab(url: String): BTab {
     val tab = BTab(nextId++, WebView(ctx).also { w ->
-      w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; if (android.os.Build.VERSION.SDK_INT >= 33) w.settings.isAlgorithmicDarkeningAllowed = false else if (android.os.Build.VERSION.SDK_INT >= 29) { w.settings.forceDark = android.webkit.WebSettings.FORCE_DARK_OFF }; w.setDownloadListener { u, ua, cd, mime, _ -> Holder.s?.download(u, ua, cd, mime) }; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
+      w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; if (android.os.Build.VERSION.SDK_INT >= 33) w.settings.isAlgorithmicDarkeningAllowed = false else if (android.os.Build.VERSION.SDK_INT >= 29) { w.settings.forceDark = android.webkit.WebSettings.FORCE_DARK_OFF }; w.setDownloadListener { u, ua, cd, mime, _ -> Holder.s?.download(u, ua, cd, mime) }; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false; w.settings.allowFileAccessFromFileURLs = false; w.settings.allowUniversalAccessFromFileURLs = false; w.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW; w.settings.setSupportMultipleWindows(false); w.settings.setGeolocationEnabled(false); if (android.os.Build.VERSION.SDK_INT >= 26) w.settings.safeBrowsingEnabled = true
     })
     tab.web.webViewClient = object : WebViewClient() {
+      override fun shouldInterceptRequest(v: WebView, r: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+        val u = r.url.toString()
+        if (r.url.scheme != "http" && r.url.scheme != "https") return null
+        val why = if (r.isForMainFrame) SiteBlock.check(u) else SiteBlock.local(u)
+        return if (why != null) { if (r.isForMainFrame) SiteBlock.page(why) else android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), "".byteInputStream()) } else null
+      }
+      override fun onReceivedSslError(v: WebView, h: android.webkit.SslErrorHandler, e: android.net.http.SslError) { h.cancel() }
       override fun onPageStarted(v: WebView, u: String?, f: android.graphics.Bitmap?) { tab.loading = true; u?.let { tab.url = it } }
       override fun onPageFinished(v: WebView, u: String?) { tab.loading = false; u?.let { tab.url = it }; tab.title = v.title?.takeIf { it.isNotBlank() } ?: (u ?: "Tab"); BrowserData.visit(ctx, tab.title, tab.url) }
       override fun shouldOverrideUrlLoading(v: WebView, r: android.webkit.WebResourceRequest): Boolean {

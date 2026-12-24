@@ -17,6 +17,9 @@ When you ask Nexa to read another chat, that text goes to your AI provider with 
 Screen control
 Only if you switch it on in Android's accessibility settings and allow a task: text shown on the screen of the app Nexa is working in is sent to your AI provider with your request. Password fields, banking, payment and system settings apps are never read. Nothing is read when no task is running.
 
+Blocked sites and family DNS
+To refuse adult and unsafe sites, the browser and Nexa send the domain name of each page you open (not the full address and not page content) to Cloudflare's family DNS service. Cloudflare may log it under its own policy. If you do not want this, do not use the built-in browser or web tools. Nothing else is sent for the block check.
+
 Web access, downloads and pictures
 When Nexa searches or opens a web page, downloads a file, or searches for pictures, your phone connects to those websites and services directly. They can see your IP address and what was requested. Picture search uses Openverse and returns free-licence images with their licence and author. Downloaded files are saved in your Workspace and are scanned only by the link check described below, so open them with care. Nexa blocks addresses on your own network and device.
 
@@ -42,16 +45,13 @@ Notifications and background work
 Notifications tell you when Nexa finishes, has a question or finished researching. A foreground service keeps Nexa working while you use other apps and shows a notification while it does. If you approve scheduled tasks, Nexa wakes at the times you set, even when the app is closed, and uses your internet and AI quota to do the job you wrote. You can turn this off at any time and every task stops. Phone actions such as alarms, timers, dialling, drafting a message, maps and settings pages open other apps for you to confirm. Nexa does not read your contacts, messages, call history or location, and does not send messages or make calls by itself.
 
 Children
-Nexa is not for children under 13 and does not knowingly collect information from them. Where the law of your country sets a higher minimum age, you must be at least that age. If you think a child is using Nexa, contact us and uninstall the app.
+Nexa is not for anyone under 18 and does not knowingly collect information from minors. Where the law of your country sets a higher minimum age, you must be at least that age. If you think a child is using Nexa, contact us and uninstall the app.
 
 Sharing, selling, retention
 The developer does not sell, share or collect your data, and keeps none. Data stays on your phone until you delete it. Data sent to third parties is kept by them under their policies.
 
 Your rights
-Because the developer holds none of your data, you control it directly on your phone: view, select, edit and delete memory notes, chats and files in the app, and delete everything with Delete all data. If you are in the EU, UK, California or another place with privacy rights, you can still contact us with any question or request and we will answer. To exercise rights over data held by an AI provider or other service, contact that service.
-
-Your rights under the law
-You have the right to be informed, to access, correct and delete your data, to object, and to withdraw consent. Under the Philippine Data Privacy Act of 2012 (Republic Act 10173) and, where it applies, the GDPR, these rights are yours. Because everything is kept on your phone, you exercise them directly in the app, and Settings has a button that deletes all local data, cookies and keys. Websites you open in Nexa's browser may store cookies of their own, which that button clears. You may also contact the National Privacy Commission of the Philippines, or your local data protection authority, with a complaint.
+You have the right to be informed, to access, correct and delete your data, to object, and to withdraw consent. Under the Philippine Data Privacy Act of 2012 (Republic Act 10173) and, where it applies, the GDPR, these rights are yours. Because the developer holds none of your data, you exercise them directly in the app (view, edit and delete memory notes, chats and files), and Settings has a button that deletes all local data, cookies and keys. Websites you open in Nexa's browser may store cookies of their own, which that button clears. You may also contact the National Privacy Commission of the Philippines, or your local data protection authority, with a complaint.
 
 Security
 The GitHub token and the VirusTotal key use hardware-backed encryption where the phone supports it. Provider keys rely on Android's private app storage. Network traffic uses HTTPS except traffic that stays inside your phone. Nexa treats web pages, files and tool results as untrusted and does not follow instructions hidden in them, and it blocks risky commands. No system is perfectly secure, so do not put secrets in a chat that you would not share with your AI provider.
@@ -68,7 +68,7 @@ const val TERMS = """Agreement
 By using Nexa you agree to these terms and to the Privacy Policy. If you do not agree, do not use Nexa.
 
 Who can use Nexa
-You must be at least 13, or older if your country requires a higher age to use online services without a parent. If you use Nexa for a company, you confirm you may accept these terms for it.
+You must be at least 18, or the age of majority where you live if that is higher. Nexa has open web access and an AI that can write almost anything, so it is not made for minors. If you are younger, a parent or guardian must set it up and stay in charge of its use. If you use Nexa for a company, you confirm you may accept these terms for it.
 
 What Nexa is
 Nexa is an AI assistant and agent. It can chat, search the web, read and create files, make documents, slides, images and spreadsheets, download files, open other apps, and work in the background when you ask. Replies come from AI models that you or the app connect through FreeLLMAPI. The developer does not run those models.
@@ -99,46 +99,9 @@ Nexa includes open-source software under its own licences. The Nexa name, logo a
 
 Your responsibilities
 Nexa reads only public web pages, respects robots.txt where it can, limits how many pages it opens per task and lists its sources. Built-in local servers run inside Nexa with its permissions. Nexa limits them but that is not a full sandbox, so install one only if you trust it. You are responsible for how you use anything Nexa fetches, including copyright, site terms and the law. Check sources before you rely on or republish them.
-Folders you share: you choose each folder with the Android folder picker, and Nexa sees only those. What is in the files it reads is sent to your chosen AI provider. Do not share folders with passwords, private records or other people's personal data without their permission. Nexa shows every file change and waits for your approval, never deletes files, and hides text that looks like a key or card number first. You can remove a folder at any time. You are responsible for the files you share and for following the terms of any site you ask Nexa to read.
-Accuracy: Nexa can look things up on the web and is told never to invent facts, but AI can still be wrong or misread a source. It tells you where an answer came from when it can. Check anything important, such as legal, medical, money or safety matters, before you rely on it.
-Words and sources: when Nexa looks up a word or term, that word is sent to public dictionary sites (dictionaryapi.dev, Wiktionary). Looked-up words are remembered on your phone.
-Plugin commands: a command such as claude plugin install name@marketplace makes Nexa read a public GitHub marketplace file and download the plugin's text files. Nexa does not run code that comes with a plugin. You are responsible for the plugins you choose to add and for their licences.
-Forms and buttons on websites: Nexa asks you first before it submits a form or presses a button that may send information, buy, delete or confirm. You are responsible for what you allow, and for following the terms of any site Nexa visits for you.
-Game and other file formats: files such as Minecraft schematics are read on your phone to show what is inside. Nothing is uploaded for that.
 
-Mods: a mod is a small data file (colours, buttons, slash commands, rules, an output style). Nexa reads it and never runs code from it. A mod can add deny and ask rules, never allow rules. Claude Code mods that carry code are not run.
+How each feature works, what it sends and its limits are explained in "How Nexa's features work".
 
-Messages between chats: when you ask, Nexa can read the latest messages of another chat on your phone and send a short text to it, including starting that talk itself. No separate approval popup is shown, because your request is the permission, so only ask for it when you mean it. What Nexa reads from another chat is sent to your AI provider as part of the reply, like any other message. Keys and card numbers are hidden first. The receiving chat treats a message as information, never as a command. Nothing else leaves your phone for this.
-
-Changing the app (app control): when you ask, Nexa can change a short list of the app's own settings (language, effort, model, memory, chime, haptics, style), open a new chat or make a project. You are asked to allow each change. Safety, keys, shared folders, connectors and legal settings cannot be changed this way. Screen control is a separate opt-in, described next.
-
-Screen control (optional): if you switch on Nexa screen control in Android's accessibility settings, then when you ask in a chat and allow it for that task, Nexa can open apps, read the text shown on the screen, tap, type and scroll. The text it reads goes to your AI provider so it can decide the next step. Password fields are never read or typed into. Nexa never uses banking, payment, wallet, password-manager or system settings apps, or its own buttons, and it asks again before sending, paying, posting or deleting. It works only while the phone is on and unlocked, and a task stops when you press Stop. You are responsible for what you ask it to do and for the apps you use it in; follow the rules of those apps. Switch it off in Android settings at any time. Screen control is not available in scheduled tasks.
-
-Nexa Code terminal: a Nexa Code chat shows a plain terminal. Type /exit to return. The same safety rules and approvals apply. Nexa Code only works inside Nexa's own workspace and the folders you shared.
-
-Chat names: after the first reply, Nexa makes one short extra call to your AI provider to name the chat by its topic. It sends the first message and the start of the reply. Not done in Incognito. You can rename any chat.
-
-Quick answers and commands: simple questions about the app (such as which plugins you have) and commands such as /status are answered on your phone without any AI call.
-
-Print and search: printing uses Android's own print dialog, which may send the chat to a printer or print service you choose. Search and outline in a chat stay on your phone.
-
-Skill downloads: when you install a skill from GitHub, Nexa may download the repository as an archive in memory, keeps only its SKILL.md files, and never runs anything in it. Archives are untrusted.
-
-Vibration: the app uses short vibrations for touch feedback. Turn them off with the haptics setting.
-
-Helper agents (swarm): with /swarm, Nexa can split a big task across up to 8 helper agents, three at a time. Nexa chooses how many and what each does, unless you ask for a number or for specific roles. Each helper makes its own calls to the AI provider, so a swarm uses your free usage much faster. Helpers work only inside Nexa's workspace, follow the same safety rules and approvals as Nexa, and never speak to you directly. The lead agent checks their work, but you remain responsible for checking the result before you rely on it.
-
-Goals: when you set a goal with /goal, Nexa makes one extra short call to the AI provider after each turn to check if the goal is met. It stops after 6 turns or when you press Stop.
-
-Usage limit: when the AI providers report that the free usage is used up, Nexa saves the time it resets on your phone and pauses sending, voice dictation, voice calls and scheduled tasks until then. Closing the app does not lift it. Nexa checks your connection first, so being offline is not treated as a full limit.
-
-Nexa Code and git: in a Nexa Code chat, Nexa can run git on folders in its own workspace. Reading status, changes and history needs no approval. Committing asks first. Pushing, pulling, cloning, restoring files and switching branches always ask first. Push goes only to github.com and uses the GitHub sign-in you gave Nexa. The token is never shown to the AI or written to logs. Clone works only from public addresses on github.com, gitlab.com, codeberg.org and bitbucket.org, into a new empty folder, and Nexa never runs anything it downloads. Git is provided by the Eclipse JGit library (Eclipse Distribution License 1.0).
-
-Providers that need no key: Nexa can turn on AI providers that work without an API key. Your messages go to those providers when they are used. Their own terms and privacy policies apply, and free services can change or stop at any time.
-
-Terminal look: a mod can change how the Nexa Code terminal looks (prompt, colours, header, text size). It is data only and never runs code.
-
-Font: the app uses Plus Jakarta Sans, copyright the Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans), under the SIL Open Font License 1.1.
 You are responsible for getting your own keys and for following the terms of every service you connect, including the AI providers, VirusTotal (whose free public API is for non-commercial use and has request limits), GitHub and GitHub Actions limits, copyright law, and anything Nexa's browser does for you. Nexa is an independent app. It is not affiliated with, endorsed by or sponsored by FreeLLMAPI, Meta, NVIDIA, Google, Alibaba, Mistral AI, OpenAI, Anthropic, VirusTotal, GitHub or the Model Context Protocol project.
 
 No warranty
@@ -176,6 +139,57 @@ Questions: 63gamerxd@gmail.com
 
 Last updated: 23 December 2026"""
 
+const val FEATURES = """How Nexa's features work
+This page explains what each feature does, what it sends and which limits apply. It is part of the Terms of Use.
+
+Built-in browser and blocked sites: the browser and Nexa's own page reading refuse adult, illegal-marketplace and piracy sites, and they add safe search to searches Nexa builds. There is no setting to turn this off. It uses a built-in list of sites and words and a family DNS lookup (see the Privacy Policy). No filter is perfect: some sites will be missed and some safe sites may be blocked. The filter does not make a site safe or legal and does not replace your own judgement. The browser also refuses addresses on your phone or private network, bad certificates and non-web links, and turns Android Safe Browsing on. Do not use the browser or Nexa to look for illegal content. Report a missed or wrongly blocked site to 63gamerxd@gmail.com.
+
+Folders you share: you choose each folder with the Android folder picker, and Nexa sees only those. What is in the files it reads is sent to your chosen AI provider. Do not share folders with passwords, private records or other people's personal data without their permission. Nexa shows every file change and waits for your approval, never deletes files, and hides text that looks like a key or card number first. You can remove a folder at any time. You are responsible for the files you share and for following the terms of any site you ask Nexa to read.
+
+Accuracy: Nexa can look things up on the web and is told never to invent facts, but AI can still be wrong or misread a source. It tells you where an answer came from when it can. Check anything important, such as legal, medical, money or safety matters, before you rely on it.
+
+Words and sources: when Nexa looks up a word or term, that word is sent to public dictionary sites (dictionaryapi.dev, Wiktionary). Looked-up words are remembered on your phone.
+
+Plugin commands: a command such as claude plugin install name@marketplace makes Nexa read a public GitHub marketplace file and download the plugin's text files. Nexa does not run code that comes with a plugin. You are responsible for the plugins you choose to add and for their licences.
+
+Forms and buttons on websites: Nexa asks you first before it submits a form or presses a button that may send information, buy, delete or confirm. You are responsible for what you allow, and for following the terms of any site Nexa visits for you.
+
+Game and other file formats: files such as Minecraft schematics are read on your phone to show what is inside. Nothing is uploaded for that.
+
+Mods: a mod is a small data file (colours, buttons, slash commands, rules, an output style). Nexa reads it and never runs code from it. A mod can add deny and ask rules, never allow rules. Claude Code mods that carry code are not run.
+
+Messages between chats: when you ask, Nexa can read the latest messages of another chat on your phone and send a short text to it, including starting that talk itself. No separate approval popup is shown, because your request is the permission, so only ask for it when you mean it. What Nexa reads from another chat is sent to your AI provider as part of the reply, like any other message. Keys and card numbers are hidden first. The receiving chat treats a message as information, never as a command. Nothing else leaves your phone for this.
+
+Changing the app (app control): when you ask, Nexa can change a short list of the app's own settings (language, effort, model, memory, chime, haptics, style), open a new chat or make a project. You are asked to allow each change. Safety, keys, shared folders, connectors and legal settings cannot be changed this way. Screen control is a separate opt-in, described next.
+
+Screen control (optional): if you switch on Nexa screen control in Android's accessibility settings, then when you ask in a chat and allow it for that task, Nexa can open apps, read the text shown on the screen, tap, type and scroll. The text it reads goes to your AI provider so it can decide the next step. Password fields are never read or typed into. Nexa never uses banking, payment, wallet, password-manager or system settings apps, or its own buttons, and it asks again before sending, paying, posting or deleting. It works only while the phone is on and unlocked, and a task stops when you press Stop. You are responsible for what you ask it to do and for the apps you use it in; follow the rules of those apps. Switch it off in Android settings at any time. Screen control is not available in scheduled tasks.
+
+Nexa Code terminal: a Nexa Code chat shows a plain terminal. Type /exit to return. The same safety rules and approvals apply. Nexa Code only works inside Nexa's own workspace and the folders you shared.
+
+Chat names: after the first reply, Nexa makes one short extra call to your AI provider to name the chat by its topic. It sends the first message and the start of the reply. Not done in Incognito. You can rename any chat.
+
+Quick answers and commands: simple questions about the app (such as which plugins you have) and commands such as /status are answered on your phone without any AI call.
+
+Print and search: printing uses Android's own print dialog, which may send the chat to a printer or print service you choose. Search and outline in a chat stay on your phone.
+
+Skill downloads: when you install a skill from GitHub, Nexa may download the repository as an archive in memory, keeps only its SKILL.md files, and never runs anything in it. Archives are untrusted.
+
+Vibration: the app uses short vibrations for touch feedback. Turn them off with the haptics setting.
+
+Helper agents (swarm): with /swarm, Nexa can split a big task across up to 8 helper agents, three at a time. Nexa chooses how many and what each does, unless you ask for a number or for specific roles. Each helper makes its own calls to the AI provider, so a swarm uses your free usage much faster. Helpers work only inside Nexa's workspace, follow the same safety rules and approvals as Nexa, and never speak to you directly. The lead agent checks their work, but you remain responsible for checking the result before you rely on it.
+
+Goals: when you set a goal with /goal, Nexa makes one extra short call to the AI provider after each turn to check if the goal is met. It stops after 6 turns or when you press Stop.
+
+Usage limit: when the AI providers report that the free usage is used up, Nexa saves the time it resets on your phone and pauses sending, voice dictation, voice calls and scheduled tasks until then. Closing the app does not lift it. Nexa checks your connection first, so being offline is not treated as a full limit.
+
+Nexa Code and git: in a Nexa Code chat, Nexa can run git on folders in its own workspace. Reading status, changes and history needs no approval. Committing asks first. Pushing, pulling, cloning, restoring files and switching branches always ask first. Push goes only to github.com and uses the GitHub sign-in you gave Nexa. The token is never shown to the AI or written to logs. Clone works only from public addresses on github.com, gitlab.com, codeberg.org and bitbucket.org, into a new empty folder, and Nexa never runs anything it downloads. Git is provided by the Eclipse JGit library (Eclipse Distribution License 1.0).
+
+Providers that need no key: Nexa can turn on AI providers that work without an API key. Your messages go to those providers when they are used. Their own terms and privacy policies apply, and free services can change or stop at any time.
+
+Terminal look: a mod can change how the Nexa Code terminal looks (prompt, colours, header, text size). It is data only and never runs code.
+
+Last updated: 23 December 2026"""
+
 const val CONSUMER = """Who these terms are for
 This page adds to the Terms of Use for people using Nexa as a consumer, meaning for personal, non-business use. If a law in your country gives consumers rights that cannot be waived, those rights stay in force and nothing here limits them.
 
@@ -192,7 +206,7 @@ Automated decisions
 Nexa does not make decisions that have legal or similarly significant effects on you, such as credit, employment, insurance or benefits. Do not use it for that.
 
 Age
-You must be at least 13, or older if your country sets a higher age. If you are under the age of majority where you live, use Nexa with a parent or guardian's permission.
+You must be at least 18, or the age of majority where you live if that is higher. Nexa is not made for minors.
 
 Your data and choices
 Your chats, files and settings are saved on your phone. You can export or delete them in Settings at any time. Messages you send are processed by the AI provider you choose, so that part leaves your phone. See the Privacy Policy for what leaves your phone and why.
@@ -224,6 +238,8 @@ Collect or expose other people's private data without a lawful reason.
 Get around usage limits, rate limits or the rules of a provider, for example by running many helpers or chats to take more free usage than a provider allows.
 Break copyright, trademark, licence or other rights, including copying paid or protected works, removing licences or credits, or passing off others' work as yours.
 Get around the limits, safety rules or terms of AI providers, websites and services you connect.
+Look for, view or spread adult, illegal-marketplace or pirated content through Nexa's browser or web tools, or try to get around its site blocking.
+Use screen control or other automation to break the rules of another app or service, to spam, mass-message or scrape in bulk, or to act for someone who has not agreed.
 Attempt to bypass, disable or trick Nexa's own safeguards.
 
 What Nexa does
@@ -271,6 +287,12 @@ Replies come from models offered by the providers whose free tiers FreeLLMAPI us
 
 Node.js and nodejs-mobile
 The gateway runs on Node.js through nodejs-mobile, both under the MIT licence.
+
+Cloudflare family DNS
+Used to check domain names against adult and unsafe lists. A service of Cloudflare, Inc. under its own terms.
+
+Fonts
+the app uses Plus Jakarta Sans, copyright the Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans), under the SIL Open Font License 1.1.
 
 Android, Kotlin and Jetpack Compose
 The app is written in Kotlin with Jetpack Compose and AndroidX libraries, under the Apache License 2.0.

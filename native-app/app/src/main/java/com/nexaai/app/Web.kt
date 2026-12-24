@@ -190,6 +190,7 @@ object Safety {
 
   /** Null if the link looks safe, otherwise a reason to give up on it. Results are kept for 24 hours per site. */
   fun check(url: String): String? {
+    SiteBlock.check(url)?.let { return it }
     val h0 = try { java.net.URI(url).host } catch (e: Exception) { null }
     if (h0 != null) {
       if (h0 in allowed && privateBlock(url) == null) return null

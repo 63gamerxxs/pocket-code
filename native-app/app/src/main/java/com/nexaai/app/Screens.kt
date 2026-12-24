@@ -170,7 +170,7 @@ fun Gate(st: AppState) {
       append("I have read and accept the ")
       fun link(d: String) { pushStringAnnotation("doc", d); pushStyle(androidx.compose.ui.text.SpanStyle(color = p.text, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, fontWeight = FontWeight.Medium)); append(d); pop(); pop() }
       link(docs[0]); append(", the "); link(docs[1]); append(", the "); link(docs[2]); append(", the "); link(docs[3]); append(" and the "); link(docs[4])
-      append(". I am at least 13 years old, and I understand that AI replies can be wrong.")
+      append(". I am at least 18 years old, and I understand that AI replies can be wrong.")
     }
   }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -197,7 +197,7 @@ fun Gate(st: AppState) {
       }
     }
   }
-  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use", "Usage Policy" -> AUP; "Responsible Disclosure Policy" -> RDP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
+  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "How features work" -> FEATURES; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use", "Usage Policy" -> AUP; "Responsible Disclosure Policy" -> RDP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
 }
 
 @Composable
@@ -787,6 +787,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
         GroupCard {
           ActionRow("shield", "Privacy Policy") { doc = "Privacy Policy" }
           ActionRow("file-text", "Terms of Use") { doc = "Terms of Use" }
+          ActionRow("file-text", "How features work", "What each feature sends and its limits") { doc = "How features work" }
           ActionRow("file-text", "Consumer Terms") { doc = "Consumer Terms" }
           ActionRow("shield", "Usage Policy") { doc = "Usage Policy" }
           ActionRow("shield", "Responsible Disclosure Policy") { doc = "Responsible Disclosure Policy" }
@@ -901,7 +902,7 @@ fun SettingsScreen(st: AppState, initialTab: Int, openLog: () -> Unit, openKeys:
     } } }
     Spacer(Modifier.height(Sp.l))
   }
-  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use", "Usage Policy" -> AUP; "Responsible Disclosure Policy" -> RDP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
+  doc?.let { DocDialog(it, when (it) { "Privacy Policy" -> PRIVACY; "How features work" -> FEATURES; "Consumer Terms" -> CONSUMER; "Credits and licences" -> CREDITS; "Acceptable Use", "Usage Policy" -> AUP; "Responsible Disclosure Policy" -> RDP; "Copyright and Takedown" -> COPYRIGHT; else -> TERMS }) { doc = null } }
 }
 
 @Composable
