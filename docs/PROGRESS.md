@@ -322,3 +322,11 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Play Store risk: accessibility apps need Google review and a declaration; may be rejected. Sideload is fine.
 - Android may block opening apps from the background; tool says so.
 - Legal updated (23 December 2026, POLICY_VERSION 2026-12-23).
+
+## Batch 24
+- COMPLETED: selection box slides in from the left with a fade and slides out the same way; empty box is rounded like the selected one; selection stays after a cancelled delete; Outline became "Message history" (all messages, tap to jump); composer padding, top alignment and fade; command highlighting in chat and Nexa Code; /exit as a real command; selectable terminal text.
+- COMPLETED: chats working in one project use per-chat file claims (Claims.kt, `.nexa/claims.json`): writes claim the file automatically, claims expire after 20 minutes and drop when the chat's run ends, other chats see who holds what.
+- COMPLETED: swarm up to 300 helpers, up to 30 at once, warning dialog above 24 helpers or 12 at once, helper results trimmed so 300 results fit the orchestrator's context.
+- COMPLETED: restricted-settings instructions in the Screen control dialog.
+- NEXT: keep-working mode (time budget, standing approval, stuck check, notifications, scheduled repeat); investigate connectors shown without Wi-Fi; stable release signing key for Play Protect.
+- VERIFIED: compiles in CI only. Not run on a device.
