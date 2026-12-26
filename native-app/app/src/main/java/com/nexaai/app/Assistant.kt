@@ -204,7 +204,7 @@ fun AssistUi(st: AppState, close: () -> Unit) {
     val s = AssistBridge.startText; AssistBridge.startText = ""
     if (s.length > 2) go(s, true) else if (!st.busy) kotlinx.coroutines.delay(250).also { tapOrb() }
   }
-  DisposableEffect(Unit) { onDispose { try { reco[0]?.destroy() } catch (e: Exception) { } } }
+  DisposableEffect(Unit) { onDispose { try { reco[0]?.cancel() } catch (e: Exception) { } } }
   val mode = if (phase == "listening") "listening" else if (st.busy) "thinking" else if (Speaker.speaking) "speaking" else "idle"
   val last = st.current.msgs.lastOrNull()?.takeIf { it.role == "assistant" && started }
   val fileRe = remember { Regex("\\[\\[file:(.+?)]]") }
