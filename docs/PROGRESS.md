@@ -345,3 +345,8 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Drafts shared with Nexa Code; scrollable terminal commands; message history dates.
 - Legal updated (policy 2026-12-26). Content scan: only safety blocklists contain such words.
 - Status: compile-only; never run on device.
+
+## Batch 27
+- Drawer alignment: search, labels and rows share a 13dp inset.
+- New /eval command: fixed self-test with known answers and score.
+- Still compile-only.

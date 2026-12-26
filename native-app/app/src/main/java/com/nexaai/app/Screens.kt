@@ -288,7 +288,7 @@ fun Home(st: AppState) {
         Spacer(Modifier.height(Sp.l))
         SearchBox("Search", q) { q = it }
         Spacer(Modifier.height(Sp.l))
-        Row(Modifier.fillMaxWidth().padding(start = Sp.s, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = Sp.m, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
           Text("Projects", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
           Box(Modifier.size(36.dp).clip(rs(40)).pressable { editing = Project(id = "", name = ""); pName = ""; pIns = "" }, contentAlignment = Alignment.Center) { Lucide("plus", p.text, 18.dp) }
         }
@@ -322,7 +322,7 @@ fun Home(st: AppState) {
           }
         }
         Spacer(Modifier.height(Sp.s))
-        Text("Recent", color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = Sp.s, bottom = Sp.xs))
+        Text("Recent", color = p.muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = Sp.m, bottom = Sp.xs))
         val shown = st.chats.filter { (q.isNotBlank() || st.projectOf(it) == null) && (q.isBlank() || it.title.contains(q, true) || it.msgs.any { m -> m.text.contains(q, true) }) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           itemsIndexed(shown, key = { _, it -> it.id }) { idx, c ->
@@ -1360,7 +1360,7 @@ fun MemoryTab(st: AppState) {
 @Composable
 fun SearchBox(hint: String, value: String, onChange: (String) -> Unit) {
   val p = LocalPal.current
-  Row(Modifier.fillMaxWidth().height(48.dp).clip(rs(40)).background(p.text.copy(alpha = 0.08f)).padding(horizontal = Sp.l, vertical = 0.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().height(48.dp).clip(rs(40)).background(p.text.copy(alpha = 0.08f)).padding(horizontal = Sp.m, vertical = 0.dp), verticalAlignment = Alignment.CenterVertically) {
     Lucide("search", p.muted, 18.dp); Spacer(Modifier.width(Sp.s))
     Box(Modifier.weight(1f)) {
       if (value.isEmpty()) Text(hint, color = p.muted, fontSize = 15.sp)
@@ -1524,7 +1524,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
     } else if (hold.value > 0f) hold.animateTo(0f, tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing))
   }
   val fillTone = p.text
-  Row(Modifier.fillMaxWidth().padding(horizontal = Sp.xs).clip(rs(14)).background(bg).heightIn(min = 46.dp)
+  Row(Modifier.fillMaxWidth().clip(rs(14)).background(bg).heightIn(min = 46.dp)
     .drawBehind { if (hold.value > 0f) drawRect(fillTone.copy(alpha = 0.12f * hold.value)) }
     .pointerInput(selecting, c.id) { detectTapGestures(onPress = { if (!selecting) { pressing = true; tryAwaitRelease(); pressing = false } }, onTap = { if (selecting) onToggle() else onOpen() }) }
     .padding(start = Sp.m + indent.dp, top = Sp.xs, bottom = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
