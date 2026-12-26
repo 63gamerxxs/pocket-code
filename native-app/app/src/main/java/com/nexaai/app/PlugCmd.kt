@@ -9,10 +9,23 @@ import org.json.JSONObject
  * and installs it the same way as any GitHub plugin. Nothing from the repo is run.
  */
 object PlugCmd {
+  /** Turns pasted shell text into single commands: joins line breaks, splits on && and ;, and unrolls `for x in a b c; do ... $x ...; done`. */
+  fun expand(input: String): List<String> {
+    var t = input.replace("\r", "").replace(Regex("\\\\\\s*\\n"), " ")
+    val forRe = Regex("(?s)for\\s+(\\w+)\\s+in\\s+([^;\\n]+?)\\s*[;\\n]\\s*do\\s+(.*?)\\s*[;\\n]?\\s*done")
+    t = forRe.replace(t) { m ->
+      val v = m.groupValues[1]; val items = m.groupValues[2].trim().split(Regex("\\s+")); val body = m.groupValues[3].trim().trimEnd(';')
+      items.joinToString("\n") { it -> body.replace("\${" + v + "}", it).replace("$" + v, it) }
+    }
+    return t.split(Regex("\\s*(?:&&|;|\\n)\\s*")).map { it.replace("\"", "").replace("'", "").trim() }
+      .filter { it.isNotEmpty() && it != "do" && it != "done" && !it.startsWith("#") }.take(30)
+  }
+  val installLike = Regex("(?i)^\\s*(?:sudo\\s+)?(npx|(?:(?:claude|codex|chatgpt|openai)\\s+)?/?plugins?\\s+(?:install|add|marketplace\\s+add)|(?:claude|codex)\\s+mcp\\s+add|gemini\\s+extensions?\\s+install|npm\\s+(?:i|install)|pnpm\\s+(?:add|dlx)|uvx?\\s+(?:tool\\s+install|run)?|pip3?\\s+install|pipx\\s+install|bunx)\\s+\\S+")
+
   private val known = mapOf("claude-plugins-official" to "anthropics/claude-plugins-official")
   class Res(val owner: String = "", val repo: String = "", val root: String = "", val name: String = "", val err: String? = null)
 
-  fun match(t: String): MatchResult? = Regex("(?is)^\\s*/?(?:claude\\s+)?plugins?\\s+(install|add|marketplace\\s+add)\\s+(\\S+)").find(t.lines().firstOrNull().orEmpty())
+  fun match(t: String): MatchResult? = Regex("(?is)^\\s*/?(?:(?:claude|codex|chatgpt|openai)\\s+)?plugins?\\s+(install|add|marketplace\\s+add)\\s+(\\S+)").find(t.lines().firstOrNull().orEmpty())
 
   private fun markets(s: Store): Map<String, String> {
     val m = LinkedHashMap(known)

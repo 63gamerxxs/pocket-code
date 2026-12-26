@@ -181,7 +181,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
         Text("Add your own", color = p.text, style = Type.title)
         Text("Paste a command (npx, npm, uv, pip), a GitHub name like owner/repo, or the https address of a connector. Nexa looks it up first and tells you if it doesn't exist.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(top = Sp.xs, bottom = Sp.m))
         Field("Command, name or link", custom) { custom = it }
-        Pill("Add") { st.addCommand(custom); custom = "" }
+        Pill("Add") { st.addCommands(custom); custom = "" }
         Spacer(Modifier.height(Sp.l))
       }
       return@Column
@@ -213,7 +213,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
               "pbakaus/impeccable" to "Polish, critique and refine interfaces",
               "charlie947/motion-graphics-skills" to "Motion and animation craft",
               "Owl-Listener/designer-skills" to "Design systems, research and UX writing"
-            ).forEach { (repo, sub) -> ActionRow("sparkles", repo.substringAfter('/'), sub) { st.addCommand(repo) } }
+            ).forEach { (repo, sub) -> ActionRow("sparkles", repo.substringAfter('/'), sub) { st.addCommands(repo) } }
           }
         }
         itemsIndexed(view.take(shownN), key = { _, it -> it.kind.toString() + it.a + it.b + it.name }) { idx, d ->

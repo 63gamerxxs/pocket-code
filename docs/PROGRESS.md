@@ -350,3 +350,13 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Drawer alignment: search, labels and rows share a 13dp inset.
 - New /eval command: fixed self-test with known answers and score.
 - Still compile-only.
+
+## Batch 28
+- Pasted install blocks work: several lines, && chains, for loops, claude/codex/chatgpt/gemini prefixes, MCP urls, links in free text. Each runs in turn; no PyPI fallback for plugin names.
+- Skills: Nexa loads fitting skills on its own and never asks permission.
+- Composer placeholder uses the same text style as typed text (aligned).
+- Nexa Code: one status line that fades between real steps.
+- MIUI dark mode: opt out of forced dark (theme, manifest, decor view).
+- Screen control faster: each step returns the new screen, shorter waits; new tap_at, long_press, swipe, drag.
+- New guide_screen tool: glowing box/circle/arrow and label overlay, no approval, auto fades.
+- Status: compile-only; never run on device.

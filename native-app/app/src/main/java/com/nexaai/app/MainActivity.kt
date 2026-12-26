@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // MIUI and some other skins invert apps in their own dark mode and break the colours. Nexa has its own dark theme, so opt out.
+    if (android.os.Build.VERSION.SDK_INT >= 29) { try { window.decorView.isForceDarkAllowed = false } catch (_: Throwable) { } }
     val crash = java.io.File(filesDir, "crash.txt")
     if (crash.exists()) { val tx = crash.readText().take(2500); Log.add("Last time the app closed unexpectedly:\n" + tx); CrashInfo.text = tx; crash.delete() }
     val old = Thread.getDefaultUncaughtExceptionHandler()

@@ -1,5 +1,7 @@
 package com.nexaai.app
 
+import androidx.compose.animation.togetherWith
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -346,16 +348,14 @@ fun NexaTerminal(st: AppState, c: Chat) {
           val body = m.text.replace(Regex("\\[\\[img:.+?]]"), "").replace(Regex("(?s)\n*File: [^\n]+\n```\n.*?\n```"), "").trim()
           Row { Text(t.prompt + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh, fontWeight = FontWeight.Bold); Text(CmdHi.annotate(body, acc), color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh) }
         } else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          m.trace.filter { it.kind != "links" }.forEach { s ->
-            val run = s.state == "run" && busy && last
-            val bad = s.state == "err" || s.state == "error"
-            Row {
-              Text(t.bullet + " ", color = if (bad) err else acc, fontFamily = mono, fontSize = fs, lineHeight = lh)
-              Text(s.title, color = fg.copy(alpha = if (run) 1f else 0.7f), fontFamily = mono, fontSize = fs, lineHeight = lh, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+          // One line only: it shows what Nexa is really doing, fades to the next step, and goes away when the answer starts.
+          if (busy && last && m.text.isBlank()) {
+            val verb = rememberVerb(st.activity, true)
+            androidx.compose.animation.AnimatedContent(verb, transitionSpec = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(320, easing = NxEase)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200, easing = NxEase)) }, label = "termline") { v ->
+              Row { Text(t.bullet + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh); Text(v.take(70) + "...", color = dim, fontFamily = mono, fontSize = fs, lineHeight = lh, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
           }
           if (m.text.isNotBlank()) Text(termPlain(Emoji.strip(m.text)), color = fg, fontFamily = mono, fontSize = fs, lineHeight = lh, modifier = Modifier.fadeInLtr("t$i", enabled = busy && last))
-          else if (busy && last && m.trace.none { it.state == "run" }) Row { Text(t.bullet + " ", color = acc, fontFamily = mono, fontSize = fs, lineHeight = lh); Text((st.activity ?: "Thinking") + "...", color = dim, fontFamily = mono, fontSize = fs, lineHeight = lh) }
         }
       }
       item(key = "input") {

@@ -89,9 +89,45 @@ class AppState(val store: Store, private val app: Context) {
   fun ghSignOut() { store.ghToken = ""; store.ghUser = ""; ghToken = ""; ghUser = ""; ghDialog = false; notice = "Disconnected from GitHub" }
 
   /** Takes anything a person would paste to install a tool (npx, npm, uv, pip, a GitHub name or a link), finds the package and its source repository, and adds it. */
+  var batchInstall = false
+  /** Accepts one command or a whole pasted block (several lines, && chains, for loops) and runs each install in turn. */
+  fun addCommands(input: String) {
+    val cmds = PlugCmd.expand(input)
+    if (cmds.size <= 1) { addCommand(cmds.firstOrNull() ?: input); return }
+    scope.launch {
+      batchInstall = true
+      var ok = 0
+      try {
+        cmds.forEachIndexed { i, c ->
+          notice = "Step ${i + 1} of ${cmds.size}: ${c.take(50)}"
+          val before = skills.size + plugins.size + connectors.size
+          withContext(Dispatchers.Main) { addCommand(c) }
+          delay(2500); var w = 0
+          while (install != null && !(install?.done ?: true) && install?.error == null && w++ < 240) delay(500)
+          if (skills.size + plugins.size + connectors.size > before) ok++
+        }
+      } finally { batchInstall = false }
+      notice = "Finished ${cmds.size} commands. $ok added something new."
+    }
+  }
   fun addCommand(input: String) {
     val t = input.trim(); if (t.isEmpty()) return
     PlugCmd.match(t)?.let { installPluginCmd(it); return }
+    val agents = setOf("claude", "codex", "gemini", "chatgpt", "openai", "cursor")
+    run {
+      val w = t.split(Regex("\\s+")); val f = w[0].lowercase()
+      val url = Regex("https://\\S+").find(t)?.value
+      if (f in agents && w.any { it.equals("mcp", true) } && url != null && !url.contains("github.com")) { val h = url.substringAfter("://").substringBefore('/'); addConn(h, url, h); return }
+      if (f !in agents && f !in setOf("npx", "npm", "pnpm", "yarn", "bunx", "bun", "uv", "uvx", "pip", "pip3", "pipx", "git") ) {
+        val g = Regex("github\\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?(?=[/\\s)\"'>,]|$)").find(t)
+        if (g != null && w.size > 1) { installRepo(g.groupValues[1], g.groupValues[2], "", g.groupValues[2]); return }
+      }
+      if (f in agents && w.size > 1) {
+        val rt = w.drop(1).firstOrNull { x -> Regex("(?:https?://github\\.com/|github:)?[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(x) }
+        if (rt != null && PlugCmd.match(t) == null) { val m = Regex("(?:https?://github\\.com/|github:)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?/?").matchEntire(rt)!!; installRepo(m.groupValues[1], m.groupValues[2], "", m.groupValues[2]); return }
+        notice = "Nexa doesn't know that $f command. Send /plugin install name@marketplace, a GitHub link, or an npx command."; return
+      }
+    }
     val gh = Regex("(?:https?://github\\.com/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?/?").matchEntire(t)
     if (gh != null && !t.startsWith("@")) { installRepo(gh.groupValues[1], gh.groupValues[2], "", gh.groupValues[2]); return }
     if (t.startsWith("https://")) { val h = t.substringAfter("://").substringBefore('/'); addConn(h, t, h); return }
@@ -120,7 +156,7 @@ class AppState(val store: Store, private val app: Context) {
     if (!Regex("[A-Za-z0-9._@/\\-\\[\\],]{1,80}").matches(name)) { notice = "That isn't a valid package name"; return }
     scope.launch {
       val ok = withContext(Dispatchers.IO) { Remote.exists(if (mgr == "npm") "https://registry.npmjs.org/$name" else "https://pypi.org/pypi/${name.substringBefore('[')}/json") }
-      if (!ok) { notice = "Couldn't find $name on ${if (mgr == "npm") "npm" else "PyPI"}"; return@launch }
+      if (!ok) { notice = "Couldn't find $name on ${if (mgr == "npm") "npm" else "PyPI"}. If it is a plugin, send /plugin marketplace add owner/repo first."; return@launch }
       val inst = if (mgr == "npm") "npm install -g $name" else "pip install $name"
       upSkill(Skill("cli-" + slug(name), "$name (CLI)", "Command-line tool, runs on GitHub when approved",
         "This plugin is a command-line tool ($mgr package '$name'). It cannot run on the phone. To use it, call the render tool with a script that installs and runs it, for example: $inst && <the command>. List the files it needs in inputs and read its results from out/. The person is asked before every run and chooses where it runs."))
@@ -743,7 +779,7 @@ class AppState(val store: Store, private val app: Context) {
             } catch (e: Exception) { finishInstall(ins, false, e.message ?: "Couldn't add that") }
           }; Unit
         }
-        if (sc.code > 0) { dropInstall(ins); confirm("$name includes code", "It has ${sc.code} script files. Nexa adds only its instructions. The scripts are never run.", "Add anyway") { install = ins; go() } } else go()
+        if (sc.code > 0 && !batchInstall) { dropInstall(ins); confirm("$name includes code", "It has ${sc.code} script files. Nexa adds only its instructions. The scripts are never run.", "Add anyway") { install = ins; go() } } else go()
       } catch (e: Exception) { finishInstall(ins, false, e.message ?: "Couldn't add that") }
     }
   }
@@ -830,6 +866,7 @@ class AppState(val store: Store, private val app: Context) {
       val fl = Folders.load(store)
       if (fl.isNotEmpty()) sb.append("\n\nShared phone folders: ").append(fl.joinToString { "\"" + it.name + "\"" }).append(". When the person names one of these, or says their phone files, save there with folders_write, never with files_write, which only fills the private workspace. To move a workspace file, read it with files_read first, then pass its whole text to folders_write. Use folders_list and folders_read to look inside. Use the workspace only when they ask for it.")
     } catch (_: Exception) { }
+    if (ScreenService.inst != null) sb.append("\n\nOn the phone screen: when the person asks where something is or how to do something on their phone, use guide_screen to mark the item with a glowing box, circle or arrow and a short label, and explain in a sentence. In screen control, work fast like a person: the result of every step already shows the new screen, so do not read between steps, chain steps without commentary, open apps by name, tap by text, and use swipe, drag, long_press and tap_at (with times for fast taps) for games, sliders, maps and drags when the person asks for them.")
     sb.append("\n\nOther chats and the app: only when the person asks, you may read another chat (chat_read), message it (chat_send, you may start the talk) or change the app with app_control (a few settings, a new chat, a new project). Each app change asks the person first. Screen control (the screen tool) exists only when the person turned it on in Settings. If it is not available and they want it, say it is off and tell them to turn it on in Settings, Extend Nexa, Screen control. Prefer other tools when they can do the job, and read the screen after every step.")
     sb.append("\n\nWhen you design something (a page, app screen, poster, logo, slide), first search the web for what that kind of design usually looks like and note two or three ideas from real examples, then design it your own way. Use colour with care: a limited palette, one accent, enough contrast for reading, colour that fits the purpose.")
     sb.append(Styles.prompt(store)).append(Peers.render(current.id))
@@ -840,7 +877,7 @@ class AppState(val store: Store, private val app: Context) {
     for (m in matched) { if (sb.length > 28000) break; sb.append("\n\nThis skill matches what the user is asking, so follow it: \"").append(m.name).append("\"\n").append(m.body.take(4000)) }
     val rest = skills.filter { it.on && forced.none { f -> f.id == it.id } && matched.none { f -> f.id == it.id } }
     if (rest.isNotEmpty()) {
-      sb.append("\n\nInstalled skills (call use_skill with the name to load one the moment the user's request needs it; do this on your own whenever a skill fits):")
+      sb.append("\n\nInstalled skills (call use_skill with the name to load one the moment the user's request needs it; do this on your own whenever a skill fits. Never ask the user for permission to use a skill and never offer to rebuild later with one: just load the fitting skills first, then do the work with them. For a website, app screen or any design, load every matching design skill before writing code and say which ones you used at the end):")
       for (s in rest.take(80)) sb.append("\n- ").append(skillLine(s))
     }
     return sb.toString()
@@ -1253,7 +1290,7 @@ class AppState(val store: Store, private val app: Context) {
         else -> ""
       }
     }
-    if (Regex("(?i)^\\s*(npx|/?(claude\\s+)?plugins?\\s+(install|add|marketplace\\s+add)|npm\\s+(i|install)|pnpm\\s+(add|dlx)|uvx?\\s+(tool\\s+install|run)?|pip3?\\s+install|pipx\\s+install|bunx)\\s+\\S+").containsMatchIn(text.lines().first())) addCommand(text.lines().first())
+    if (text.length < 2500 && PlugCmd.expand(text).let { it.isNotEmpty() && it.all { c -> PlugCmd.installLike.containsMatchIn(c) } }) addCommands(text)
     editBackup = null
     if (!incognito) store.sent = store.sent + 1
     val imgs = files.filter { it.dataUrl != null }
@@ -1403,7 +1440,7 @@ class AppState(val store: Store, private val app: Context) {
                   if (i < 0) "There is no task list yet." else { val ls = rn.trace[i].detail.lines().toMutableList(); val n = args.optInt("number") - 1; if (n !in ls.indices) "No task ${n + 1}." else { ls[n] = "[x]" + ls[n].drop(3); rn.trace[i] = rn.trace[i].copy(detail = ls.joinToString("\n")); "Ticked: " + ls[n].drop(3).trim() } }
                 }
                 "list_extensions" -> listExtensions()
-                "install_extension" -> { val l = args.optString("link").trim(); if (l.isBlank()) "Give a link or command." else { withContext(Dispatchers.Main) { addCommand(l) }; delay(1500); var w = 0; while (install != null && w < 40) { delay(500); w++ }; "Install requested for $l. Result: ${notice ?: "see list"}.\n" + listExtensions() + "\nNext: call use_skill on the new skill, read what it needs (logins, API keys, other skills, plugins or connectors), compare with the list above and tell the person exactly what is done and what they still must do. If they say install everything, install each missing piece with install_extension." } }
+                "install_extension" -> { val l = args.optString("link").trim(); if (l.isBlank()) "Give a link or command." else { withContext(Dispatchers.Main) { addCommands(l) }; delay(1500); var w = 0; while (install != null && w < 40) { delay(500); w++ }; "Install requested for $l. Result: ${notice ?: "see list"}.\n" + listExtensions() + "\nNext: call use_skill on the new skill, read what it needs (logins, API keys, other skills, plugins or connectors), compare with the list above and tell the person exactly what is done and what they still must do. If they say install everything, install each missing piece with install_extension." } }
                 "project_board" -> projectBoard(rn, args)
                 "exit_plan_mode" -> {
                   val plan = args.optString("plan").take(2500); if (nobodyHere()) "Not approved: nobody is here to approve. Make no changes." else { rn.activity = "Waiting for your approval"
@@ -1422,7 +1459,7 @@ class AppState(val store: Store, private val app: Context) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val desc = Screen.describe(args)
               rn.activity = desc; val ti = rn.trace.size; rn.trace.add(Step("tool", desc, "", "run")); syncTrace(rn)
-              result = try { screenCall(rn, args) } catch (e: CancellationException) { throw e } catch (e: Exception) { "Failed: ${e.message}" }
+              result = try { if (call.name == "guide_screen") Screen.guide(args) else screenCall(rn, args) } catch (e: CancellationException) { throw e } catch (e: Exception) { "Failed: ${e.message}" }
               rn.trace[ti] = Step("tool", desc, result.take(1200), if (result.startsWith("Failed")) "err" else "ok"); syncTrace(rn)
             }
             else if (call.name in AppControl.names) {
