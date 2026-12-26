@@ -82,11 +82,9 @@ fun LoadingScreen() {
   var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
   androidx.compose.runtime.LaunchedEffect(Unit) { val t0 = System.currentTimeMillis(); while (Engine.state != "ready" && Engine.state != "error" && System.currentTimeMillis() - t0 < 15000) kotlinx.coroutines.delay(150); kotlinx.coroutines.delay(300); on = false }
   androidx.compose.animation.AnimatedVisibility(on, exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(320))) {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "ld")
-    val sc by t.animateFloat(0.94f, 1.06f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "s")
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(p.bg), contentAlignment = androidx.compose.ui.Alignment.Center) {
       androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-        Logo(88.dp, androidx.compose.ui.Modifier.graphicsLayer { scaleX = sc; scaleY = sc }, roam = true)
+        Logo(72.dp, roam = true)
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(28.dp))
         androidx.compose.material3.Text(Engine.message, color = p.muted, fontSize = 14.sp)
       }

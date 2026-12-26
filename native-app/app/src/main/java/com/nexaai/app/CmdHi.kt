@@ -13,7 +13,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 object CmdHi {
   private val re = Regex("(?<=^|\\s)/([A-Za-z0-9-]+)")
 
-  private fun known(): Set<String> = try { (Cmds.every().map { it.name.lowercase() } + listOf("exit", "stop")).toSet() } catch (e: Exception) { setOf("exit", "stop") }
+  private fun known(): Set<String> = try { (Cmds.every().map { it.name.lowercase() } + (Holder.s?.skills?.map { it.id.lowercase() } ?: emptyList()) + listOf("exit", "stop")).toSet() } catch (e: Exception) { setOf("exit", "stop") }
 
   fun annotate(text: String, color: Color): AnnotatedString {
     if (!text.contains('/')) return AnnotatedString(text)

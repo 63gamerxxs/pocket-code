@@ -87,6 +87,7 @@ fun Root(st: AppState) {
         confirmButton = { AppTextButton({ st.saveToken(c, tok) }) { Text("Connect") } }, dismissButton = { AppTextButton({ st.tokenFor = null }) { Text("Cancel") } })
     }
     SchedWarnDialog(st)
+    EarsDialog()
     CrashInfo.text?.let { t ->
       AppDialog(onDismissRequest = { CrashInfo.text = null }, title = { Text("Nexa closed unexpectedly") },
         text = { Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = 320.dp)) { Text(t, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } },
@@ -441,10 +442,21 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
   val total = c.msgs.sumOf { it.text.length }
   val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { st.attach(it) }
   val pickImg = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { st.attach(it) }
-  val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
-    val t = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-    if (t != null) text = (text + " " + t).trim()
+  // The microphone is Nexa's own (Ears), on the phone. It fills the box with what it hears.
+  val ctxM = androidx.compose.ui.platform.LocalContext.current
+  var listening by remember { mutableStateOf(false) }
+  var heardLive by remember { mutableStateOf("") }
+  var micLevel by remember { mutableFloatStateOf(0f) }
+  val micSess = remember { arrayOfNulls<Ears.Session>(1) }
+  DisposableEffect(Unit) { onDispose { micSess[0]?.cancel() } }
+  fun startMic() {
+    Ears.ensure(ctxM) {
+      heardLive = ""; micLevel = 0f; listening = true
+      val s = Ears.Session(ctxM, false, { heardLive = it }, { t0 -> text = (text + " " + t0).trim() }, { micLevel = it }, { e -> listening = false; micSess[0] = null; if (e != null) st.notice = e })
+      micSess[0] = s; s.start()
+    }
   }
+  val micPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> if (ok) startMic() else st.notice = "Microphone is off for Nexa. Turn it on in Android settings." }
   var stick by remember { mutableStateOf(true) }
   var composerH by remember { mutableIntStateOf(0) }
   LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress to list.canScrollForward }.collect { (moving, more) -> if (moving && more) stick = false else if (!more) stick = true } }
@@ -470,7 +482,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         if (c.msgs.isNotEmpty()) WavyTitle(c.title)
         if (st.incognito) Text("Incognito", color = p.muted, fontSize = 13.sp, maxLines = 1)
       }
-      if (c.msgs.isNotEmpty()) Box {
+      if (c.msgs.isNotEmpty() && !st.incognito) Box {
         RoundBtn("ellipsis") { chatMenu = true }
         AppMenu(chatMenu, { chatMenu = false }, shape = rs(18), containerColor = p.recess) {
           MenuRow("search", "Search in chat", false) { chatMenu = false; searching = true }
@@ -517,7 +529,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
           }
         }
         hits.forEach { s ->
-          Column(Modifier.fillMaxWidth().pressable { if (st.slashes.none { it.id == s.id }) st.slashes.add(s); text = text.substring(0, slashIdx).trimEnd() }.padding(horizontal = Sp.l, vertical = Sp.s)) {
+          Column(Modifier.fillMaxWidth().pressable { text = text.substring(0, slashIdx) + "/" + s.id + " " }.padding(horizontal = Sp.l, vertical = Sp.s)) {
             Text("/" + s.id, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             if (s.desc.isNotBlank()) Text(s.desc, color = p.muted, fontSize = 13.sp, maxLines = 1)
           }
@@ -525,6 +537,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         if (cmds.isEmpty() && hits.isEmpty()) Text("No command matches. Send it anyway and Nexa will work out what you mean.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(Sp.l))
       }
     }
+    if (listening) ListenOverlay(micLevel, heardLive, onDone = { micSess[0]?.finish() }, onCancel = { micSess[0]?.cancel(); listening = false; micSess[0] = null })
     var picker by remember { mutableStateOf(false) }
     var effMenu by remember { mutableStateOf(false) }
     if (picker) AppDialog(onDismissRequest = { picker = false }, title = { Text("Model") }, text = { ModelPicker(st) }, confirmButton = { AppTextButton({ picker = false }) { Text("Done") } })
@@ -533,16 +546,6 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         Lucide("pencil", p.muted, 16.dp); Spacer(Modifier.width(Sp.s))
         Text("Editing a message", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text("Cancel", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.cancelEdit(); text = "" }.padding(horizontal = Sp.m, vertical = 7.dp))
-      }
-    }
-    if (st.pending.isNotEmpty() || st.slashes.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = Sp.xs), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      st.slashes.toList().forEach { s -> Row(Modifier.clip(rs(40)).background(p.accent).pressable { st.slashes.remove(s) }.padding(start = Sp.m, end = Sp.s, top = Sp.s, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) { Text("/" + s.id, color = p.onAccent, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(Sp.xs)); Lucide("x", p.onAccent, 14.dp) } }
-      st.pending.toList().forEach { f ->
-        val bmp = remember(f) { f.dataUrl?.let { u -> try { val by = android.util.Base64.decode(u.substringAfter(","), android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size)?.asImageBitmap() } catch (e: Exception) { null } } }
-        if (bmp != null) Box(Modifier.size(76.dp).clip(rs(16))) {
-          Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-          Box(Modifier.align(Alignment.TopEnd).padding(Sp.xs).size(24.dp).clip(rs(24)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).pressable { st.pending.remove(f) }, contentAlignment = Alignment.Center) { Lucide("x", androidx.compose.ui.graphics.Color.White, 14.dp) }
-        } else Row(Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.pending.remove(f) }.padding(start = Sp.m, end = Sp.s, top = Sp.s, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) { Text(f.name.take(22), color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(Sp.xs)); Lucide("x", p.muted, 14.dp) }
       }
     }
     val tone = p.text
@@ -565,7 +568,17 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     var fieldLines by remember { mutableIntStateOf(1) }
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).then(if (p.dark) Modifier else Modifier.shadow(8.dp, androidx.compose.foundation.shape.RoundedCornerShape(30.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f))).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
-      Column(Modifier.fillMaxWidth()) {
+      Column(Modifier.fillMaxWidth().animateContentSize(spring(1f, 420f))) {
+        if (st.pending.isNotEmpty() || st.slashes.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = Sp.m, end = Sp.m, top = Sp.m), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          st.slashes.toList().forEach { s -> Row(Modifier.clip(rs(40)).background(p.accent).pressable { st.slashes.remove(s) }.padding(start = Sp.m, end = Sp.s, top = Sp.s, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) { Text("/" + s.id, color = p.onAccent, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(Sp.xs)); Lucide("x", p.onAccent, 14.dp) } }
+          st.pending.toList().forEach { f ->
+            val bmp = remember(f) { f.dataUrl?.let { u -> try { val by = android.util.Base64.decode(u.substringAfter(","), android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size)?.asImageBitmap() } catch (e: Exception) { null } } }
+            if (bmp != null) Box(Modifier.size(76.dp).clip(rs(16))) {
+              Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+              Box(Modifier.align(Alignment.TopEnd).padding(Sp.xs).size(24.dp).clip(rs(24)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).pressable { st.pending.remove(f) }, contentAlignment = Alignment.Center) { Lucide("x", androidx.compose.ui.graphics.Color.White, 14.dp) }
+            } else Row(Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.pending.remove(f) }.padding(start = Sp.m, end = Sp.s, top = Sp.s, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) { Text(f.name.take(22), color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(Sp.xs)); Lucide("x", p.muted, 14.dp) }
+          }
+        }
         Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad.coerceAtLeast(0.dp), end = endPad.coerceAtLeast(0.dp), top = topPad.coerceAtLeast(0.dp), bottom = 12.dp)
           .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
           .drawWithContent { drawContent(); if (fieldLines > 6) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Black, startY = 0f, endY = 28.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 28.dp.toPx()), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) }, contentAlignment = if (expanded) Alignment.TopStart else Alignment.CenterStart) {
@@ -610,8 +623,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
       }
       Row(Modifier.align(Alignment.BottomEnd).padding(Sp.s), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(rs(40)).background(btnBg).pressable {
-          if (st.limited()) { st.quotaHidden = false; st.notice = "Usage limit reached. Voice is paused until it resets." } else try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, Holder.s?.store?.lang?.ifBlank { null } ?: java.util.Locale.getDefault().toLanguageTag()))
-          } catch (e: Exception) { st.notice = "Voice input isn't available on this phone" }
+          if (ctxM.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) startMic() else micPerm.launch(android.Manifest.permission.RECORD_AUDIO)
         }, contentAlignment = Alignment.Center) { Lucide("mic", p.text, 22.dp) }
         Spacer(Modifier.width(Sp.s))
         val typed = text.isNotBlank() || st.pending.isNotEmpty()
@@ -1537,7 +1549,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
       Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
       st.projectOf(c)?.let { if (indent == 0) Text(it.name, color = p.muted, fontSize = 12.sp, maxLines = 1) }
     }
-    androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.expandHorizontally(tween(280, easing = NxEase)), exit = androidx.compose.animation.shrinkHorizontally(tween(240, easing = NxEase))) { Spacer(Modifier.size(48.dp)) }
+    androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.expandHorizontally(tween(280, easing = NxEase)), exit = androidx.compose.animation.shrinkHorizontally(tween(240, easing = NxEase))) { Spacer(Modifier.width(48.dp)) }
     if (!selecting) Box {
       AppIconButton({ menu = true }) { Lucide("ellipsis", p.muted, 20.dp) }
       AppMenu(menu, { menu = false }, shape = rs(18), containerColor = p.recess) {
@@ -1571,15 +1583,17 @@ fun rememberElapsed(live: Boolean, ms: Long): String {
 }
 
 @Composable
-fun rememberVerb(a: String?): String {
-  var i by remember { mutableStateOf(0) }
-  LaunchedEffect(a) { i = 0; while (true) { kotlinx.coroutines.delay(2200); i++ } }
-  val l = when (a) {
-    "Thinking" -> listOf("Thinking", "Working on it", "Looking into it", "Piecing it together", "Sorting it out")
-    null -> listOf("Thinking")
-    else -> listOf(a)
+fun rememberVerb(a: String?, live: Boolean = true): String {
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  var offline by remember { mutableStateOf(false) }
+  var waited by remember { mutableStateOf(0) }
+  // What it says is what is true: no connection, waiting a long time for the model, or the real step.
+  LaunchedEffect(a, live) { waited = 0; offline = false; while (live) { kotlinx.coroutines.delay(2000); waited += 2; offline = !Friendly.online(ctx) } }
+  return when {
+    live && offline -> "Checking for internet"
+    a == null || a == "Thinking" -> if (live && waited >= 25) "Still waiting for the model" else "Thinking"
+    else -> a
   }
-  return l[i % l.size]
 }
 
 /** One line under a reply showing what Nexa is doing. Tap it for the full timeline. */
@@ -1589,7 +1603,7 @@ fun TraceBlock(allSteps: List<Step>, live: Boolean, ms: Long = 0L) {
   val steps = remember(allSteps.size) { allSteps.filter { it.kind != "links" } }
   val p = LocalPal.current
   var open by remember { mutableStateOf(false) }
-  val verb = rememberVerb(Holder.s?.activity)
+  val verb = rememberVerb(Holder.s?.activity, live)
   val elapsed = rememberElapsed(live, ms)
   val n = steps.count { it.kind != "think" && it.kind != "note" && it.kind != "plan" }
   Row(Modifier.padding(bottom = Sp.s).clip(rs(16)).pressable { open = true }.padding(vertical = Sp.s, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {

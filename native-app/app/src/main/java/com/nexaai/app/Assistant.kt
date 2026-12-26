@@ -55,7 +55,7 @@ object AssistBridge {
  */
 class NexaAssistService : VoiceInteractionService() {
   private val ui = android.os.Handler(android.os.Looper.getMainLooper())
-  private var reco: SpeechRecognizer? = null
+  private var reco: Ears.Session? = null
   private var active = false
   private var lastHit = 0L
 
@@ -65,15 +65,14 @@ class NexaAssistService : VoiceInteractionService() {
   private fun wakeSync() {
     val on = Holder.s?.wakeOn ?: getSharedPreferences("nexa", MODE_PRIVATE).getBoolean("wakeOn", false)
     val mic = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    if (on && mic && !active) { active = true; listen() } else if (!(on && mic) && active) stopWake()
+    if (on && mic && !active && Ears.ready(this)) { active = true; listen() } else if (!(on && mic) && active) stopWake()
   }
-  private fun stopWake() { active = false; try { reco?.destroy() } catch (e: Exception) { }; reco = null }
+  private fun stopWake() { active = false; try { reco?.cancel() } catch (e: Exception) { }; reco = null }
   private val re = Regex("(?i)\\b(?:hey|hi|okay|ok|hello)[ ,]+(?:nexa|nexus|nexia|nexsa|next a)\\b[ ,.]*(.*)")
 
   private fun listen() {
     if (!active) return
-    try { reco?.destroy() } catch (e: Exception) { }
-    reco = SpeechRecognizer.createSpeechRecognizer(this)
+    try { reco?.cancel() } catch (e: Exception) { }
     fun hit(t: String?): Boolean {
       if (!active) return false
       val m = re.find(t.orEmpty()) ?: return false
@@ -84,14 +83,8 @@ class NexaAssistService : VoiceInteractionService() {
       ui.postDelayed({ wakeSync() }, 20000)
       return true
     }
-    reco!!.setRecognitionListener(object : RecognitionListener {
-      override fun onResults(b: Bundle?) { if (!hit(b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()) && active) ui.postDelayed({ listen() }, 400) }
-      override fun onPartialResults(b: Bundle?) { hit(b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()) }
-      override fun onError(e: Int) { if (active) ui.postDelayed({ listen() }, if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 3000 else 900) }
-      override fun onReadyForSpeech(p: Bundle?) {}; override fun onBeginningOfSpeech() {}; override fun onRmsChanged(r: Float) {}; override fun onBufferReceived(b: ByteArray?) {}; override fun onEndOfSpeech() {}
-      override fun onEvent(t: Int, b: Bundle?) {}
-    })
-    reco!!.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, Holder.s?.store?.lang?.ifBlank { null } ?: java.util.Locale.getDefault().toLanguageTag()).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true))
+    val s = Ears.Session(this, true, { p -> ui.post { hit(p) } }, { f -> ui.post { hit(f) } }, { }, { _ -> ui.post { if (active) { reco = null; ui.postDelayed({ listen() }, 1500) } } })
+    reco = s; s.start()
   }
 
   companion object {
@@ -176,9 +169,9 @@ fun AssistUi(st: AppState, close: () -> Unit) {
   var useScreen by remember { mutableStateOf(true) }
   var started by remember { mutableStateOf(false) }
   var note by remember { mutableStateOf("") }
-  val reco = remember { arrayOfNulls<SpeechRecognizer>(1) }
+  val reco = remember { arrayOfNulls<Ears.Session>(1) }
 
-  fun stopListen() { try { reco[0]?.destroy() } catch (e: Exception) { }; reco[0] = null; if (phase == "listening") phase = "idle"; level = 0f }
+  fun stopListen() { try { reco[0]?.cancel() } catch (e: Exception) { }; reco[0] = null; if (phase == "listening") phase = "idle"; level = 0f }
   fun go(text: String, spoke: Boolean) {
     val t = text.trim(); if (t.isEmpty()) return
     if (st.busy) { note = "Nexa is still working on something. Wait or stop it first."; return }
@@ -195,16 +188,9 @@ fun AssistUi(st: AppState, close: () -> Unit) {
     if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { note = "Allow the microphone for Nexa in the Assistant settings, or type instead."; typing = true; return }
     if (st.busy) return
     Speaker.stop(); stopListen(); note = ""; heard = ""; phase = "listening"
-    val r = SpeechRecognizer.createSpeechRecognizer(ctx); reco[0] = r
-    r.setRecognitionListener(object : RecognitionListener {
-      override fun onResults(b: Bundle?) { val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull(); if (t.isNullOrBlank()) { phase = "idle"; note = "I didn't catch that. Tap the orb to try again." } else go(t, true) }
-      override fun onError(e: Int) { phase = "idle"; level = 0f; if (e != SpeechRecognizer.ERROR_CLIENT) note = "I didn't catch that. Tap the orb to try again." }
-      override fun onPartialResults(b: Bundle?) { b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { heard = it } }
-      override fun onRmsChanged(v: Float) { level = ((v + 2f) / 12f).coerceIn(0f, 1f) }
-      override fun onReadyForSpeech(p: Bundle?) {}; override fun onBeginningOfSpeech() {}; override fun onBufferReceived(b: ByteArray?) {}; override fun onEndOfSpeech() { level = 0f }
-      override fun onEvent(t: Int, b: Bundle?) {}
-    })
-    r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, Holder.s?.store?.lang?.ifBlank { null } ?: java.util.Locale.getDefault().toLanguageTag()).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true))
+    if (!Ears.ready(ctx)) { phase = "idle"; note = "Open Nexa and use the microphone once to download the voice model."; return }
+    val r = Ears.Session(ctx, false, { p -> heard = p }, { f -> if (f.isBlank()) { phase = "idle"; note = "I didn't catch that. Tap the orb to try again." } else go(f, true) }, { v -> level = v }, { m -> level = 0f; if (phase == "listening") { phase = "idle"; if (m != null) note = "I didn't catch that. Tap the orb to try again." } })
+    reco[0] = r; r.start()
   }
   val micAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> if (ok) listen() else { typing = true; note = "Microphone is off. You can type instead." } }
   fun tapOrb() {

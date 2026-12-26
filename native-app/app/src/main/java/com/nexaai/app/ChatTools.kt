@@ -79,14 +79,28 @@ fun ChatOutline(c: Chat, onJump: (Int) -> Unit, onDismiss: () -> Unit) {
     Text("Messages", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.s))
     if (all.isEmpty()) Text("Nothing to show yet.", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.s))
     LazyColumn(Modifier.heightIn(max = 460.dp)) {
-      itemsIndexed(all) { _, a ->
-        val you = a.value.role == "user"
-        Column(Modifier.fillMaxWidth().pressable { onJump(a.index); onDismiss() }.padding(horizontal = Sp.l, vertical = Sp.m)) {
-          Text(if (you) "You" else "Nexa", color = if (you) p.text else p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-          Text(a.value.text.replace(Regex("\\[\\[(file|img):.+?]]"), "").replace(Regex("\\s+"), " ").trim().take(160), color = if (you) p.text else p.muted, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      var lastDay = ""
+      all.forEach { a ->
+        val day = if (a.value.at > 0) dayLabel(a.value.at) else ""
+        if (day.isNotEmpty() && day != lastDay) { lastDay = day; item(key = "d" + a.index) { Text(day, color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = Sp.l, end = Sp.l, top = Sp.m, bottom = Sp.xs)) } }
+        item(key = "m" + a.index) {
+          val you = a.value.role == "user"
+          Column(Modifier.fillMaxWidth().pressable { onJump(a.index); onDismiss() }.padding(horizontal = Sp.l, vertical = Sp.m)) {
+            Text((if (you) "You" else "Nexa") + (if (a.value.at > 0) "  \u00B7  " + timeLabel(a.value.at) else ""), color = if (you) p.text else p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(a.value.text.replace(Regex("\\[\\[(file|img):.+?]]"), "").replace(Regex("\\s+"), " ").trim().take(160), color = if (you) p.text else p.muted, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+          }
         }
       }
     }
     Spacer(Modifier.height(Sp.l))
   }
 }
+
+private fun dayLabel(at: Long): String {
+  val c = java.util.Calendar.getInstance(); val m = java.util.Calendar.getInstance().apply { timeInMillis = at }
+  fun same(x: java.util.Calendar, y: java.util.Calendar) = x.get(java.util.Calendar.YEAR) == y.get(java.util.Calendar.YEAR) && x.get(java.util.Calendar.DAY_OF_YEAR) == y.get(java.util.Calendar.DAY_OF_YEAR)
+  if (same(c, m)) return "Today"
+  c.add(java.util.Calendar.DAY_OF_YEAR, -1); if (same(c, m)) return "Yesterday"
+  return java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(at))
+}
+private fun timeLabel(at: Long): String = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))

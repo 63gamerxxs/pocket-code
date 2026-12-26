@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.sp
 /** Steps grouped under the sentence the model wrote before them. Used by the Summary sheet. */
 class StepGroup(val title: String, val items: MutableList<Int>)
 
-private val groupNames = listOf("Getting started", "Looking into it", "Working on it", "Digging deeper", "Piecing it together", "Tightening it up", "Final touches")
 
 private fun firstSentence(t: String): String {
   val one = t.replace(Regex("\\s+"), " ").trim()
@@ -39,13 +38,13 @@ fun groupSteps(steps: List<Step>): List<StepGroup> {
     when (s.kind) {
       "plan" -> {}
       "think" -> { val t = s.detail.substringBefore("\n\n").trim(); if (t.isNotBlank()) g.add(StepGroup(firstSentence(t), mutableListOf())) }
-      else -> { if (g.isEmpty()) g.add(StepGroup(groupNames[0], mutableListOf())); g.last().items.add(i) }
+      else -> { if (g.isEmpty()) g.add(StepGroup(s.title.replace(Regex("\\s+"), " ").trim().take(60).ifBlank { "Steps" }, mutableListOf())); g.last().items.add(i) }
     }
   }
   // Two groups that ended up with the same title are merged, so a name is never shown twice in a row.
   val out = mutableListOf<StepGroup>()
   g.forEach { x -> if (out.isNotEmpty() && out.last().title.equals(x.title, true)) out.last().items.addAll(x.items) else out.add(x) }
-  return out.filter { it.items.isNotEmpty() }.also { l -> l.forEachIndexed { n, x -> if (x.title == groupNames[0] && n > 0) {} } }
+  return out.filter { it.items.isNotEmpty() }
 }
 
 /** The plan Nexa wrote with plan_tasks: lines "[ ] title" or "[x] title". */

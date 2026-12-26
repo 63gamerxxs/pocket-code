@@ -979,9 +979,15 @@ class AppState(val store: Store, private val app: Context) {
   private fun setLast(rn: Run, t: String) {
     val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1) + Msg("assistant", Emoji.strip(t), rn.trace.toList(), rn.took))); saveSoon()
   }
-  private fun whyFailed(e: Exception): String {
+  /** True when the phone has a connection and the internet really answers. Only asked after a failure. */
+  private suspend fun trulyOnline(e: Exception): Boolean {
+    if (!Friendly.online(app)) return false
+    val maybeQuota = (e as? Api.Http)?.code == 429 || QuotaInfo.looksLikeQuota(e.message) || e is Api.Http && e.code >= 500
+    return if (maybeQuota) withContext(Dispatchers.IO) { Friendly.reachable() } else true
+  }
+  private fun whyFailed(e: Exception, online: Boolean): String {
     val local = store.providers.firstOrNull()?.base?.contains("127.0.0.1") == true
-    return Friendly.explain(e, Friendly.online(app), local, Engine.state)
+    return Friendly.explain(e, online, local, Engine.state)
   }
   /** After a reply, looks up real pages about what the person asked, unless Nexa already searched, so there are links to read further. */
   private fun relatedLinks(rn: Run, userText: String) {
@@ -1526,8 +1532,9 @@ class AppState(val store: Store, private val app: Context) {
       } catch (e: NoProvider) {
         error = "No provider is set up. Open Settings, then Provider keys, to connect one."
       } catch (e: Exception) {
-        val why = whyFailed(e)
-        if (!Friendly.isNetwork(e, Friendly.online(app)) && (QuotaInfo.looksLikeQuota(e.message) || (e as? Api.Http)?.code == 429)) {
+        val on = trulyOnline(e)
+        val why = whyFailed(e, on)
+        if (!Friendly.isNetwork(e, on) && (QuotaInfo.looksLikeQuota(e.message) || (e as? Api.Http)?.code == 429)) {
           val at = QuotaInfo.resetFor(e.message); setLimit(Quota(at))
           scope.launch(Dispatchers.IO) { val (t, n) = QuotaInfo.details(store); if (t != null && n != null && quota?.resetAt == at) withContext(Dispatchers.Main) { quota = Quota(at, t, n) } }
         }

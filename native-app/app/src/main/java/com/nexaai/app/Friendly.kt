@@ -13,6 +13,12 @@ object Friendly {
     c != null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
   } catch (e: Exception) { true }
 
+  /** A real check that the internet answers. The phone can say "connected" while nothing gets through, and the engine then reports that as a full quota. */
+  fun reachable(): Boolean = try {
+    val c = java.net.URL("https://cloudflare.com/cdn-cgi/trace").openConnection() as java.net.HttpURLConnection
+    c.connectTimeout = 3000; c.readTimeout = 3000; c.requestMethod = "HEAD"; val ok = c.responseCode in 200..399; c.disconnect(); ok
+  } catch (e: Exception) { false }
+
   private val netWords = Regex("(?i)enotfound|econn(refused|reset|aborted)|etimedout|ehostunreach|enetunreach|getaddrinfo|fetch failed|network (is )?(unreachable|error)|offline|unable to resolve|failed to connect|socket|timed? ?out|connection (reset|closed|refused)")
 
   /** A network problem, not a usage limit. Used so a missing connection is never reported as a full quota. */

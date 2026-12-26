@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -307,7 +308,8 @@ fun NexaTerminal(st: AppState, c: Chat) {
   val busy = st.busyHere
   val mode = Modes.current(st)
   val state = androidx.compose.foundation.lazy.rememberLazyListState()
-  var input by remember { mutableStateOf("") }
+  var input by remember { mutableStateOf(st.draftFor(c.id)) }
+  LaunchedEffect(input) { st.setDraft(c.id, input) }
   val focus = remember { androidx.compose.ui.focus.FocusRequester() }
   val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
   val n = c.msgs.size
@@ -371,9 +373,9 @@ fun NexaTerminal(st: AppState, c: Chat) {
       }
       if (input.startsWith("/") && !input.contains(' ')) item(key = "sug") {
         val q = input.drop(1)
-        val all = listOf("exit" to "Leave Nexa Code and go back to the normal chat", "stop" to "Stop what Nexa is doing") + Cmds.every().map { it.name to it.desc }.filter { it.first != "exit" && it.first != "stop" }
-        Column {
-          all.filter { it.first.startsWith(q, true) }.take(6).forEach { (nm, d) ->
+        val all = listOf("exit" to "Leave Nexa Code and go back to the normal chat", "stop" to "Stop what Nexa is doing") + Cmds.every().map { it.name to it.desc }.filter { it.first != "exit" && it.first != "stop" } + st.skills.map { it.id to it.desc }
+        Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+          all.filter { it.first.startsWith(q, true) }.forEach { (nm, d) ->
             Row(Modifier.pressable { input = "/$nm " }.padding(vertical = 3.dp)) {
               Text("/$nm", color = acc, fontFamily = mono, fontSize = (t.size - 1).sp, maxLines = 1)
               Text("  " + d, color = dim, fontFamily = mono, fontSize = (t.size - 1).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

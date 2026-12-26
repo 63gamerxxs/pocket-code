@@ -336,3 +336,12 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - COMPLETED: scheduled tasks can opt in to screen control (apps + time limit, covered by the task approval); risky presses are skipped there.
 - COMPLETED: CI builds a signed release when KEYSTORE_B64, KEYSTORE_PASS, KEY_ALIAS and KEY_PASS secrets exist (artifact Nexa-signed-release).
 - VERIFIED: compile in CI only. Not run on a device.
+
+## Batch 26
+- Own offline voice input (Vosk, Ears.kt) in composer, voice call and assistant; no Google speech.
+- Voice call: reply text, barge-in with echo filter, Nexa orb and glow.
+- Truthful status and summary lines; offline no longer reported as usage limit.
+- Incognito header, splash size, drawer selection growth, images and skills inside composer box.
+- Drafts shared with Nexa Code; scrollable terminal commands; message history dates.
+- Legal updated (policy 2026-12-26). Content scan: only safety blocklists contain such words.
+- Status: compile-only; never run on device.
