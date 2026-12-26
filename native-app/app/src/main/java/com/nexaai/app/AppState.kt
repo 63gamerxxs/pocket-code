@@ -73,7 +73,7 @@ class AppState(val store: Store, private val app: Context) {
   var renderReq by mutableStateOf<RenderReq?>(null)
   var ghToken by mutableStateOf(store.ghToken)
   var ghUser by mutableStateOf(store.ghUser)
-  var needGithub by mutableStateOf(store.accepted && !store.ghAsked)
+  var needGithub by mutableStateOf(false)
   var ghDialog by mutableStateOf(false)
   private var ghWait: CompletableDeferred<Boolean>? = null
   fun ghSkip() { store.ghAsked = true; needGithub = false; ghCancel() }
@@ -287,7 +287,7 @@ class AppState(val store: Store, private val app: Context) {
   }
   var incognito by mutableStateOf(false)
   private var stash: Chat? = null
-  var needName by mutableStateOf(store.accepted && !store.nameAsked)
+  var needName by mutableStateOf(false)
   val wins = mutableStateListOf<Win>()
   var lang by mutableStateOf(store.lang)
   fun pickLang(c: String) { store.lang = c; lang = c }
@@ -475,7 +475,8 @@ class AppState(val store: Store, private val app: Context) {
   /** Saving runs off the main thread so typing and scrolling never stall while a reply streams in. */
   private fun persist() { if (incognito) return; val snap = chats.toList(); saver.execute { try { store.saveChats(snap) } catch (e: Exception) { } } }
 
-  fun accept() { store.accepted = true; accepted = true; needGithub = !store.ghAsked; needName = !store.nameAsked }
+  // First run is only the agreement. GitHub sign-in and a name are optional and live in Settings, so nobody is blocked on setup.
+  fun accept() { store.accepted = true; accepted = true; store.ghAsked = true; store.nameAsked = true; needGithub = false; needName = false }
   fun pickMode(m: Int) { store.themeMode = m; themeMode = m }
   fun pickModel(m: String) { store.model = m; model = m }
   fun pickEffort(e: String) { store.effort = e; effort = e }
@@ -492,17 +493,27 @@ class AppState(val store: Store, private val app: Context) {
     if (i >= 0) projects[i] = projects[i].copy(name = name.trim(), instructions = instructions.trim()) else projects.add(0, Project(name = name.trim(), instructions = instructions.trim()))
     store.saveProjects(projects.toList())
   }
-  fun deleteProject(pr: Project) {
+  fun deleteProject(pr: Project, quiet: Boolean = false) {
     projects.removeAll { it.id == pr.id }; store.saveProjects(projects.toList())
     for (i in chats.indices) if (chats[i].project == pr.id) chats[i] = chats[i].copy(project = "")
     if (current.project == pr.id) current = current.copy(project = ""); persist()
+    if (!quiet) notice = "1 project deleted"
   }
-  fun deleteMany(ids: List<String>) {
+  /** Deletes chats and projects together and says only what was really deleted. */
+  fun deleteSelected(ids: List<String>, pids: List<String>) {
+    val ps = projects.filter { it.id in pids }
+    ps.forEach { deleteProject(it, true) }
+    val pm = when (ps.size) { 0 -> ""; 1 -> "1 project deleted"; else -> "${ps.size} projects deleted" }
+    if (ids.isEmpty()) { if (pm.isNotEmpty()) notice = pm; return }
+    deleteMany(ids, if (pm.isEmpty()) null else pm + ", " + (if (ids.size == 1) "1 chat deleted" else "${ids.size} chats deleted"))
+  }
+  fun deleteMany(ids: List<String>, msg: String? = null) {
+    if (ids.isEmpty()) return
     deletedIds.addAll(ids)
     ids.forEach { id -> runs[id]?.let { it.job?.cancel(); it.busy = false; runs.remove(id) } }
     val cur = current.id; val gone = chats.withIndex().filter { it.value.id in ids }.map { it.index to it.value }
     chats.removeAll { it.id in ids }; if (cur in ids) newChat(""); persist()
-    toastUndo(if (gone.size == 1) "Chat deleted" else "${gone.size} chats deleted") { gone.forEach { (i, c) -> deletedIds.remove(c.id); chats.add(i.coerceAtMost(chats.size), c) }; persist() }
+    toastUndo(msg ?: if (gone.size == 1) "Chat deleted" else "${gone.size} chats deleted") { gone.forEach { (i, c) -> deletedIds.remove(c.id); chats.add(i.coerceAtMost(chats.size), c) }; persist() }
   }
   fun moveChat(c: Chat, project: String) { val n = c.copy(project = project); val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = n; if (current.id == c.id) current = n; persist() }
   val doneMark = mutableStateMapOf<String, String>()
@@ -1223,6 +1234,7 @@ class AppState(val store: Store, private val app: Context) {
   }
 
   fun send(text: String) {
+    error = null
     if (limited()) { quotaHidden = false; notice = "Usage limit reached. Sending is paused until it resets."; return }
     Browse.pages = 0
     Checkpoint.begin(app, current.id)
@@ -1341,6 +1353,7 @@ class AppState(val store: Store, private val app: Context) {
     }
     rn.job = scope.launch(if (unat) Unattended() else kotlin.coroutines.EmptyCoroutineContext) {
       val sb = StringBuilder()
+      var stoppedByUser = false
       try {
         val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt(forced, matched, t)))
         // Long chats: older messages become a short digest so the chat keeps its plot and stays inside the model's limits.
@@ -1565,7 +1578,7 @@ class AppState(val store: Store, private val app: Context) {
           withContext(Dispatchers.IO) { Router.stream(store.providers, model, effort, msgs, JSONArray()) { d -> fin.append(d); sb.append(d); val s = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s) } } }
           if (!incognito) store.replies = store.replies + 1
         }
-      } catch (e: CancellationException) {
+      } catch (e: CancellationException) { stoppedByUser = true
       } catch (e: NoProvider) {
         error = "No provider is set up. Open Settings, then Provider keys, to connect one."
       } catch (e: Exception) {
@@ -1575,10 +1588,11 @@ class AppState(val store: Store, private val app: Context) {
           val at = QuotaInfo.resetFor(e.message); setLimit(Quota(at))
           scope.launch(Dispatchers.IO) { val (t, n) = QuotaInfo.details(store); if (t != null && n != null && quota?.resetAt == at) withContext(Dispatchers.Main) { quota = Quota(at, t, n) } }
         }
-        error = why
+        error = why; this@AppState.error = why
         if (sb.isBlank()) sb.append("Nexa couldn't reply.\n\nWhy: ").append(why)
         else sb.append("\n\n> Stopped early. Why: ").append(why)
       } finally {
+        if (error == null && !stoppedByUser && sb.isBlank() && rn.trace.isNotEmpty()) sb.append("Nexa finished the steps but the model sent no written answer. Tap retry below to ask again.")
         if (sb.isEmpty() && rn.trace.isEmpty()) { val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { rn.trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; rn.took = System.currentTimeMillis() - rn.t0; setLast(rn, sb.toString()) }
         if (error == null && current.id != rn.chatId) doneMark[rn.chatId] = if (sb.contains("[[file:")) "file" else "reply"
         Screen.end(System.identityHashCode(rn)); screenOk.remove(System.identityHashCode(rn)); rn.busy = false; rn.activity = null; runs.remove(rn.chatId); try { chats.firstOrNull { it.id == rn.chatId }?.project?.takeIf { it.isNotBlank() }?.let { Claims.releaseAll(it, rn.chatId) } } catch (e: Exception) {}; persist(); if (!anyBusy) { store.runningChat = ""; KeepAlive.stop(app) }

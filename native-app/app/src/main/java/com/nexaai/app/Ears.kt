@@ -77,8 +77,19 @@ object Ears {
   fun ready(ctx: Context): Boolean = File(dir(ctx, pack()), "am").isDirectory
 
   /** Runs [go] now if the voice model is there; otherwise asks once to download it, then runs [go]. */
+  fun bundled(ctx: Context, p: Pack): Boolean = p.file == "vosk-model-small-en-us-0.15" && try { ctx.assets.open("vosk-model-en.zip").close(); true } catch (e: Exception) { false }
   fun ensure(ctx: Context, go: () -> Unit) {
     if (ready(ctx)) { go(); return }
+    val bp = pack()
+    if (bundled(ctx, bp)) {
+      // English ships inside the app, so there is nothing to ask or download. It is unpacked once, offline.
+      val app = ctx.applicationContext
+      CoroutineScope(Dispatchers.IO).launch {
+        val err = try { download(app, bp); null } catch (e: Exception) { e.message ?: "The voice model could not be unpacked." }
+        Handler(Looper.getMainLooper()).post { if (err != null) { fellBack = false; failure = err; prompt = bp } else go() }
+      }
+      return
+    }
     fellBack = packs[langCode()] == null; failure = null; progress = -1f; after = go; prompt = pack()
   }
   fun cancelPrompt() { prompt = null; after = null; progress = -1f }
@@ -96,6 +107,8 @@ object Ears {
 
   private fun download(ctx: Context, p: Pack) {
     val tmp = File(ctx.cacheDir, p.file + ".zip")
+    if (bundled(ctx, p)) { ctx.assets.open("vosk-model-en.zip").use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }; progress = 0.85f }
+    else {
     val c = java.net.URL("https://alphacephei.com/vosk/models/" + p.file + ".zip").openConnection() as java.net.HttpURLConnection
     c.connectTimeout = 15000; c.readTimeout = 30000
     if (c.responseCode != 200) throw java.io.IOException("The voice model site answered " + c.responseCode + ". Try again later.")
@@ -109,6 +122,7 @@ object Ears {
         out.write(b, 0, n); if (total > 0) progress = (done.toFloat() / total * 0.85f).coerceIn(0f, 0.85f)
       }
     } }
+    }
     val root = File(ctx.filesDir, "vosk"); root.mkdirs()
     val part = File(root, p.file + ".part"); part.deleteRecursively(); part.mkdirs()
     val base = part.canonicalPath + File.separator

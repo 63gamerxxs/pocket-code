@@ -189,7 +189,7 @@ fun AppDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Uni
   val a = remember { Animatable(0f) }
   val scope = androidx.compose.runtime.rememberCoroutineScope()
   LaunchedEffect(Unit) { a.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 260f)) }
-  Dialog({ scope.launch { a.animateTo(0f, tween(160, easing = NxEase)); onDismissRequest() } }, DialogProperties(usePlatformDefaultWidth = false)) {
+  Dialog({ scope.launch { a.animateTo(0f, spring(dampingRatio = 1f, stiffness = 260f)); onDismissRequest() } }, DialogProperties(usePlatformDefaultWidth = false)) {
     DialogDim(if (p.dark) 0.55f else 0.32f)
     CompositionLocalProvider(LocalContentColor provides p.text) {
       Column(modifier.padding(horizontal = Sp.l).widthIn(max = 420.dp).fillMaxWidth()
@@ -216,7 +216,7 @@ fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit)
   val p = LocalPal.current
   val a = remember { Animatable(0f) }
   val scope = androidx.compose.runtime.rememberCoroutineScope()
-  val close: () -> Unit = { scope.launch { a.animateTo(0f, tween(200, easing = NxEase)); onDismiss() } }
+  val close: () -> Unit = { scope.launch { a.animateTo(0f, spring(dampingRatio = 1f, stiffness = 170f)); onDismiss() } }
   LaunchedEffect(Unit) { a.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 170f)) }
   Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
     DialogDim(if (p.dark) 0.5f else 0.28f)
@@ -252,7 +252,7 @@ private class MenuPos(val margin: Int) : PopupPositionProvider {
 fun AppMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, shape: Any? = null, containerColor: Any? = null, content: @Composable ColumnScope.() -> Unit) {
   val a = remember { Animatable(0f) }
   var show by remember { mutableStateOf(expanded) }
-  LaunchedEffect(expanded) { if (expanded) { show = true; a.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 320f)) } else if (show) { a.animateTo(0f, tween(130, easing = NxEase)); show = false } }
+  LaunchedEffect(expanded) { if (expanded) { show = true; a.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 320f)) } else if (show) { a.animateTo(0f, spring(dampingRatio = 1f, stiffness = 320f)); show = false } }
   if (!show) return
   val p = LocalPal.current
   val margin = with(LocalDensity.current) { 13.dp.roundToPx() }

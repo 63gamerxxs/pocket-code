@@ -210,7 +210,7 @@ private fun InstallCard(st: AppState, i: Install) {
   AnimatedVisibility(shown, enter = slideInVertically(tween(340, easing = NxEase)) { it } + fadeIn(tween(220)), exit = slideOutVertically(tween(260, easing = NxEase)) { it } + fadeOut(tween(180))) {
     val prog by animateFloatAsState(i.progress.coerceIn(0f, 1f), tween(650, easing = NxEase), label = "prog")
     val bad = i.error != null
-    Column(Modifier.fillMaxWidth().androidx_shadow().clip(rs(24)).background(p.pop).padding(horizontal = Sp.l, vertical = Sp.m)) {
+    Column(Modifier.fillMaxWidth().swipeAway(i.title) { if (i.done || bad) st.dropInstall(i) else i.hidden = true }.androidx_shadow().clip(rs(24)).background(p.pop).padding(horizontal = Sp.l, vertical = Sp.m)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
           Text(if (i.done) i.title + " added" else if (bad) "Couldn't add " + i.title else "Adding " + i.title, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

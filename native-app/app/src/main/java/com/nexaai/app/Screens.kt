@@ -336,7 +336,7 @@ fun Home(st: AppState) {
           Seg("All", first = true) { val all = shown.map { it.id } + st.chats.filter { st.projectOf(it) != null }.map { it.id }; if (picked.size >= all.distinct().size && pickedP.size >= st.projects.size) { picked.clear(); pickedP.clear() } else { picked.clear(); picked.addAll(all.distinct()); pickedP.clear(); pickedP.addAll(st.projects.map { it.id }) } }
           Seg("Cancel") { selecting = false; picked.clear(); pickedP.clear() }
           Seg("Delete" + if (picked.isEmpty() && pickedP.isEmpty()) "" else " (" + (picked.size + pickedP.size) + ")", tone = DangerRed, strong = picked.isNotEmpty() || pickedP.isNotEmpty()) {
-            if (picked.isNotEmpty() || pickedP.isNotEmpty()) { val ids = picked.toList(); val pids = pickedP.toList(); st.confirm("Delete selected?", "" + ids.size + " chat(s) and " + pids.size + " project(s) are removed. Chats inside a project stay.", "Delete") { st.deleteMany(ids); st.projects.filter { it.id in pids }.forEach { st.deleteProject(it) }; selecting = false; picked.clear(); pickedP.clear() } }
+            if (picked.isNotEmpty() || pickedP.isNotEmpty()) { val ids = picked.toList(); val pids = pickedP.toList(); st.confirm("Delete selected?", "" + ids.size + " chat(s) and " + pids.size + " project(s) are removed. Chats inside a project stay.", "Delete") { st.deleteSelected(ids, pids); selecting = false; picked.clear(); pickedP.clear() } }
           }
         } }
         Spacer(Modifier.height(Sp.s))
@@ -512,7 +512,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     }
   }
   Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { composerH = it.height }) {
-    st.error?.let { LaunchedEffect(it) { kotlinx.coroutines.delay(4000); if (st.error == it) st.error = null }; Text(it, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = Sp.l, vertical = Sp.xs)) }
+    st.error?.let { msg -> Row(Modifier.fillMaxWidth().swipeAway("error") { st.error = null }.padding(horizontal = Sp.m, vertical = Sp.xs).clip(rs(18)).background(p.recess).pressable { st.error = null }.padding(horizontal = Sp.m, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) { Lucide("info", DangerRed, 18.dp); Spacer(Modifier.width(Sp.s)); Text(msg, color = p.text, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Spacer(Modifier.width(Sp.s)); Lucide("x", p.muted, 16.dp) } }
     QuotaBanner(st)
     ModBand(st, c.id) { ins -> text = if (text.isBlank()) ins else text + ins }
     val sqM = Regex("(?:^|\\s)/([A-Za-z0-9._-]*)$").find(text)
@@ -567,7 +567,10 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     val topPad by androidx.compose.animation.core.animateDpAsState(if (expanded && text.isNotEmpty()) 22.dp else 12.dp, spring(1f, 420f), label = "tp")
     var fieldLines by remember { mutableIntStateOf(1) }
     var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.m).then(if (p.dark) Modifier else Modifier.shadow(8.dp, androidx.compose.foundation.shape.RoundedCornerShape(30.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f))).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
+    // More room under the box when the keyboard is closed, scaled to the screen height so it looks the same on every phone.
+    val sh = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val bottomGap by androidx.compose.animation.core.animateDpAsState(if (imeBottom > 0) Sp.m else (sh * 0.024f).dp.coerceIn(18.dp, 34.dp), spring(1f, 420f), label = "bg")
+    Box(Modifier.fillMaxWidth().padding(start = Sp.l, end = Sp.l, top = Sp.m, bottom = bottomGap).then(if (p.dark) Modifier else Modifier.shadow(8.dp, androidx.compose.foundation.shape.RoundedCornerShape(30.dp), ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f))).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(inputBg).border(1.dp, p.line, androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).animateContentSize(spring(0.85f, 400f), alignment = Alignment.BottomCenter)) {
       Column(Modifier.fillMaxWidth().animateContentSize(spring(1f, 420f))) {
         if (st.pending.isNotEmpty() || st.slashes.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = Sp.m, end = Sp.m, top = Sp.m), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           st.slashes.toList().forEach { s -> Row(Modifier.clip(rs(40)).background(p.accent).pressable { st.slashes.remove(s) }.padding(start = Sp.m, end = Sp.s, top = Sp.s, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) { Text("/" + s.id, color = p.onAccent, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(Sp.xs)); Lucide("x", p.onAccent, 14.dp) } }
@@ -697,7 +700,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
           MenuRow("pencil", "Edit", false) { umenu = false; Holder.s?.editFrom(m, body) }
           MenuRow("refresh-cw", "Resend", false) { umenu = false; Holder.s?.let { if (!it.busy) it.send(body) } }
           MenuRow("copy", "Copy", false) { umenu = false; clip.setText(androidx.compose.ui.text.AnnotatedString(body)) }
-          MenuRow("share", "Share", false) { umenu = false; ctxI.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, body) }, "Share")) }
+          MenuRow("share", "Share", false) { umenu = false; Downloads.shareText(ctxI, "Nexa message", body) }
         }
       }
     }
@@ -717,7 +720,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
       val ctxA = androidx.compose.ui.platform.LocalContext.current
       val plain = m.text.replace(fileRe, "").trim()
       Box(Modifier.size(40.dp).clip(rs(40)).pressable { clip.setText(androidx.compose.ui.text.AnnotatedString(plain)) }, contentAlignment = Alignment.Center) { Lucide("copy", p.muted, 19.dp) }
-      Box(Modifier.size(40.dp).clip(rs(40)).pressable { ctxA.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, plain) }, "Share")) }, contentAlignment = Alignment.Center) { Lucide("share", p.muted, 19.dp) }
+      Box(Modifier.size(40.dp).clip(rs(40)).pressable { Downloads.shareText(ctxA, "Nexa reply", plain) }, contentAlignment = Alignment.Center) { Lucide("share", p.muted, 19.dp) }
       Box(Modifier.size(40.dp).clip(rs(40)).pressable { try { ctxA.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:63gamerxd@gmail.com")).putExtra(android.content.Intent.EXTRA_SUBJECT, "Nexa report: harmful or inappropriate reply").putExtra(android.content.Intent.EXTRA_TEXT, "Why I am reporting this reply:\n\n\n---- Reply ----\n" + plain.take(3000))) } catch (e: Exception) { Holder.s?.notice = "No email app found. Write to 63gamerxd@gmail.com" } }, contentAlignment = Alignment.Center) { Lucide("flag", p.muted, 19.dp) }
       if (canRetry) Box(Modifier.size(40.dp).clip(rs(40)).pressable(onRetry), contentAlignment = Alignment.Center) { Lucide("refresh-cw", p.muted, 19.dp) }
     }
@@ -1478,6 +1481,15 @@ fun FileCard(path: String) {
 }
 
 object Downloads {
+  /** Shares text as a real .txt file, so it arrives as an attachment and not as pasted text. */
+  fun shareText(ctx: android.content.Context, title: String, text: String) {
+    try {
+      val dir = java.io.File(ctx.filesDir, "work/.shared"); dir.mkdirs(); dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 3_600_000L) it.delete() }
+      val name = title.replace(Regex("[^\\p{L}\\p{N} _.-]"), "").trim().take(40).ifBlank { "Nexa chat" }.replace(' ', '-') + ".txt"
+      val f = java.io.File(dir, name); f.writeText(text)
+      share(ctx, f)
+    } catch (e: Exception) { Holder.s?.notice = "Couldn't prepare the file" }
+  }
   fun share(ctx: android.content.Context, f: java.io.File) {
     try {
       val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
@@ -1556,7 +1568,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
         MenuRow("pencil", "Rename", false) { menu = false; onRename() }
         MenuRow("share", "Share", false) { menu = false
           val body = c.msgs.joinToString("\n\n") { (if (it.role == "user") "You: " else "Nexa: ") + it.text.replace(Regex("\\[\\[(file|img):.+?]]"), "").trim() }
-          ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_SUBJECT, c.title); putExtra(android.content.Intent.EXTRA_TEXT, body) }, "Share chat")) }
+          Downloads.shareText(ctx, c.title, body) }
         MenuRow("check", "Select", false) { menu = false; onLong() }
         if (st.projects.isNotEmpty()) MenuRow("folder", "Move to project", false) { menu = false; moveMenu = true }
         MenuRow("trash", "Delete", true) { menu = false; st.delete(c) }
@@ -1773,6 +1785,7 @@ fun LinkSafetyPanel(st: AppState) {
     Box(Modifier.size(52.dp).clip(rs(18)).background(p.recess), contentAlignment = Alignment.Center) { Lucide("shield", p.text, 28.dp) }
     Spacer(Modifier.height(Sp.m))
     Text("Safety checks", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    if (st.vtKey.isBlank()) Text("No VirusTotal key yet, so links are not checked. Nexa still blocks adult and known risky sites, but it cannot tell if a normal-looking link is unsafe. Add a free key to turn the check on.", color = p.text, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(bottom = Sp.xs))
     Text("Before Nexa opens any web page it checks the link with VirusTotal. If a link is flagged, Nexa picks a different site. This needs a free VirusTotal API key from virustotal.com (your profile, API key).", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = Sp.s))
     Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(on, { on = it; st.saveVt(key, it) }) }
     Row(Modifier.padding(top = Sp.xs), verticalAlignment = Alignment.CenterVertically) { Text("Ask before running commands and tools", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(ask, { ask = it; st.saveAsk(it) }) }

@@ -88,7 +88,7 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
     itemsIndexed(groups) { gi, g ->
       val states = g.items.map { steps[it].state }
       val lastGroup = gi == groups.lastIndex
-      val st = when { "err" in states -> 3; live && lastGroup -> 1; states.all { it == "ok" } -> 2; else -> 1 }
+      val st = when { "err" in states -> 3; live && lastGroup -> 1; !live -> 2; states.all { it == "ok" } -> 2; else -> 1 }
       val expanded = openSet[gi] ?: (live && lastGroup)
       Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clip(rs(18)).pressable { openSet[gi] = !expanded }.padding(horizontal = Sp.xs, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
@@ -101,14 +101,14 @@ fun SummaryList(steps: List<Step>, live: Boolean, hosts: List<String>, pick: (In
           Column(Modifier.fillMaxWidth().padding(start = Sp.l)) {
             g.items.forEachIndexed { k, idx ->
               val s = steps[idx]
-              val active = s.state == "run"
+              val active = s.state == "run" && live
               val lastItem = k == g.items.lastIndex
               Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 Column(Modifier.width(2.dp).fillMaxHeight().background(if (lastItem) androidx.compose.ui.graphics.Color.Transparent else p.muted.copy(alpha = 0.25f))) {}
                 Spacer(Modifier.width(Sp.m))
                 Row(Modifier.weight(1f).padding(vertical = 3.dp).clip(rs(14)).background(if (active) p.accent.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent).pressable { pick(idx) }.padding(horizontal = Sp.s, vertical = Sp.s), verticalAlignment = Alignment.CenterVertically) {
                   if (active) Box(Modifier.width(3.dp).height(18.dp).clip(rs(3)).background(p.accent)).also { Spacer(Modifier.width(Sp.s)) }
-                  Dot(when (s.state) { "run" -> 1; "err" -> 3; else -> 2 }, 0, 20)
+                  Dot(when (s.state) { "run" -> if (live) 1 else 2; "err" -> 3; else -> 2 }, 0, 20)
                   Spacer(Modifier.width(Sp.m))
                   Text(s.title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
                   Lucide("chevron-right", p.muted, 16.dp)

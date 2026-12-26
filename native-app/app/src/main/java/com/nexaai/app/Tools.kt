@@ -295,7 +295,7 @@ fun BrowserPane() {
         BasicTextField(address, { address = it }, textStyle = TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(p.accent), singleLine = true,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri, autoCorrect = false, capitalization = KeyboardCapitalization.None), keyboardActions = KeyboardActions(onGo = { if (address.isNotBlank()) cur.web.loadUrl(urlFor(address)) }))
       }
-      if (Holder.s?.vtKey.isNullOrBlank()) AppIconButton({ Holder.s?.notice = "Link scanning is off. Add a VirusTotal key in Settings to turn it on." }, Modifier.size(34.dp)) { Lucide("shield-off", p.muted.copy(alpha = 0.7f), 17.dp) }
+      if (Holder.s?.vtKey.isNullOrBlank()) AppIconButton({ Holder.s?.notice = "Link scanning is off because there is no VirusTotal key. Nexa still blocks risky sites. Add a free key in Settings, Safety to scan every link." }, Modifier.size(34.dp)) { Lucide("shield-off", p.muted.copy(alpha = 0.7f), 17.dp) }
       AppIconButton({ BrowserData.toggle(ctx, cur.title, cur.url); mark++ }, Modifier.size(44.dp)) { Lucide("star", if (remember(mark, cur.url) { BrowserData.isBookmarked(ctx, cur.url) }) p.accent else p.text, 20.dp) }
       Box {
         AppIconButton({ menu = true }, Modifier.size(44.dp)) { Lucide("ellipsis", p.text, 20.dp) }
