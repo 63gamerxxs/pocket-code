@@ -54,8 +54,9 @@ object Screen {
     var stuck = 0; var off = 0; var skipped = 0; var stopped: String? = null; var lastNote = start
   }
   private val sess = HashMap<Int, Sess>()
+  private val plans = HashMap<Int, String>()
   fun begin(key: Int, minutes: Int, apps: List<String>, task: String, standing: Boolean = false) { sess[key] = Sess(task, apps, minutes, standing); steps.remove(key) }
-  fun end(key: Int) { sess.remove(key); steps.remove(key) }
+  fun end(key: Int) { sess.remove(key); steps.remove(key); plans.remove(key) }
   fun keeping(key: Int): Boolean = sess[key]?.let { it.deadline > 0 && it.stopped == null && System.currentTimeMillis() < it.deadline } == true
   fun standing(key: Int): Boolean = sess[key]?.standing == true
   fun brief(key: Int): String? = sess[key]?.let { "Task: " + it.task + ". Approved apps: " + it.apps.joinToString() + "." + (if (it.deadline > 0) " Minutes left: " + maxOf(0, (it.deadline - System.currentTimeMillis()) / 60000) + "." else "") }
@@ -77,8 +78,10 @@ object Screen {
   fun defs(): List<JSONObject> {
     fun str(d: String) = JSONObject().put("type", "string").put("description", d)
     val props = JSONObject()
-      .put("action", JSONObject().put("type", "string").put("enum", JSONArray(listOf("status", "open_app", "read", "tap", "type", "scroll", "back", "home", "wait", "tap_at", "long_press", "swipe", "drag"))).put("description", "tap_at: press a spot by x,y. long_press: hold an item or a spot. swipe: slide from x,y to x2,y2. drag: pick up at x,y and drag to x2,y2 (game pieces, sliders, home screen icons). Spots are fractions of the screen from 0 to 1, x to the right and y down. For games use tap_at with times and interval_ms to tap fast. status: is screen control on. open_app: open an app by name. read: list what is on screen with numbers. tap: press an item by number or by its text. type: write text into a field. scroll: up or down. back and home: system buttons. wait: pause."))
+      .put("action", JSONObject().put("type", "string").put("enum", JSONArray(listOf("status", "open_app", "read", "tap", "type", "scroll", "back", "home", "wait", "tap_at", "long_press", "swipe", "drag", "plan", "find_app"))).put("description", "plan: FIRST step of every task, write what you will do as numbered steps in plan. find_app: look up installed apps by query (name, package, version) before opening one. tap_at: press a spot by x,y. long_press: hold an item or a spot. swipe: slide from x,y to x2,y2. drag: pick up at x,y and drag to x2,y2 (game pieces, sliders, home screen icons). Spots are fractions of the screen from 0 to 1, x to the right and y down. For games use tap_at with times and interval_ms to tap fast. status: is screen control on. open_app: open an app by name. read: list what is on screen with numbers. tap: press an item by number or by its text. type: write text into a field. scroll: up or down. back and home: system buttons. wait: pause."))
       .put("app", str("App name for open_app"))
+      .put("plan", str("For plan: numbered steps, then the app facts you researched (what the app is, where its buttons are)."))
+      .put("query", str("For find_app: part of an app name"))
       .put("task", str("Only in your first call: what you are going to do, in one line. The person approves exactly this."))
       .put("apps", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", "Only in your first call: the names of the apps you will use. You may only use these."))
       .put("index", JSONObject().put("type", "integer").put("description", "Item number from the latest read"))
@@ -298,6 +301,19 @@ object Screen {
     val svc = ScreenService.inst
     if (act == "status") return if (svc == null) "Screen control is off. The person can turn it on in Settings, Extend Nexa, Screen control." else "Screen control is on. Current app: " + currentPkg(svc).ifEmpty { "unknown" }
     if (svc == null) return "Screen control is off. Tell the person to turn it on in Settings, Extend Nexa, Screen control."
+    if (act == "find_app") {
+      val q = a.optString("query").trim().lowercase(); val pm = svc.packageManager
+      val all = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).distinctBy { it.activityInfo.packageName }
+      val hits = all.filter { q.isEmpty() || it.loadLabel(pm).toString().lowercase().contains(q) || it.activityInfo.packageName.lowercase().contains(q) }.take(12)
+      return if (hits.isEmpty()) "No installed app matches \"$q\". Say so, or search the web for the app to learn its exact name." else hits.joinToString("\n") { h -> val v = try { pm.getPackageInfo(h.activityInfo.packageName, 0).versionName } catch (e: Exception) { null }; h.loadLabel(pm).toString() + " (" + h.activityInfo.packageName + (if (v != null) ", v$v" else "") + ")" }
+    }
+    if (act == "plan") {
+      val pl = a.optString("plan").trim()
+      if (pl.length < 12) return "Write the plan: numbered steps, then what you know about the app."
+      plans[key] = pl.take(1500); if (plans.size > 20) plans.keys.firstOrNull { it != key }?.let { plans.remove(it) }
+      return "Plan saved. Now do every step in order, fast. Do not stop to re-plan unless a step fails."
+    }
+    if (act != "wait" && plans[key] == null) return "Plan first. If the app is new to you, use find_app and search the web for how it works. Then call screen with action plan and numbered steps. Then act."
     val n = (steps[key] ?: 0) + 1; steps[key] = n
     if (steps.size > 20) steps.keys.firstOrNull { it != key }?.let { steps.remove(it) }
     val s = sess[key]; val now = System.currentTimeMillis()
@@ -341,7 +357,8 @@ object Screen {
         val pm = svc.packageManager
         val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         val hit = list.firstOrNull { it.loadLabel(pm).toString().equals(want, true) } ?: list.firstOrNull { it.loadLabel(pm).toString().lowercase().contains(want) }
-          ?: return "No app named \"$want\" was found."
+          ?: list.firstOrNull { l -> val lb = l.loadLabel(pm).toString().lowercase(); want.split(" ", "-").filter { it.length > 2 }.let { tk -> tk.isNotEmpty() && tk.all { lb.contains(it) } } }
+          ?: return "No app named \"$want\" was found. Use find_app with part of the name."
         val pk = hit.activityInfo.packageName
         blocked(pk)?.let { return it }
         if (s != null && s.apps.isNotEmpty()) {
@@ -351,7 +368,7 @@ object Screen {
         s?.pkgs?.add(pk)
         val i = pm.getLaunchIntentForPackage(pk) ?: return "That app cannot be opened."
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try { svc.startActivity(i); delay(800); "Opened " + hit.loadLabel(pm) + ".\n" + peek(svc, s) } catch (e: Exception) { "Android blocked opening the app from the background. Ask the person to open it, or try the home screen and tap its icon." }
+        return try { svc.startActivity(i); delay(450); "Opened " + hit.loadLabel(pm) + ".\n" + peek(svc, s) } catch (e: Exception) { "Android blocked opening the app from the background. Ask the person to open it, or try the home screen and tap its icon." }
       }
     }
     val pk = currentPkg(svc)
