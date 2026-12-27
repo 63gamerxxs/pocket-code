@@ -69,6 +69,7 @@ fun Root(st: AppState) {
   Box(Modifier.fillMaxSize().background(p.bg).onGloballyPositioned { val o = it.positionOnScreen(); RootOrigin.x = o.x; RootOrigin.y = o.y }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { d -> LastTap.rect = androidx.compose.ui.geometry.Rect(d.position.x - 30f, d.position.y - 30f, d.position.x + 30f, d.position.y + 30f) } } } }) {
     val dim by androidx.compose.animation.core.animateFloatAsState(if (st.incognito) 0.3f else 0f, tween(700, easing = NxEase), label = "dim")
     if (!st.accepted) Gate(st) else if (st.needGithub) GithubGate(st) else if (st.needName) NamePrompt(st) else CompositionLocalProvider(LocalOpenDoc provides { d -> st.view(d) }) { Home(st) }
+    UnlockHost(st)
     androidx.compose.animation.AnimatedVisibility(st.cameraOn, enter = androidx.compose.animation.fadeIn(tween(300)), exit = androidx.compose.animation.fadeOut(tween(220))) { LiveCamera(st) }
     androidx.compose.animation.AnimatedVisibility(st.callOn, enter = androidx.compose.animation.fadeIn(tween(300)) + androidx.compose.animation.scaleIn(spring(0.8f, 300f), initialScale = 0.6f), exit = androidx.compose.animation.fadeOut(tween(200)) + androidx.compose.animation.scaleOut(tween(220), targetScale = 0.8f)) { VoiceCall(st) }
     st.notice?.let { n -> LaunchedEffect(n) { if (st.undoFor != n) st.undo = null; kotlinx.coroutines.delay(if (st.undo != null) 6000 else 3000); if (st.notice == n) { st.notice = null; st.undo = null } } }
@@ -317,7 +318,7 @@ fun Home(st: AppState) {
               }
               inside.forEach { c ->
                 ChatRow(st, c, 24, selecting, c.id in picked, { if (c.id in picked) picked.remove(c.id) else picked.add(c.id) }, { selecting = true; if (c.id !in picked) picked.add(c.id) },
-                  { st.open(c); screen = 0; scope.launch { drawer.close() } }, { renaming = c; newName = c.title })
+                  { st.openGuarded(c) { screen = 0; scope.launch { drawer.close() } } }, { renaming = c; newName = c.title })
               }
             }
           }
@@ -329,7 +330,7 @@ fun Home(st: AppState) {
           itemsIndexed(shown, key = { _, it -> it.id }) { idx, c ->
             Box(Modifier.animateItem().enter(Mx.stagger(idx), dxDp = -10f)) {
               ChatRow(st, c, 0, selecting, c.id in picked, { if (c.id in picked) picked.remove(c.id) else picked.add(c.id) }, { selecting = true; if (c.id !in picked) picked.add(c.id) },
-                { st.open(c); screen = 0; scope.launch { drawer.close() } }, { renaming = c; newName = c.title })
+                { st.openGuarded(c) { screen = 0; scope.launch { drawer.close() } } }, { renaming = c; newName = c.title })
             }
           }
         }
@@ -1559,7 +1560,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
       if (st.runs[c.id]?.busy == true || st.doneMark[c.id] != null) Spacer(Modifier.width(Sp.m))
     }
     Column(Modifier.weight(1f)) {
-      Text(c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      Text(if (c.id in st.locked) c.title + "  ·  locked" else c.title, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
       st.projectOf(c)?.let { if (indent == 0) Text(it.name, color = p.muted, fontSize = 12.sp, maxLines = 1) }
     }
     androidx.compose.animation.AnimatedVisibility(selecting, enter = androidx.compose.animation.expandHorizontally(tween(280, easing = NxEase)), exit = androidx.compose.animation.shrinkHorizontally(tween(240, easing = NxEase))) { Spacer(Modifier.width(48.dp)) }
@@ -1567,6 +1568,7 @@ fun ChatRow(st: AppState, c: Chat, indent: Int, selecting: Boolean, selected: Bo
       AppIconButton({ menu = true }) { Lucide("ellipsis", p.muted, 20.dp) }
       AppMenu(menu, { menu = false }, shape = rs(18), containerColor = p.recess) {
         MenuRow("pencil", "Rename", false) { menu = false; onRename() }
+        MenuRow("lock", if (c.id in st.locked) "Unlock" else "Lock", false) { menu = false; st.toggleLock(c) }
         MenuRow("share", "Share", false) { menu = false
           val body = c.msgs.joinToString("\n\n") { (if (it.role == "user") "You: " else "Nexa: ") + it.text.replace(Regex("\\[\\[(file|img):.+?]]"), "").trim() }
           Downloads.shareText(ctx, c.title, body) }
@@ -1875,6 +1877,25 @@ fun ExtensionsScreen(st: AppState, back: () -> Unit) {
           when (c) { 0 -> AllExtensions(st); 1 -> ConnectorsScreen(st) { }; 2 -> SkillsScreen(st, { }, 1); else -> SkillsScreen(st, { }, 2) }
         }
       }
+    }
+  }
+}
+
+
+/** Asks Android for the phone's own lock before a locked chat opens. Nexa never sees the PIN or fingerprint. */
+@Composable
+fun UnlockHost(st: AppState) {
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+    val c = st.unlockFor; val go = st.pendingOpen; st.unlockFor = null; st.pendingOpen = null
+    if (r.resultCode == android.app.Activity.RESULT_OK && c != null) { st.open(c); go?.invoke() }
+  }
+  val c = st.unlockFor
+  LaunchedEffect(c) {
+    if (c != null) {
+      val km = ctx.getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+      @Suppress("DEPRECATION") val i = km.createConfirmDeviceCredentialIntent("Locked chat", c.title)
+      if (i == null) { st.unlockFor = null; st.open(c); st.pendingOpen?.invoke(); st.pendingOpen = null } else launcher.launch(i)
     }
   }
 }

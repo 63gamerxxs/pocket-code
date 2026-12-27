@@ -220,6 +220,19 @@ class AppState(val store: Store, private val app: Context) {
   val anyBusy: Boolean get() = runs.values.any { it.busy }
   var callOn by mutableStateOf(false)
   var cameraOn by mutableStateOf(false)
+  /** Locked chats open only after the phone's own screen lock (PIN, pattern, fingerprint) says yes. */
+  val locked = mutableStateListOf<String>().also { it.addAll(store.lockedChats) }
+  var unlockFor by mutableStateOf<Chat?>(null)
+  fun toggleLock(c: Chat) {
+    if (c.id in locked) locked.remove(c.id) else {
+      val km = app.getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+      if (!km.isDeviceSecure) { notice = "Set a screen lock in Android settings first"; return }
+      locked.add(c.id)
+    }
+    store.lockedChats = locked.toSet(); notice = if (c.id in locked) "Chat locked" else "Chat unlocked"
+  }
+  fun openGuarded(c: Chat, go: () -> Unit) { if (c.id in locked) { pendingOpen = go; unlockFor = c } else { open(c); go() } }
+  var pendingOpen: (() -> Unit)? = null
   fun draftFor(id: String): String = store.draft(id)
   fun setDraft(id: String, t: String) { store.setDraft(id, t) }
   var error by mutableStateOf<String?>(null)
@@ -419,7 +432,11 @@ class AppState(val store: Store, private val app: Context) {
         if (pending.size >= 5) { notice = "Up to 5 files at a time"; break }
         val name = withContext(Dispatchers.IO) { Media.name(app, u) }
         val mime = app.contentResolver.getType(u) ?: ""
-        if (mime.startsWith("image/")) {
+        if (mime.startsWith("audio/")) {
+          notice = "Transcribing on this phone"
+          val tx = withContext(Dispatchers.IO) { Ears.transcribe(app, u) }
+          if (tx != null) { pending.add(Att("$name (transcript)", tx.take(60000), null)); notice = null } else notice = if (!Ears.ready(app)) "Open the microphone once to get the voice model, then add the audio again" else "Could not transcribe $name"
+        } else if (mime.startsWith("image/")) {
           val d = withContext(Dispatchers.IO) { Media.dataUrl(app, u) }
           if (d != null) pending.add(Att(name, null, d)) else notice = "Couldn't read $name"
         } else {

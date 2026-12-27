@@ -360,3 +360,14 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Screen control faster: each step returns the new screen, shorter waits; new tap_at, long_press, swipe, drag.
 - New guide_screen tool: glowing box/circle/arrow and label overlay, no approval, auto fades.
 - Status: compile-only; never run on device.
+
+## Batch 29
+- Project delete toast, VirusTotal no-key hint, stuck-spinner and empty-answer fixes, txt sharing, error banner, swipe-away cards, bundled English voice model, mirrored close animations, scaled composer gap, no setup gates. CI green.
+
+## Batch 30
+- Screen control: plan step required before acting, find_app lookup, fuzzy open_app, faster launch.
+- Live Camera (CameraX): Look and Auto, frames to chosen model, web research prompt rule.
+- Audio files added to a chat are transcribed offline with Vosk.
+- Locked chats via the phone screen lock.
+- Not built: video engine, 3D engine, composer suggestions, slides from chat.
+- Status: compile-only; never run on device.

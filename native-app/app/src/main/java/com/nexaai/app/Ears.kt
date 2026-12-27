@@ -151,6 +151,46 @@ object Ears {
 
   @Volatile private var model: Model? = null
   @Volatile private var modelName = ""
+  /** Turns an audio file (m4a, mp3, wav, ogg, aac) into text on the phone with the offline model. Nothing is uploaded. Capped at 20 minutes. */
+  fun transcribe(ctx: Context, uri: android.net.Uri): String? {
+    if (!ready(ctx)) return null
+    val ex = android.media.MediaExtractor()
+    try {
+      ex.setDataSource(ctx, uri, null)
+      val ti = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(android.media.MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return null
+      ex.selectTrack(ti); val fmt = ex.getTrackFormat(ti)
+      val dec = android.media.MediaCodec.createDecoderByType(fmt.getString(android.media.MediaFormat.KEY_MIME)!!)
+      dec.configure(fmt, null, null, 0); dec.start()
+      var sr = fmt.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE); var ch = fmt.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+      val rec = Recognizer(load(ctx), 16000f); val out = StringBuilder(); val info = android.media.MediaCodec.BufferInfo()
+      var inDone = false; var outDone = false; var pos = 0.0; val chunk = ByteArray(8000); var fill = 0; val limitUs = 20L * 60 * 1_000_000
+      fun feed(b: Byte, c: Byte) { chunk[fill++] = b; chunk[fill++] = c; if (fill >= chunk.size) { fill = 0; if (rec.acceptWaveForm(chunk, chunk.size)) out.append(text(rec.result, "text")).append(' ') } }
+      while (!outDone) {
+        if (!inDone) {
+          val ib = dec.dequeueInputBuffer(5000)
+          if (ib >= 0) {
+            val n = ex.readSampleData(dec.getInputBuffer(ib)!!, 0)
+            if (n < 0 || ex.sampleTime > limitUs) { dec.queueInputBuffer(ib, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true } else { dec.queueInputBuffer(ib, 0, n, ex.sampleTime, 0); ex.advance() }
+          }
+        }
+        val ob = dec.dequeueOutputBuffer(info, 5000)
+        if (ob == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { val nf = dec.outputFormat; sr = nf.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE); ch = nf.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1) }
+        else if (ob >= 0) {
+          val bb = dec.getOutputBuffer(ob)!!.order(java.nio.ByteOrder.LITTLE_ENDIAN); val sh = bb.asShortBuffer(); val frames = sh.remaining() / ch
+          val step = sr / 16000.0
+          for (f in 0 until frames) {
+            pos += 1.0
+            if (pos >= step) { pos -= step; var sum = 0; for (c in 0 until ch) sum += sh.get(f * ch + c).toInt(); val v = (sum / ch).toShort().toInt(); feed((v and 0xFF).toByte(), ((v shr 8) and 0xFF).toByte()) }
+          }
+          dec.releaseOutputBuffer(ob, false)
+          if (info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outDone = true
+        }
+      }
+      out.append(text(rec.finalResult, "text")); rec.close(); dec.stop(); dec.release()
+      return out.toString().replace(Regex("\\s+"), " ").trim().ifEmpty { null }
+    } catch (e: Exception) { return null } finally { try { ex.release() } catch (e: Exception) {} }
+  }
+  private fun text(j: String, key: String) = try { JSONObject(j).optString(key) } catch (e: Exception) { "" }
   @Synchronized private fun load(ctx: Context): Model {
     val p = pack()
     model?.let { if (modelName == p.file) return it }

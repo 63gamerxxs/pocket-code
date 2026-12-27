@@ -298,7 +298,7 @@ Android, Kotlin and Jetpack Compose
 The app is written in Kotlin with Jetpack Compose and AndroidX libraries, under the Apache License 2.0.
 
 OkHttp
-Offline speech recognition uses Vosk by Alpha Cephei and JNA, under the Apache License 2.0, and so is the included English model (vosk-model-small-en-us-0.15); downloaded language models carry their own licences, listed at alphacephei.com/vosk/models.
+Live Camera uses the phone camera only while its screen is open and only when you allow it. A still frame goes to the model you chose when you tap Look, or every few seconds while Auto is on. Nexa does not record video. Do not point it at people who have not agreed, and do not use it to identify people. Audio files you add are turned into text on the phone and the file is not uploaded. Locked chats use your phone screen lock; Nexa never sees your PIN or fingerprint.\n\nOffline speech recognition uses Vosk by Alpha Cephei and JNA, under the Apache License 2.0, and so is the included English model (vosk-model-small-en-us-0.15); downloaded language models carry their own licences, listed at alphacephei.com/vosk/models.
 
 Web requests use OkHttp by Square, under the Apache License 2.0.
 
