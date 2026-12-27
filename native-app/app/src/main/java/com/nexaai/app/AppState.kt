@@ -239,7 +239,7 @@ class AppState(val store: Store, private val app: Context) {
   val activity: String? get() = curRun?.activity
   var ask by mutableStateOf<AskReq?>(null)
   var choice by mutableStateOf<ChoiceReq?>(null)
-  var ask by mutableStateOf<AskReq?>(null)
+  var askMany by mutableStateOf<AskManyReq?>(null)
   /** File change waiting for Approve or Reject. */
   var diff by mutableStateOf<DiffReq?>(null)
   /** Bumped when the quick tile or widget opens the app, so the composer takes focus. */
