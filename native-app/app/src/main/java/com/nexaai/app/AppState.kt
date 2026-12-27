@@ -1459,7 +1459,7 @@ class AppState(val store: Store, private val app: Context) {
                   if (nobodyHere()) "Nobody is here to answer. Choose sensible defaults and say which." else if (qs != null && qs.length() > 0) {
                     val items = (0 until qs.length()).map { i -> val o = qs.getJSONObject(i); val oa = o.optJSONArray("options"); AskItem(o.optString("q"), if (oa == null) emptyList() else (0 until oa.length()).map { oa.optString(it) }.filter { it.isNotBlank() }.take(6), o.optBoolean("multiple")) }.take(4)
                     rn.activity = "Waiting for your answer"; if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa has a few questions", items.first().q)
-                    val r = dialogLock.withLock { val d = CompletableDeferred<List<String?>>(); ask = AskReq(items, d); try { d.await() } finally { ask = null } }
+                    val r = dialogLock.withLock { val d = CompletableDeferred<List<String?>>(); askMany = AskManyReq(items, d); try { d.await() } finally { askMany = null } }
                     "The user answered, in order:\n" + items.zip(r).joinToString("\n") { (it, a) -> "- ${it.q} -> " + (a ?: "(skipped, choose a sensible default)") }
                   } else {
                   val oa = args.optJSONArray("options"); val opts = if (oa == null) emptyList() else (0 until oa.length()).map { oa.optString(it) }.filter { it.isNotBlank() }.take(6)
