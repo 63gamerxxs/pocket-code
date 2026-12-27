@@ -103,6 +103,7 @@ fun Root(st: AppState) {
     DownloadPrompt(st, Modifier.align(Alignment.BottomCenter))
     if (st.ghDialog) androidx.compose.ui.window.Dialog({ st.ghCancel() }) { Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp)) { GithubPanel(st, false) } }
     ChoiceDialog(st)
+    AskDialog(st)
     LinkDialog(st)
     DiffDialog(st)
     st.ask?.let { a ->
@@ -582,6 +583,12 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
               Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
               Box(Modifier.align(Alignment.TopEnd).padding(Sp.xs).size(24.dp).clip(rs(24)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).pressable { st.pending.remove(f) }, contentAlignment = Alignment.Center) { Lucide("x", androidx.compose.ui.graphics.Color.White, 14.dp) }
             } else Row(Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.pending.remove(f) }.padding(start = Sp.m, end = Sp.s, top = Sp.s, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) { Text(f.name.take(22), color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(Sp.xs)); Lucide("x", p.muted, 14.dp) }
+          }
+        }
+        if (text.isEmpty() && c.msgs.isEmpty() && st.pending.isEmpty()) {
+          val sugg = listOf("Write something for me", "Fix a bug in my code", "Plan out a project", "Explain something simply")
+          androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(bottom = Sp.s), horizontalArrangement = Arrangement.spacedBy(Sp.s), contentPadding = PaddingValues(horizontal = startPad.coerceAtLeast(0.dp))) {
+            items(sugg) { s -> Text(s, color = p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.card).border(1.dp, p.line, rs(40)).pressable { text = s; quickFocus.requestFocus() }.padding(horizontal = Sp.m, vertical = Sp.s)) }
           }
         }
         Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad.coerceAtLeast(0.dp), end = endPad.coerceAtLeast(0.dp), top = topPad.coerceAtLeast(0.dp), bottom = 12.dp)

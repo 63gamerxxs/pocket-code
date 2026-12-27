@@ -22,6 +22,11 @@ import java.util.concurrent.TimeUnit
 /** A question Nexa asks while working, shown as choices. */
 class ChoiceReq(val question: String, val options: List<String>, val multi: Boolean, val answer: CompletableDeferred<String?>)
 
+/** A card of one or a few questions Nexa asks while working, paged like the screenshots: "1 of 3", Skip, Next. */
+class AskItem(val q: String, val options: List<String>, val multi: Boolean)
+class AskReq(val items: List<AskItem>, val answer: CompletableDeferred<List<String?>>)
+
+
 /** Free-licence picture search (Openverse). Results carry the author and licence so they can be credited. */
 object ImageSearch {
   private val http = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
@@ -106,6 +111,43 @@ fun ChoiceDialog(st: AppState) {
       Field("Something else", other) { other = it }
       if (req.multi || other.isNotBlank()) Pill("Send") { st.choose(((picked.toList()) + listOfNotNull(other.trim().ifEmpty { null })).joinToString(", ").ifEmpty { null }) }
       AppTextButton({ st.choose(null) }, Modifier.fillMaxWidth()) { Text("Skip", color = p.muted) }
+    }
+  }
+}
+
+@Composable
+fun AskDialog(st: AppState) {
+  val req = st.ask ?: return
+  val p = LocalPal.current
+  var idx by remember(req) { mutableStateOf(0) }
+  val answers = remember(req) { mutableStateListOf<String?>().also { l -> req.items.forEach { l.add(null) } } }
+  var picked by remember(req, idx) { mutableStateOf(setOf<String>()) }
+  var other by remember(req, idx) { mutableStateOf("") }
+  fun commit(v: String?) { answers[idx] = v }
+  fun finishOrNext() {
+    commit(if (req.items[idx].multi) (picked.toList() + listOfNotNull(other.trim().ifEmpty { null })).joinToString(", ").ifEmpty { null } else answers[idx])
+    if (idx < req.items.lastIndex) idx++ else { st.ask = null; req.answer.complete(answers.toList()) }
+  }
+  androidx.compose.ui.window.Dialog({ commit(null); st.ask = null; req.answer.complete(answers.toList()) }) {
+    Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp).verticalScroll(rememberScrollState())) {
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (req.items.size > 1) Text("${idx + 1} of ${req.items.size}", color = p.muted, fontSize = 13.sp) else Text("Nexa has a question", color = p.muted, fontSize = 13.sp)
+      }
+      Spacer(Modifier.height(Sp.xs))
+      Text(req.items[idx].q, color = p.text, fontSize = 19.sp, fontWeight = FontWeight.Medium, lineHeight = 26.sp)
+      Spacer(Modifier.height(Sp.l))
+      req.items[idx].options.forEach { o ->
+        val on = o in picked
+        Text(o, color = if (on) p.onAccent else p.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(16)).background(if (on) p.accent else p.card)
+          .pressable { if (req.items[idx].multi) picked = if (on) picked - o else picked + o else { commit(o); if (idx < req.items.lastIndex) idx++ else { st.ask = null; req.answer.complete(answers.toList()) } } }.padding(horizontal = Sp.l, vertical = Sp.m))
+      }
+      Spacer(Modifier.height(Sp.xs))
+      Field("Something else", other) { other = it }
+      Spacer(Modifier.height(Sp.m))
+      Row(horizontalArrangement = Arrangement.spacedBy(Sp.s)) {
+        AppTextButton({ commit(null); if (idx < req.items.lastIndex) idx++ else { st.ask = null; req.answer.complete(answers.toList()) } }) { Text("Skip", color = p.muted) }
+        if (req.items[idx].multi || other.isNotBlank() || req.items.size > 1) Pill(if (idx < req.items.lastIndex) "Next" else "Done") { finishOrNext() }
+      }
     }
   }
 }

@@ -62,6 +62,9 @@ class MainActivity : ComponentActivity() {
     if (i?.action == QuickTile.ACTION) { st.quickAsk(); i.action = null; return }
     val u = i?.data ?: return
     if (u.scheme == "nexaai" && (u.host == "oauth" || u.query?.contains("code=") == true)) st.onRedirect(u)
+    if (u.scheme == "nexaai" && u.host == "new") st.open(com.nexaai.app.Chat())
+    if (u.scheme == "nexaai" && u.host == "voice") { if (!st.limited()) st.callOn = true }
+    if (u.scheme == "nexaai" && u.host == "camera") { if (!st.limited()) st.cameraOn = true }
   }
 }
 

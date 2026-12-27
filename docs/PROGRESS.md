@@ -371,3 +371,10 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Locked chats via the phone screen lock.
 - Not built: video engine, 3D engine, composer suggestions, slides from chat.
 - Status: compile-only; never run on device.
+
+## Batch 31
+- App shortcuts (long-press icon): New chat, Start voice, Live Camera, with nexaai:// deep links.
+- Nexa can ask a few related questions in one paged card ("1 of 3", Skip, Next), not just one at a time.
+- Composer suggestion chips on a brand-new empty chat.
+- Declined: password inference from thumb/touch movement, location-guessing surveillance features. Not built, by design.
+- Status: compile-only; never run on device.

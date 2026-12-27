@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+    android:shortcutId="new_chat"
+    android:enabled="true"
+    android:icon="@drawable/ic_shortcut_chat"
+    android:shortcutShortLabel="@string/shortcut_new_chat"
+    android:shortcutLongLabel="@string/shortcut_new_chat">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.nexaai.app"
+      android:targetClass="com.nexaai.app.MainActivity"
+      android:data="nexaai://new" />
+  </shortcut>
+  <shortcut
+    android:shortcutId="start_voice"
+    android:enabled="true"
+    android:icon="@drawable/ic_shortcut_voice"
+    android:shortcutShortLabel="@string/shortcut_voice"
+    android:shortcutLongLabel="@string/shortcut_voice">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.nexaai.app"
+      android:targetClass="com.nexaai.app.MainActivity"
+      android:data="nexaai://voice" />
+  </shortcut>
+  <shortcut
+    android:shortcutId="live_camera"
+    android:enabled="true"
+    android:icon="@drawable/ic_shortcut_camera"
+    android:shortcutShortLabel="@string/shortcut_camera"
+    android:shortcutLongLabel="@string/shortcut_camera">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.nexaai.app"
+      android:targetClass="com.nexaai.app.MainActivity"
+      android:data="nexaai://camera" />
+  </shortcut>
+</shortcuts>

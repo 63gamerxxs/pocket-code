@@ -239,6 +239,7 @@ class AppState(val store: Store, private val app: Context) {
   val activity: String? get() = curRun?.activity
   var ask by mutableStateOf<AskReq?>(null)
   var choice by mutableStateOf<ChoiceReq?>(null)
+  var ask by mutableStateOf<AskReq?>(null)
   /** File change waiting for Approve or Reject. */
   var diff by mutableStateOf<DiffReq?>(null)
   /** Bumped when the quick tile or widget opens the app, so the composer takes focus. */
@@ -1454,8 +1455,14 @@ class AppState(val store: Store, private val app: Context) {
               val ti = rn.trace.size; rn.trace.add(Step("tool", Work.describe(call.name, args), "", "run")); syncTrace(rn)
               result = when (call.name) {
                 "ask_user" -> {
+                  val qs = args.optJSONArray("questions")
+                  if (nobodyHere()) "Nobody is here to answer. Choose sensible defaults and say which." else if (qs != null && qs.length() > 0) {
+                    val items = (0 until qs.length()).map { i -> val o = qs.getJSONObject(i); val oa = o.optJSONArray("options"); AskItem(o.optString("q"), if (oa == null) emptyList() else (0 until oa.length()).map { oa.optString(it) }.filter { it.isNotBlank() }.take(6), o.optBoolean("multiple")) }.take(4)
+                    rn.activity = "Waiting for your answer"; if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa has a few questions", items.first().q)
+                    val r = dialogLock.withLock { val d = CompletableDeferred<List<String?>>(); ask = AskReq(items, d); try { d.await() } finally { ask = null } }
+                    "The user answered, in order:\n" + items.zip(r).joinToString("\n") { (it, a) -> "- ${it.q} -> " + (a ?: "(skipped, choose a sensible default)") }
+                  } else {
                   val oa = args.optJSONArray("options"); val opts = if (oa == null) emptyList() else (0 until oa.length()).map { oa.optString(it) }.filter { it.isNotBlank() }.take(6)
-                  if (nobodyHere()) "Nobody is here to answer. Choose a sensible default and say which." else {
                   rn.activity = "Waiting for your answer"; if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa has a question", args.optString("question"))
                   val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(args.optString("question"), opts, args.optBoolean("multiple"), d); try { d.await() } finally { choice = null } }
                   if (r == null) "The user skipped the question. Choose a sensible default and say which." else "The user answered: $r" }
