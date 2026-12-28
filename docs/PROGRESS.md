@@ -378,3 +378,11 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Composer suggestion chips on a brand-new empty chat.
 - Declined: password inference from thumb/touch movement, location-guessing surveillance features. Not built, by design.
 - Status: compile-only; never run on device.
+
+## Batch 32
+- Fixed chat auto-titling picking up a leaked "Safety: ..." moderation line instead of the real title.
+- Strengthened system prompt: "open X" always uses the phone's own open_app, never the browser, in every mode including Nexa Code.
+- Fixed status line freezing at "Thinking"/"Still waiting for the model" during a long final answer that was actually streaming.
+- A lost connection mid-task now waits and resumes instead of ending the run; errors only once we are sure it is not a real outage, bounded retry.
+- Declined again: side-channel PIN/typing inference, lip-reading, OTP stripping. Explained which "feature" asks were model-architecture properties FreeLLMAPI controls, not app features.
+- Status: compile-only; never run on device.

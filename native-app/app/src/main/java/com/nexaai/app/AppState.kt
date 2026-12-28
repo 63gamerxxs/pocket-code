@@ -474,9 +474,12 @@ class AppState(val store: Store, private val app: Context) {
         val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", "Name this chat by its topic in 2 to 5 words. Reply with only the title. No quotes, no punctuation at the end, no emojis. Use the language of the user's message."))
           .put(JSONObject().put("role", "user").put("content", "User: " + users[0].text.take(500) + "\n\nReply: " + answer.take(500)))
         withTimeout(12_000) { Router.stream(store.providers, "auto", "auto", msgs, null, { sb.setLength(0) }) { sb.append(it) } }
-        val t = Emoji.strip(sb.toString().trim().trim('"', '\'', '.').lines().firstOrNull().orEmpty()).take(40).trim()
+        // Some providers prepend a moderation or safety line before the real text. Skip any such line before reading the title.
+        val metaLine = Regex("(?i)^(safety|moderation|classification|policy|content)\\s*:")
+        val line = sb.toString().lines().map { it.trim() }.firstOrNull { it.isNotBlank() && !metaLine.containsMatchIn(it) }.orEmpty()
+        val t = Emoji.strip(line.trim().trim('"', '\'', '.')).take(40).trim()
         val cur = chats.firstOrNull { it.id == chatId } ?: return@launch
-        if (t.length >= 3 && (cur.title == users[0].text.take(40) || cur.title == "New chat")) rename(cur, t)
+        if (t.length >= 3 && !metaLine.containsMatchIn(t) && (cur.title == users[0].text.take(40) || cur.title == "New chat")) rename(cur, t)
       } catch (_: Exception) { }
     }
   }
@@ -856,7 +859,7 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
   private fun systemPrompt(forced: List<Skill>, matched: List<Skill> = emptyList(), userText: String = ""): String {
-    val sb = StringBuilder(when (effort) { "low" -> "Reasoning effort: low. Answer directly and briefly; skip deliberation.\n"; "medium" -> "Reasoning effort: medium. Think through the main points before answering.\n"; "high" -> "Reasoning effort: high. Think step by step, check your work, and consider alternatives before answering.\n"; else -> "" } + "You are Nexa, a helpful assistant built by Rezc. Your replies are produced by language models reached through FreeLLMAPI, which runs inside the app. If asked who made you, say Nexa was built by Rezc. If asked which model is answering, say it is served through FreeLLMAPI and that you do not know which one is behind a given reply. Do not claim to be made by Anthropic, OpenAI, Google or any other company.")
+    val sb = StringBuilder(when (effort) { "low" -> "Reasoning effort: low. Answer directly and briefly; skip deliberation.\n"; "medium" -> "Reasoning effort: medium. Think through the main points before answering.\n"; "high" -> "Reasoning effort: high. Think step by step, check your work, and consider alternatives before answering.\n"; else -> "" } + "You are Nexa, a helpful assistant built by Rezc. Your replies are produced by language models reached through FreeLLMAPI, which runs inside the app. If asked who made you, say Nexa was built by Rezc. If asked which model is answering, say it is served through FreeLLMAPI and that you do not know which one is behind a given reply. Do not claim to be made by Anthropic, OpenAI, Google or any other company. You always have a phone tool that can open an installed app, dial, text, set alarms, and more, and your phone capabilities work in every mode, Nexa Code included. When the person says "open X" without saying website, browser or link, call phone with action open_app and name X; never say you cannot open apps before trying that, and never use the browser tool or a website for something the person meant as their installed app.")
     if (store.name.isNotBlank()) sb.append("\nThe user's name is ").append(store.name).append('.')
     if (about.isNotBlank()) sb.append("\nAbout the user: ").append(about.take(1000))
     if (memOn && !incognito) {
@@ -1404,9 +1407,23 @@ class AppState(val store: Store, private val app: Context) {
           val ri = rn.trace.size; val rTitle = rn.activity!!; rn.trace.add(Step("think", rTitle, "", "run")); syncTrace(rn)
           val rt = StringBuilder(); val sbLen = sb.length; var lastPost = 0L
           val calls = withContext(Dispatchers.IO) {
-            Router.stream(store.providers, model, effort, msgs, tools, { rt.setLength(0); sb.setLength(sbLen); val s0 = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s0) } }, { n, partial -> LiveWrite.feed(rn, n, partial) }) { d ->
-              rt.append(d); sb.append(d); val nw = System.nanoTime(); if (nw - lastPost > 45_000_000L) { lastPost = nw; val s = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s) } }
+            var attempt = 0
+            while (true) {
+              try {
+                return@withContext Router.stream(store.providers, model, effort, msgs, tools, { rt.setLength(0); sb.setLength(sbLen); val s0 = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s0) } }, { n, partial -> LiveWrite.feed(rn, n, partial) }) { d ->
+                  // The status line must not freeze at "Thinking" once real text is arriving, even before any tool call is known.
+                  if (rt.isEmpty() && d.isNotBlank() && rn.activity == "Thinking") rn.activity = "Writing the answer"
+                  rt.append(d); sb.append(d); val nw = System.nanoTime(); if (nw - lastPost > 45_000_000L) { lastPost = nw; val s = sb.toString(); launch(Dispatchers.Main) { setLast(rn, s) } }
+                }
+              } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                // Lost connection mid-task: wait for it to come back instead of ending the work. Anything else is a real failure.
+                if (!Friendly.isNetwork(e, Friendly.online(app)) || attempt++ >= 180) throw e
+                rn.activity = "No internet. Waiting to reconnect"
+                while (!Friendly.online(app)) delay(5000)
+                rn.activity = "Back online. Continuing"
+              }
             }
+            @Suppress("UNREACHABLE_CODE") throw IllegalStateException()
           }
           run { val tail = sb.toString(); setLast(rn, tail) }
           if (calls.isEmpty()) {
