@@ -21,6 +21,7 @@ class Store(ctx: Context) {
   var connectors: List<Connector> get() = connectorsFromJson(p.getString("connectors", null)); set(v) = p.edit().putString("connectors", connectorsToJson(v)).apply()
   var plugins: List<PluginRec> get() = pluginsFromJson(p.getString("plugins_v1", null)); set(v) = p.edit().putString("plugins_v1", pluginsToJson(v)).apply()
   var skills: List<Skill> get() = skillsFromJson(p.getString("skills", null)); set(v) = p.edit().putString("skills", skillsToJson(v)).apply()
+  var seededSetupSkill: Boolean get() = p.getBoolean("seeded_setup_skill", false); set(v) = p.edit().putBoolean("seeded_setup_skill", v).apply()
   var themeMode: Int get() = p.getInt("mode", 0); set(v) = p.edit().putInt("mode", v).apply()
   var flPass: String get() = Crypto.dec(p.getString("flPass", "")!!); set(v) = p.edit().putString("flPass", Crypto.enc(v)).apply()
   var lang: String get() = p.getString("lang", "")!!; set(v) = p.edit().putString("lang", v).apply()

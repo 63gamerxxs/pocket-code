@@ -386,3 +386,10 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - A lost connection mid-task now waits and resumes instead of ending the run; errors only once we are sure it is not a real outage, bounded retry.
 - Declined again: side-channel PIN/typing inference, lip-reading, OTP stripping. Explained which "feature" asks were model-architecture properties FreeLLMAPI controls, not app features.
 - Status: compile-only; never run on device.
+
+## Batch 33
+- Plugins message fix: pure-MCP-server plugins now explain clearly that Nexa cannot connect to MCP servers, instead of a bare "No skills found there."
+- Draggable sheets: AppSheet now supports a real drag-down-to-dismiss gesture (previously only had a cosmetic handle).
+- Built-in setup skill: a "Nexa Setup Guide" skill is seeded once on first run (permissions, screen control, voice, camera, skills, connectors). User can turn it off or delete it; it is never re-added after that.
+- Text-selection highlight: left as the existing 22%-alpha tint — Compose has no backgroundless-selection API.
+- Still queued: camera object-tracking overlay, SFX/voice picker, voice-call-to-chat sync, undo button, full premium-UI pass, file-card redesign, permission-nagging reduction, created-vs-edited workflow wording, share/continue-chat, phone-PC bridge.

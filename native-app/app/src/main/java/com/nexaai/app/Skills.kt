@@ -29,6 +29,27 @@ fun skillsFromJson(s: String?): List<Skill> = try {
 
 fun slug(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "skill" }
 
+/** Built-in, pre-installed once on first run. The user can turn it off or delete it like any skill; it is never re-added. */
+val SETUP_SKILL = Skill(
+  id = "nexa-setup",
+  name = "Nexa Setup Guide",
+  desc = "Helps a new user get Nexa working: permissions, screen control, voice, camera, skills and connectors.",
+  body = """
+    When the person seems new to Nexa, or asks what Nexa can do, how to set it up, or why something isn't working, use this guide instead of guessing.
+
+    Explain in short, plain steps, only the parts relevant to what they asked:
+    - Screen control (open apps, tap, type, navigate): needs Accessibility Service turned on for Nexa in Android Settings. Offer to open that settings screen with phone action open_app or a direct intent if available.
+    - Voice: needs the microphone permission. Starts from the call button or by saying "start voice".
+    - Live Camera: needs the camera permission. Opens from the + menu or an app shortcut.
+    - Files and downloads: Nexa uses Storage Access Framework, not full storage access, so it asks to pick a folder or file the first time it needs one; it never asks for blanket storage permission.
+    - Skills: short instruction sets the user can add from Discover > Skills, or by pasting a SKILL.md. Nexa only reads SKILL.md files; it has no way to run an MCP server, so Discover entries that are only an MCP server will not work here.
+    - Connectors: let Nexa read or act in another app the user has approved; set up from Discover > Connectors.
+    - Models: all answers come from FreeLLMAPI running on-device; there is no other backend and no API key to configure.
+
+    Never claim a capability Nexa doesn't have. If something needs a permission the user hasn't granted yet, say exactly which one and offer to prompt for it, rather than failing silently or pretending it worked.
+  """.trimIndent()
+)
+
 /** Short in-app log. Never records keys or tokens. */
 object Log {
   val lines = mutableStateListOf<String>()
@@ -115,7 +136,7 @@ object Gh {
           }
         }
       }
-      if (texts.isEmpty()) throw IOException("No skills found there.")
+      if (texts.isEmpty()) throw IOException("This plugin only wires up an MCP server; Nexa cannot connect to MCP servers, so there is nothing here for it to use.")
       return Scan(o, r, branch?.ifEmpty { null } ?: "HEAD", texts.keys.toList(), code, texts)
     }
   }
@@ -126,7 +147,7 @@ object Gh {
     val s = sub.trim('/')
     val paths = (0 until tree.length()).map { tree.getJSONObject(it) }.filter { it.optString("type") == "blob" }.map { it.getString("path") }.filter { s.isEmpty() || it.startsWith("$s/") }
     val skillPaths = paths.filter { it.endsWith("SKILL.md") }.take(20)
-    if (skillPaths.isEmpty()) throw IOException("No skills found there.")
+    if (skillPaths.isEmpty()) throw IOException("This plugin only wires up an MCP server; Nexa cannot connect to MCP servers, so there is nothing here for it to use.")
     return Scan(o, r, b, skillPaths, paths.count { Regex("\\.(js|mjs|cjs|ts|py|sh|rb|jar|exe)$").containsMatchIn(it) })
   }
 

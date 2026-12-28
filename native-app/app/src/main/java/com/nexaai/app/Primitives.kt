@@ -13,6 +13,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -215,6 +217,7 @@ private fun ProvideTitle(content: @Composable () -> Unit) {
 fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
   val p = LocalPal.current
   val a = remember { Animatable(0f) }
+  val drag = remember { Animatable(0f) }
   val scope = androidx.compose.runtime.rememberCoroutineScope()
   val close: () -> Unit = { scope.launch { a.animateTo(0f, spring(dampingRatio = 1f, stiffness = 170f)); onDismiss() } }
   LaunchedEffect(Unit) { a.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 170f)) }
@@ -223,8 +226,13 @@ fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit)
     val shape = RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp)
     Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }, contentAlignment = Alignment.BottomCenter) {
       CompositionLocalProvider(LocalContentColor provides p.text) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().graphicsLayer { translationY = (1f - a.value) * 80.dp.toPx(); alpha = a.value.coerceIn(0f, 1f) }
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().graphicsLayer { translationY = (1f - a.value) * 80.dp.toPx() + drag.value; alpha = a.value.coerceIn(0f, 1f) }
           .clip(shape).background(p.card).border(1.dp, p.line, shape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+          .pointerInput(Unit) {
+            detectVerticalDragGestures(onDragEnd = {
+              scope.launch { if (drag.value > 110f) close() else drag.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 300f)) }
+            }) { change, delta -> change.consume(); scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } }
+          }
           .navigationBarsPadding().padding(top = Sp.s), content = {
             Box(Modifier.align(Alignment.CenterHorizontally).size(width = 34.dp, height = 3.dp).clip(CircleShape).background(p.line))
             Spacer(Modifier.height(Sp.s)); content()

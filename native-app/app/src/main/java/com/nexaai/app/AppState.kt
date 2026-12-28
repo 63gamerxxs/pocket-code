@@ -35,7 +35,11 @@ class AppState(val store: Store, private val app: Context) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   val chats = mutableStateListOf<Chat>().also { it.addAll(store.loadChats()) }
   val connectors = mutableStateListOf<Connector>().also { it.addAll(store.connectors) }
-  val skills = mutableStateListOf<Skill>().also { l -> l.addAll(store.skills.filter { it.id != "cli-skills" }); Coding.sync(l); store.skills = l.toList() }
+  val skills = mutableStateListOf<Skill>().also { l ->
+    l.addAll(store.skills.filter { it.id != "cli-skills" })
+    if (!store.seededSetupSkill) { if (l.none { it.id == SETUP_SKILL.id }) l.add(0, SETUP_SKILL); store.seededSetupSkill = true }
+    Coding.sync(l); store.skills = l.toList()
+  }
   val steps = mutableStateListOf<String>()
   var starter by mutableStateOf<String?>(null)
   var assistDialog by mutableStateOf(false)
