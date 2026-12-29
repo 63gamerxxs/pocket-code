@@ -393,3 +393,8 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Built-in setup skill: a "Nexa Setup Guide" skill is seeded once on first run (permissions, screen control, voice, camera, skills, connectors). User can turn it off or delete it; it is never re-added after that.
 - Text-selection highlight: left as the existing 22%-alpha tint — Compose has no backgroundless-selection API.
 - Still queued: camera object-tracking overlay, SFX/voice picker, voice-call-to-chat sync, undo button, full premium-UI pass, file-card redesign, permission-nagging reduction, created-vs-edited workflow wording, share/continue-chat, phone-PC bridge.
+
+## Batch 34
+- Undo button: a brief "Message sent / Undo" bar now appears after sending or regenerating, restoring the chat to exactly how it was before (one step, 8s to tap it).
+- Workspace tool permissions ("Always allow") now persist across app restarts, not just for the running session — stops Nexa from re-asking the same question every time the app is relaunched.
+- "Created vs edited" wording: system prompt now tells Nexa to finish and check work before reporting it, and to say "edited"/"updated" rather than "created" whenever handing back a file the person asked to fix, improve or change.

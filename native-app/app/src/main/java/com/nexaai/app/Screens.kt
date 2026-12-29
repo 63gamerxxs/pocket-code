@@ -551,6 +551,15 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         Text("Cancel", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.cancelEdit(); text = "" }.padding(horizontal = Sp.m, vertical = 7.dp))
       }
     }
+    val undoHere = st.undoSnap?.first == c.id && st.editBackup == null
+    LaunchedEffect(st.undoSnap) { if (st.undoSnap != null) { kotlinx.coroutines.delay(8000); st.undoSnap = null } }
+    AnimatedVisibility(undoHere, enter = expandVertically(spring(0.85f, 420f)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(140))) {
+      Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+        Lucide("arrow-left", p.muted, 16.dp); Spacer(Modifier.width(Sp.s))
+        Text("Message sent", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text("Undo", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.undo() }.padding(horizontal = Sp.m, vertical = 7.dp))
+      }
+    }
     val tone = p.text
     val inputBg = p.surface
     val btnBg = if (p.dark) p.pop else p.recess
