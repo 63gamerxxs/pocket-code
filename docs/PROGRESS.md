@@ -398,3 +398,6 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 - Undo button: a brief "Message sent / Undo" bar now appears after sending or regenerating, restoring the chat to exactly how it was before (one step, 8s to tap it).
 - Workspace tool permissions ("Always allow") now persist across app restarts, not just for the running session — stops Nexa from re-asking the same question every time the app is relaunched.
 - "Created vs edited" wording: system prompt now tells Nexa to finish and check work before reporting it, and to say "edited"/"updated" rather than "created" whenever handing back a file the person asked to fix, improve or change.
+
+## Batch 35
+- "Smarter" Nexa: added system-prompt rules for deliberate step-by-step reasoning on non-trivial questions, searching the web before guessing at an unfamiliar name/word/reference (and asking the person which match they meant if search still leaves doubt), always giving the full direct answer first (not just a summary of steps), and a final self-check pass against the person's actual question before sending. Also states plainly, when relevant, that Nexa's raw intelligence comes from whichever model FreeLLMAPI serves, not from app code.
