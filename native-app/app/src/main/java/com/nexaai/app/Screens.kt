@@ -603,8 +603,8 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad.coerceAtLeast(0.dp), end = endPad.coerceAtLeast(0.dp), top = topPad.coerceAtLeast(0.dp), bottom = 12.dp)
           .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
           .drawWithContent { drawContent(); if (fieldLines > 6) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Black, startY = 0f, endY = 28.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 28.dp.toPx()), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) }, contentAlignment = if (expanded) Alignment.TopStart else Alignment.CenterStart) {
-          if (text.isEmpty()) androidx.compose.foundation.text.BasicText(if (st.quota != null) "Usage limit reached" else if (st.codeChats[c.id] == true) "Type a task, or / for commands" else "Message", Modifier.padding(horizontal = Sp.s), style = TextStyle(color = p.muted, fontSize = 16.sp, lineHeight = 24.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-          BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = Sp.s).focusRequester(quickFocus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6, visualTransformation = CmdHi.transform(Tone.sky), onTextLayout = { fieldLines = it.lineCount },
+          if (text.isEmpty()) androidx.compose.foundation.text.BasicText(if (st.quota != null) "Usage limit reached" else if (st.codeChats[c.id] == true) "Type a task, or / for commands" else "Message", Modifier.padding(horizontal = Sp.m), style = TextStyle(color = p.muted, fontSize = 16.sp, lineHeight = 24.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+          BasicTextField(text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = Sp.m, vertical = 2.dp).focusRequester(quickFocus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Enter && (e.isCtrlPressed || e.isMetaPressed) && text.isNotBlank()) { st.send(text); text = ""; focusMgr.clearFocus(); true } else false }, textStyle = TextStyle(color = p.text, fontSize = 16.sp, lineHeight = 24.sp), cursorBrush = SolidColor(p.accent), maxLines = 6, visualTransformation = CmdHi.transform(Tone.sky), onTextLayout = { fieldLines = it.lineCount },
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
         }
         Spacer(Modifier.height(rowGap.coerceAtLeast(0.dp)))
@@ -1486,11 +1486,12 @@ fun FileCard(path: String) {
   if (f == null || !f.exists()) return
   val size = f.length().let { if (it < 1024) "$it B" else "${it / 1024} KB" }
   var saved by remember { mutableStateOf(false) }
-  Row(Modifier.fillMaxWidth().padding(vertical = Sp.s).depth(6, rs(20)).clip(rs(20)).background(p.text.copy(alpha = 0.07f)).pressable { open(Docs.fromFile(ctx, f)) }.padding(Sp.l), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(46.dp).clip(rs(14)).background(p.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) { Lucide(fileIcon(f.name), p.text, 24.dp) }
+  Row(Modifier.fillMaxWidth().padding(vertical = Sp.s).depth(6, rs(24)).clip(rs(24)).background(p.text.copy(alpha = 0.1f)).pressable { open(Docs.fromFile(ctx, f)) }.padding(Sp.l), verticalAlignment = Alignment.Top) {
+    Box(Modifier.size(46.dp).clip(rs(14)).background(p.text.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Lucide(fileIcon(f.name), p.text, 24.dp) }
     Spacer(Modifier.width(Sp.m))
     Column(Modifier.weight(1f)) {
-      Text(f.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      Text(f.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      Spacer(Modifier.height(2.dp))
       Text(if (saved) "Saved to Downloads" else f.extension.uppercase().ifEmpty { "FILE" } + "  ·  " + size, color = p.muted, fontSize = 12.sp)
     }
     Spacer(Modifier.width(Sp.s))

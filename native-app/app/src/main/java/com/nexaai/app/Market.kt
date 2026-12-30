@@ -228,7 +228,7 @@ fun DiscoverScreen(st: AppState, back: () -> Unit) {
               Spacer(Modifier.width(Sp.m))
               Column(Modifier.weight(1f)) {
                 Text(d.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                if (d.tag.isNotBlank() && d.kind != 0) Text(d.tag, color = p.muted, fontSize = 12.sp, maxLines = 1)
+                if (d.tag.isNotBlank() && d.kind != 0) Text(d.tag + (if (d.kind == 2 && Regex("(?i)\\bmcp\\s*server\\b").containsMatchIn(d.desc)) "  ·  needs an MCP connection Nexa doesn't have" else ""), color = p.muted, fontSize = 12.sp, maxLines = 1)
               }
               Spacer(Modifier.width(Sp.s))
               if (added) StatusPill("Added", "ok")

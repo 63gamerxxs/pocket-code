@@ -1484,7 +1484,7 @@ class AppState(val store: Store, private val app: Context) {
             if (call.args.isNotBlank() && try { JSONObject(call.args); false } catch (e: Exception) { true }) {
               result = "Your ${call.name} call was cut off before it finished, so nothing was changed. It was too long for one message. Do it in smaller steps: create the file with the first part, then add the next parts one at a time with files_edit or by appending. Keep each step short."
             } else if (call.name == "render" || (call.name == "shell_run" && runWhere == 2 && ghToken.isNotBlank())) { result = doRender(rn, if (call.name == "render") call.args else JSONObject().put("script", (try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")).toString(), sb) }
-            else if (call.name == "ask_user" || call.name == "save_skill" || call.name == "run_agents" || call.name == "view_image" || call.name == "memory_search" || call.name == "memory_save" || call.name == "use_skill" || call.name == "list_extensions" || call.name == "install_extension" || call.name == "project_board" || call.name == "exit_plan_mode" || call.name == "plan_tasks" || call.name == "task_done" || call.name == "run_team") {
+            else if (call.name == "ask_user" || call.name == "save_skill" || call.name == "run_agents" || call.name == "view_image" || call.name == "memory_search" || call.name == "memory_save" || call.name == "app_setting" || call.name == "use_skill" || call.name == "list_extensions" || call.name == "install_extension" || call.name == "project_board" || call.name == "exit_plan_mode" || call.name == "plan_tasks" || call.name == "task_done" || call.name == "run_team") {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val ti = rn.trace.size; rn.trace.add(Step("tool", Work.describe(call.name, args), "", "run")); syncTrace(rn)
               result = when (call.name) {
@@ -1524,6 +1524,17 @@ class AppState(val store: Store, private val app: Context) {
                 "run_team" -> runTeam(args)
                 "view_image" -> viewImage(args.optString("source"), seeQueue)
                 "memory_search" -> if (!memOn || incognito) "Memory is off." else MemoryTools.search(memory, args.optString("query")) + MemoryTools.recall(if (current.project.isBlank()) emptyList() else chats.filter { it.project == current.project && it.id != current.id }, args.optString("query")).let { if (it.isBlank()) "" else "\n\nFrom earlier chats:\n$it" }
+                "app_setting" -> {
+                  val on = args.optBoolean("on")
+                  when (args.optString("name")) {
+                    "memory" -> pickMemOn(on)
+                    "notifications" -> pickNotify(on)
+                    "voice_reply" -> pickVoiceReply(on)
+                    "code_mode" -> codeChats[current.id] = on
+                    "incognito" -> if (on != incognito) toggleIncognito()
+                  }
+                  "Done. " + args.optString("name").replace("_", " ") + " is now " + (if (on) "on" else "off") + "."
+                }
                 else -> if (!memOn || incognito) "Memory is off, nothing saved." else { val n = MemoryTools.add(memory, args.optString("note")); if (n == null) "Nothing to save." else { saveMemory(n); "Saved." } }
               }
               rn.trace[ti] = Step("tool", Work.describe(call.name, args), (args.toString().take(400) + "\n\n" + result).take(1500), "ok"); syncTrace(rn)

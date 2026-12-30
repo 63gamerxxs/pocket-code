@@ -126,7 +126,7 @@ fun MdText(text: String) {
   val p = LocalPal.current
   val sel = TextSelectionColors(handleColor = p.accent, backgroundColor = p.accent.copy(alpha = 0.22f))
   CompositionLocalProvider(LocalTextSelectionColors provides sel) { SelectionContainer {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
       remember(text) { parse(text) }.forEach { b ->
         when (b) {
           is Head -> RichText(inline(b.text, p), p.text, when (b.level) { 1 -> 24.sp; 2 -> 20.sp; else -> 17.sp }, 28.sp, fontWeight = FontWeight.Medium)
@@ -134,7 +134,7 @@ fun MdText(text: String) {
             Text(b.marker, color = p.muted, fontSize = 16.sp, modifier = Modifier.width(24.dp))
             RichText(inline(b.text, p), p.text, 16.sp, 25.sp, Modifier.weight(1f))
           }
-          is Para -> RichText(inline(b.text, p), p.text, 16.sp, 25.sp)
+          is Para -> RichText(inline(b.text, p), p.text, 16.sp, 26.sp)
           is Quote -> Row(Modifier.fillMaxWidth().clip(rs(12)).background(p.surface).border(1.dp, p.line, rs(12)).padding(horizontal = Sp.m, vertical = Sp.s)) { RichText(inline(b.text, p), p.muted, 15.sp, 23.sp) }
           is Rule -> Box(Modifier.fillMaxWidth().padding(vertical = Sp.xs).height(2.dp).clip(rs(2)).background(p.surface).border(1.dp, p.line, rs(2)))
           is Table -> TableBlock(b, p)

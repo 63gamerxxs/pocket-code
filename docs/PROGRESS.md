@@ -401,3 +401,19 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 
 ## Batch 35
 - "Smarter" Nexa: added system-prompt rules for deliberate step-by-step reasoning on non-trivial questions, searching the web before guessing at an unfamiliar name/word/reference (and asking the person which match they meant if search still leaves doubt), always giving the full direct answer first (not just a summary of steps), and a final self-check pass against the person's actual question before sending. Also states plainly, when relevant, that Nexa's raw intelligence comes from whichever model FreeLLMAPI serves, not from app code.
+
+## Batch 36
+- app_setting tool: Nexa can now actually turn memory, notifications, voice replies, Nexa Code (for the current chat) or incognito on/off the moment the person asks in plain words, instead of saying it can't.
+- File cards: darker/more contrast background, rounder corners, bigger filename (up to 2 lines, no mid-word cut-off), aligned to the top of the icon.
+- Message readability: more breathing room between paragraphs/blocks in Nexa's replies (10dp -> 14dp spacing, 25sp -> 26sp line height).
+- Composer: a bit more left/right/vertical padding around the placeholder and typed text.
+- Discover > Plugins: entries whose description says they're an MCP server now show "needs an MCP connection Nexa doesn't have" up front, before the person taps Add.
+- Verified (no change needed): voice-call turns already write into the same real chat via the normal send() path — they show up in that chat's history and in Nexa Code afterward, nothing is thrown away when the call ends.
+- Verified (no change needed): Live Camera already never saves frames to the gallery.
+- Verified (no change needed): storage access already goes through the system folder/file picker (SAF), never a blanket storage permission, so there's no separate permission prompt to add.
+- Declined/left for later, with reasons (all previously identified, nothing new found):
+  - Live Camera real-time per-frame object tracking (green dot) - needs an on-device object-detection pipeline (e.g. ML Kit) wired into the camera feed and real device testing; too large to do safely in one pass without the user trying intermediate builds.
+  - Premium 5+5 named voice picker / new SFX set - Nexa's voice is the phone's built-in Android TextToSpeech; there is no budget or API for licensed premium voices or sound packs, so this can't be built without one.
+  - Full premium UI pass (global padding/shadow/icon-color consistency) - too large and too risky to do blind across the whole app in one sweep; needs doing screen by screen with screenshots to check against.
+  - Nexa building and installing a whole separate app on the phone - there is no Android build toolchain on-device; not fakeable.
+  - Share-a-chat-and-continue-it-with-a-warning, and the phone<->PC control bridge - the user asked for these only after everything else is done; both need a new subsystem (a stable export/import format, or a companion-app bridge) and are queued, not built this round.
