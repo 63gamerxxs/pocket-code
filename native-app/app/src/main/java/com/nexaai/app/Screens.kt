@@ -726,7 +726,8 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
   }
   if (m.text.isEmpty() && m.trace.isEmpty() && live) { Row(verticalAlignment = Alignment.CenterVertically) { Logo(28.dp, roam = true); Spacer(Modifier.width(Sp.s)); Text(rememberVerb(Holder.s?.activity), color = p.muted, fontSize = 14.sp) }; LiveWriteCard(Holder.s?.curRun); return }
   Column {
-    if (m.trace.any { it.kind != "links" }) TraceBlock(m.trace, live, m.ms)
+    m.trace.filter { it.kind == "toggle" }.forEach { s -> ToggleStepRow(s) }
+    if (m.trace.any { it.kind != "links" && it.kind != "toggle" }) TraceBlock(m.trace, live, m.ms)
     if (live) LiveWriteCard(Holder.s?.curRun)
     val fileRe = remember { Regex("\\[\\[file:(.+?)]]") }
     val parts = remember(m.text) { m.text.split(fileRe).map { it.trim() } }
@@ -1635,7 +1636,7 @@ fun rememberVerb(a: String?, live: Boolean = true): String {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TraceBlock(allSteps: List<Step>, live: Boolean, ms: Long = 0L) {
-  val steps = remember(allSteps.size) { allSteps.filter { it.kind != "links" } }
+  val steps = remember(allSteps.size) { allSteps.filter { it.kind != "links" && it.kind != "toggle" } }
   val p = LocalPal.current
   var open by remember { mutableStateOf(false) }
   val verb = rememberVerb(Holder.s?.activity, live)
@@ -1655,6 +1656,23 @@ fun TraceBlock(allSteps: List<Step>, live: Boolean, ms: Long = 0L) {
 }
 
 private fun splitDetail(d: String): Pair<String, String> { val i = d.indexOf("\n\n"); return if (i < 0) d to "" else d.substring(0, i) to d.substring(i + 2) }
+
+private val settingLabels = mapOf("memory" to "Memory", "notifications" to "Notifications", "voice_reply" to "Voice replies", "code_mode" to "Nexa Code", "incognito" to "Incognito", "full_control" to "Full control")
+
+/** A real, always-visible on/off switch for a setting Nexa changed, shown right in the chat rather than buried in the trace sheet. */
+@Composable
+fun ToggleStepRow(s: Step) {
+  val p = LocalPal.current
+  val st = Holder.s ?: return
+  val name = s.detail.substringBefore('|')
+  val label = settingLabels[name] ?: name.replace("_", " ")
+  val on = st.settingState(name)
+  Row(Modifier.fillMaxWidth().padding(bottom = Sp.s).clip(rs(16)).background(p.surface).border(1.dp, p.line, rs(16)).padding(horizontal = Sp.l, vertical = Sp.m), verticalAlignment = Alignment.CenterVertically) {
+    Lucide("sliders-horizontal", p.muted, 18.dp); Spacer(Modifier.width(Sp.s))
+    Text(label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+    AppToggle(on, { st.applySetting(name, it) })
+  }
+}
 
 @Composable
 private fun ProgressSheet(steps: List<Step>, live: Boolean, verb: String, elapsed: String, close: () -> Unit) {

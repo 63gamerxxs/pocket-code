@@ -600,6 +600,21 @@ class AppState(val store: Store, private val app: Context) {
   fun cancelEdit() { editBackup?.let { b -> if (b.id == current.id) { current = b; upsert(b) } }; editBackup = null }
   /** One step of undo for sending or regenerating a message: the chat exactly as it was right before. Cleared once used or once a new message is sent. */
   var undoSnap by mutableStateOf<Pair<String, Chat>?>(null)
+  /** Shared by the app_setting tool and the inline chat toggle, so both read and write the same place. */
+  fun settingState(name: String): Boolean = when (name) {
+    "memory" -> memOn; "notifications" -> notifyOn; "voice_reply" -> voiceReply; "code_mode" -> codeChats[current.id] == true; "incognito" -> incognito; "full_control" -> !askOn
+    else -> false
+  }
+  fun applySetting(name: String, on: Boolean) {
+    when (name) {
+      "memory" -> pickMemOn(on)
+      "notifications" -> pickNotify(on)
+      "voice_reply" -> pickVoiceReply(on)
+      "code_mode" -> codeChats[current.id] = on
+      "incognito" -> if (on != incognito) toggleIncognito()
+      "full_control" -> saveAsk(!on)
+    }
+  }
   fun undo() {
     val (id, snap) = undoSnap ?: return
     if (curRun?.busy == true && current.id == id) stop()
@@ -1524,21 +1539,10 @@ class AppState(val store: Store, private val app: Context) {
                 "run_team" -> runTeam(args)
                 "view_image" -> viewImage(args.optString("source"), seeQueue)
                 "memory_search" -> if (!memOn || incognito) "Memory is off." else MemoryTools.search(memory, args.optString("query")) + MemoryTools.recall(if (current.project.isBlank()) emptyList() else chats.filter { it.project == current.project && it.id != current.id }, args.optString("query")).let { if (it.isBlank()) "" else "\n\nFrom earlier chats:\n$it" }
-                "app_setting" -> {
-                  val on = args.optBoolean("on")
-                  when (args.optString("name")) {
-                    "memory" -> pickMemOn(on)
-                    "notifications" -> pickNotify(on)
-                    "voice_reply" -> pickVoiceReply(on)
-                    "code_mode" -> codeChats[current.id] = on
-                    "incognito" -> if (on != incognito) toggleIncognito()
-                    "full_control" -> saveAsk(!on)
-                  }
-                  "Done. " + args.optString("name").replace("_", " ") + " is now " + (if (on) "on" else "off") + "."
-                }
+                "app_setting" -> { val on = args.optBoolean("on"); applySetting(args.optString("name"), on); "Done. " + args.optString("name").replace("_", " ") + " is now " + (if (on) "on" else "off") + "." }
                 else -> if (!memOn || incognito) "Memory is off, nothing saved." else { val n = MemoryTools.add(memory, args.optString("note")); if (n == null) "Nothing to save." else { saveMemory(n); "Saved." } }
               }
-              rn.trace[ti] = Step("tool", Work.describe(call.name, args), (args.toString().take(400) + "\n\n" + result).take(1500), "ok"); syncTrace(rn)
+              rn.trace[ti] = if (call.name == "app_setting") Step("toggle", Work.describe(call.name, args), args.optString("name") + "|" + args.optBoolean("on"), "ok") else Step("tool", Work.describe(call.name, args), (args.toString().take(400) + "\n\n" + result).take(1500), "ok"); syncTrace(rn)
             }
             else if (call.name in Screen.names) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }

@@ -421,3 +421,6 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 ## Batch 37
 - Play button: every Nexa reply now has a Play/Stop button that reads that message aloud with the phone's voice (reuses the existing Speaker used by the floating assistant); only one message plays at a time and the button that's speaking shows a Stop icon.
 - "Full device control if user says so": the existing "Ask before running commands and tools" setting is now clearly relabeled "Full control: don't ask before each action," with an explanation of exactly what still always confirms regardless (publishing a site, risky git actions, a paying/submitting/deleting web form, any file-diff change) and that banking/payment/password/system screens stay blocked during screen control either way. Nexa can also flip this itself when asked in chat ("give yourself full control") via the app_setting tool's new full_control option.
+
+## Batch 38
+- Settings toggle is now a real inline switch in the chat, not just a text confirmation: whenever Nexa changes a setting via app_setting, a small "Memory / Notifications / Voice replies / Nexa Code / Incognito / Full control" row with a live on/off switch appears right in that message, and the person can flip it back from the same row.
