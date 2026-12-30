@@ -424,3 +424,6 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
 
 ## Batch 38
 - Settings toggle is now a real inline switch in the chat, not just a text confirmation: whenever Nexa changes a setting via app_setting, a small "Memory / Notifications / Voice replies / Nexa Code / Incognito / Full control" row with a live on/off switch appears right in that message, and the person can flip it back from the same row.
+
+## Batch 39 (motion audit)
+- Audited every tween()/spring() in the app against the house motion rule (restrained, spring-based, no overshoot on layout). Found the system already consistent almost everywhere; fixed the one real outlier (a finish-animation easing curve in UI.kt that didn't match NxEase, now unified). The handful of bouncier springs that remain (the floating dock popping in) only ever animate graphicsLayer transforms, never size or padding, so they don't violate the rule and were left as intentional, playful motion.

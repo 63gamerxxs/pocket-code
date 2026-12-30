@@ -80,7 +80,7 @@ fun ConfirmMorph(c: Confirm, onCancel: () -> Unit, onYes: () -> Unit) {
   val f = remember { Animatable(0f) }
   val scope = rememberCoroutineScope()
   LaunchedEffect(Unit) { f.animateTo(1f, spring(0.8f, 240f)) }
-  fun finish(after: () -> Unit) { scope.launch { f.animateTo(0f, tween(360, easing = CubicBezierEasing(0f, 0f, 0.2f, 1f))); after() } }
+  fun finish(after: () -> Unit) { scope.launch { f.animateTo(0f, tween(360, easing = NxEase)); after() } }
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val sw = constraints.maxWidth.toFloat(); val sh = constraints.maxHeight.toFloat()
     val tw = minOf(sw - 48 * d, 340 * d); val th = minOf(sh - 120 * d, (170 + Math.ceil(c.text.length / 30.0) * 23).toFloat() * d).coerceAtLeast(210f * d)
