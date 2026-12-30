@@ -43,6 +43,17 @@ object Screen {
   private val steps = HashMap<Int, Int>()
   private val nodes = ArrayList<AccessibilityNodeInfo>()
 
+  /** Installed launcher apps rarely change mid-task, so find_app and open_app share one scan instead of re-querying PackageManager every call. */
+  private var appCache: List<android.content.pm.ResolveInfo>? = null
+  private var appCacheAt = 0L
+  private fun launcherApps(pm: android.content.pm.PackageManager): List<android.content.pm.ResolveInfo> {
+    val now = System.currentTimeMillis()
+    appCache?.let { if (now - appCacheAt < 120_000L) return it }
+    val l = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).distinctBy { it.activityInfo.packageName }
+    appCache = l; appCacheAt = now
+    return l
+  }
+
   /**
    * One task of keep-working mode. The person sets a time budget in place of the 80 step cap and names the task and the apps.
    * It stops by itself when the time ends, when it repeats itself or makes no progress, when it leaves the apps, or when risky presses go unanswered.
@@ -303,7 +314,7 @@ object Screen {
     if (svc == null) return "Screen control is off. Tell the person to turn it on in Settings, Extend Nexa, Screen control."
     if (act == "find_app") {
       val q = a.optString("query").trim().lowercase(); val pm = svc.packageManager
-      val all = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).distinctBy { it.activityInfo.packageName }
+      val all = launcherApps(pm)
       val hits = all.filter { q.isEmpty() || it.loadLabel(pm).toString().lowercase().contains(q) || it.activityInfo.packageName.lowercase().contains(q) }.take(12)
       return if (hits.isEmpty()) "No installed app matches \"$q\". Say so, or search the web for the app to learn its exact name." else hits.joinToString("\n") { h -> val v = try { pm.getPackageInfo(h.activityInfo.packageName, 0).versionName } catch (e: Exception) { null }; h.loadLabel(pm).toString() + " (" + h.activityInfo.packageName + (if (v != null) ", v$v" else "") + ")" }
     }
@@ -355,7 +366,7 @@ object Screen {
         val want = a.optString("app").trim().lowercase()
         if (want.isEmpty()) return "Give the app name."
         val pm = svc.packageManager
-        val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        val list = launcherApps(pm)
         val hit = list.firstOrNull { it.loadLabel(pm).toString().equals(want, true) } ?: list.firstOrNull { it.loadLabel(pm).toString().lowercase().contains(want) }
           ?: list.firstOrNull { l -> val lb = l.loadLabel(pm).toString().lowercase(); want.split(" ", "-").filter { it.length > 2 }.let { tk -> tk.isNotEmpty() && tk.all { lb.contains(it) } } }
           ?: return "No app named \"$want\" was found. Use find_app with part of the name."

@@ -13,18 +13,19 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-/** A skill is a set of instructions the model follows. It never runs code. */
-data class Skill(val id: String, val name: String, val desc: String, val body: String, val on: Boolean = true)
+/** A skill is a set of instructions the model follows. It never runs code. kind "agent" marks a named helper
+ * with its own task, meant to be given to run_agents by name, rather than a general-purpose skill. */
+data class Skill(val id: String, val name: String, val desc: String, val body: String, val on: Boolean = true, val kind: String = "skill")
 
 fun skillsToJson(l: List<Skill>): String {
   val a = JSONArray()
-  l.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("d", it.desc).put("b", it.body).put("on", it.on)) }
+  l.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("d", it.desc).put("b", it.body).put("on", it.on).put("k", it.kind)) }
   return a.toString()
 }
 
 fun skillsFromJson(s: String?): List<Skill> = try {
   val a = JSONArray(s ?: "[]")
-  (0 until a.length()).map { val o = a.getJSONObject(it); Skill(o.getString("id"), o.getString("n"), o.optString("d"), o.getString("b"), o.optBoolean("on", true)) }
+  (0 until a.length()).map { val o = a.getJSONObject(it); Skill(o.getString("id"), o.getString("n"), o.optString("d"), o.getString("b"), o.optBoolean("on", true), o.optString("k", "skill")) }
 } catch (e: Exception) { emptyList() }
 
 fun slug(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "skill" }
@@ -87,22 +88,26 @@ object Gh {
     } catch (e: Exception) { "Couldn't reach GitHub: " + (e.message ?: "network error") }
   }
 
-  fun parse(text: String, fallback: String): Skill {
-    var name = fallback; var desc = ""; var body = text
+  /** True for a path in a Claude Code / Codex style agents/ folder (a subagent definition: name, description, tools, system prompt). */
+  fun isAgentPath(path: String) = Regex("(^|/)agents/[^/]+\\.md$", RegexOption.IGNORE_CASE).containsMatchIn(path)
+
+  fun parse(text: String, fallback: String, kind: String = "skill"): Skill {
+    var name = fallback; var desc = ""; var body = text; var tools = ""
     if (text.startsWith("---")) {
       val end = text.indexOf("\n---", 3)
       if (end > 0) {
         text.substring(3, end).lines().forEach { l ->
           val k = l.substringBefore(':', "").trim(); val v = l.substringAfter(':', "").trim().trim('"', '\'')
-          if (k == "name" && v.isNotEmpty()) name = v else if (k == "description") desc = v
+          if (k == "name" && v.isNotEmpty()) name = v else if (k == "description") desc = v else if (k == "tools" && v.isNotEmpty()) tools = v
         }
         body = text.substring(end + 4).trim()
       }
     }
-    return Skill(slug(name), name, desc, body)
+    val d = if (kind == "agent" && tools.isNotBlank()) (desc + (if (desc.isNotBlank()) " " else "") + "(tools: $tools)") else desc
+    return Skill(slug(name), name, d, body, kind = kind)
   }
 
-  class Scan(val o: String, val r: String, val b: String, val skills: List<String>, val code: Int, val texts: Map<String, String> = emptyMap())
+  class Scan(val o: String, val r: String, val b: String, val skills: List<String>, val code: Int, val texts: Map<String, String> = emptyMap(), val agents: List<String> = emptyList())
 
   /** Looks at a repository folder without downloading any code. Counts script files so the user can be told. */
   fun scan(o: String, r: String, branch: String?, sub: String): Scan {
@@ -121,7 +126,7 @@ object Gh {
     resp.use { x ->
       if (x.code == 404) throw IOException("That repository was not found, or it is private.")
       if (!x.isSuccessful) throw IOException("GitHub answered ${x.code}. Try again in a few minutes.")
-      val s = sub.trim('/'); val texts = LinkedHashMap<String, String>(); var code = 0; var total = 0L
+      val s = sub.trim('/'); val texts = LinkedHashMap<String, String>(); val agentPaths = ArrayList<String>(); var code = 0; var total = 0L
       java.util.zip.ZipInputStream(x.body!!.byteStream()).use { z ->
         while (true) {
           val e = z.nextEntry ?: break
@@ -129,15 +134,17 @@ object Gh {
           val path = e.name.substringAfter('/')
           if (path.isEmpty() || path.contains("..") || (s.isNotEmpty() && !path.startsWith("$s/"))) continue
           if (Regex("\\.(js|mjs|cjs|ts|py|sh|rb|jar|exe)$").containsMatchIn(path)) code++
-          if (path.endsWith("SKILL.md") && texts.size < 20) {
+          val isAgent = isAgentPath(path)
+          if ((path.endsWith("SKILL.md") || isAgent) && texts.size < 40) {
             val buf = java.io.ByteArrayOutputStream(); val chunk = ByteArray(8192); var n: Int
             while (z.read(chunk).also { n = it } > 0) { total += n; if (buf.size() < 300_000) buf.write(chunk, 0, n); if (total > 60_000_000L) throw IOException("That repository is too large to read here.") }
             texts[path] = buf.toString("UTF-8")
+            if (isAgent) agentPaths.add(path)
           }
         }
       }
       if (texts.isEmpty()) throw IOException("This plugin only wires up an MCP server; Nexa cannot connect to MCP servers, so there is nothing here for it to use.")
-      return Scan(o, r, branch?.ifEmpty { null } ?: "HEAD", texts.keys.toList(), code, texts)
+      return Scan(o, r, branch?.ifEmpty { null } ?: "HEAD", texts.keys.filter { it !in agentPaths }, code, texts, agentPaths)
     }
   }
 
@@ -147,19 +154,25 @@ object Gh {
     val s = sub.trim('/')
     val paths = (0 until tree.length()).map { tree.getJSONObject(it) }.filter { it.optString("type") == "blob" }.map { it.getString("path") }.filter { s.isEmpty() || it.startsWith("$s/") }
     val skillPaths = paths.filter { it.endsWith("SKILL.md") }.take(20)
-    if (skillPaths.isEmpty()) throw IOException("This plugin only wires up an MCP server; Nexa cannot connect to MCP servers, so there is nothing here for it to use.")
-    return Scan(o, r, b, skillPaths, paths.count { Regex("\\.(js|mjs|cjs|ts|py|sh|rb|jar|exe)$").containsMatchIn(it) })
+    val agentPaths = paths.filter { isAgentPath(it) }.take(20)
+    if (skillPaths.isEmpty() && agentPaths.isEmpty()) throw IOException("This plugin only wires up an MCP server; Nexa cannot connect to MCP servers, so there is nothing here for it to use.")
+    return Scan(o, r, b, skillPaths, paths.count { Regex("\\.(js|mjs|cjs|ts|py|sh|rb|jar|exe)$").containsMatchIn(it) }, emptyMap(), agentPaths)
   }
 
   fun load(sc: Scan, onStep: (Int, Int, String) -> Unit = { _, _, _ -> }): List<Skill> {
-    var n = 0
+    var n = 0; val total = sc.skills.size + sc.agents.size
     val skills = sc.skills.mapNotNull { p ->
-      onStep(n++, sc.skills.size, p.substringBeforeLast('/', sc.r).substringAfterLast('/'))
+      onStep(n++, total, p.substringBeforeLast('/', sc.r).substringAfterLast('/'))
       val text = sc.texts[p] ?: get("https://raw.githubusercontent.com/${sc.o}/${sc.r}/${sc.b}/${p.replace(" ", "%20")}") ?: return@mapNotNull null
       parse(text, p.substringBeforeLast('/', sc.r).substringAfterLast('/'))
     }
-    if (skills.isEmpty()) throw IOException("Couldn't read the skills.")
-    return skills
+    val agents = sc.agents.mapNotNull { p ->
+      onStep(n++, total, p.substringBeforeLast('.').substringAfterLast('/'))
+      val text = sc.texts[p] ?: get("https://raw.githubusercontent.com/${sc.o}/${sc.r}/${sc.b}/${p.replace(" ", "%20")}") ?: return@mapNotNull null
+      parse(text, p.substringBeforeLast('.').substringAfterLast('/'), kind = "agent")
+    }
+    if (skills.isEmpty() && agents.isEmpty()) throw IOException("Couldn't read the skills.")
+    return skills + agents
   }
 
   fun install(input: String): Pair<List<Skill>, Int> {

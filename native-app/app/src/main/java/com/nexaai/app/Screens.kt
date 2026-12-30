@@ -968,14 +968,15 @@ fun PulseLogo(size: androidx.compose.ui.unit.Dp) {
   Logo(size, Modifier.graphicsLayer { alpha = 0.55f + 0.45f * a }, roam = true)
 }
 
-/** One installed skill: name, short description, on or off, remove. `from` says where it came from. */
+/** One installed skill or agent: name, short description, on or off, remove. `from` says where it came from. */
 @Composable
 fun SkillCard(st: AppState, s: Skill, from: String, i: Int = 0) {
   val p = LocalPal.current
   val shape = rs(16)
+  val isAgent = s.kind == "agent"
   Column(Modifier.fillMaxWidth().padding(bottom = Sp.m).enter(Mx.stagger(i), dyDp = 8f).clip(shape).background(p.surface).padding(Sp.m)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      IconTile("sparkles", 40.dp); Spacer(Modifier.width(Sp.m))
+      IconTile(if (isAgent) "cpu" else "sparkles", 40.dp); Spacer(Modifier.width(Sp.m))
       Column(Modifier.weight(1f)) {
         Text(s.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Text(from, color = p.muted, style = Type.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -983,7 +984,7 @@ fun SkillCard(st: AppState, s: Skill, from: String, i: Int = 0) {
       }
       AppToggle(s.on, { st.toggleSkill(s) })
     }
-    if (!Coding.isBuiltIn(s.id)) AppTextButton({ st.confirm("Remove ${s.name}?", "This skill will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = p.err) }
+    if (!Coding.isBuiltIn(s.id)) AppTextButton({ st.confirm("Remove ${s.name}?", "This ${if (isAgent) "agent" else "skill"} will be deleted from Nexa.", "Remove") { st.removeSkill(s) } }, contentPadding = PaddingValues(0.dp)) { Text("Remove", color = p.err) }
   }
 }
 
@@ -991,7 +992,7 @@ fun SkillCard(st: AppState, s: Skill, from: String, i: Int = 0) {
 @Composable
 fun SkillGroups(st: AppState) {
   val p = LocalPal.current
-  val skills = st.skills.toList(); val plugins = st.plugins.toList()
+  val skills = st.skills.filter { it.kind != "agent" }; val plugins = st.plugins.toList()
   val ofPlugin = { s: Skill -> plugins.firstOrNull { s.id in it.skills } }
   val builtIn = skills.filter { Coding.isBuiltIn(it.id) }
   val own = skills.filter { !Coding.isBuiltIn(it.id) && ofPlugin(it) == null }
@@ -1004,6 +1005,22 @@ fun SkillGroups(st: AppState) {
   }
   if (builtIn.isNotEmpty()) { title("Built in (${builtIn.size})"); builtIn.forEach { SkillCard(st, it, "Built in", n++) } }
   if (own.isEmpty() && plugins.isEmpty()) Text("Nothing downloaded yet. Add skills from Discover or from a GitHub address below.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(vertical = Sp.s))
+}
+
+/** Named agents: made here, or found in a plugin's agents/ folder (the Claude Code / Codex subagent format). Each has its own fixed task and can be run, alone or with others, through run_agents. */
+@Composable
+fun AgentGroups(st: AppState) {
+  val p = LocalPal.current
+  val agents = st.skills.filter { it.kind == "agent" }; val plugins = st.plugins.toList()
+  val own = agents.filter { plugins.none { pl -> it.id in pl.skills } }
+  var first = true; var n = 0
+  val title: @Composable (String) -> Unit = { t -> SectionTitle(t, first); first = false }
+  if (own.isNotEmpty()) { title("Your agents (${own.size})"); own.forEach { SkillCard(st, it, "Agent", n++) } }
+  plugins.forEach { pl ->
+    val l = agents.filter { it.id in pl.skills }
+    if (l.isNotEmpty()) { title("From plugin: ${pl.name} (${l.size})"); l.forEach { SkillCard(st, it, "Agent · Plugin " + pl.name, n++) } }
+  }
+  if (agents.isEmpty()) Text("No agents yet. Give one a name and a task below, or install a plugin that has an agents folder.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(vertical = Sp.s))
 }
 
 /** Everything added to Nexa in one list, in separate sections: connectors, skills, plugins. */
@@ -1023,6 +1040,7 @@ fun AllExtensions(st: AppState) {
       }
     }
     SkillGroups(st)
+    AgentGroups(st)
     SectionTitle("Plugins (${st.plugins.size})")
     PluginsList(st)
     Spacer(Modifier.height(Sp.l))
@@ -1035,6 +1053,8 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
   var url by remember { mutableStateOf("") }
   var name by remember { mutableStateOf("") }
   var body by remember { mutableStateOf("") }
+  var agentName by remember { mutableStateOf("") }
+  var agentTask by remember { mutableStateOf("") }
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = Sp.s)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (!LocalInWindow.current) { AppIconButton(back) { Lucide("arrow-left", p.text, 24.dp) }
@@ -1055,6 +1075,16 @@ fun SkillsScreen(st: AppState, back: () -> Unit, part: Int = 0) {
     Field("Name", name) { name = it }
     AppTextField(body, { body = it }, Modifier.fillMaxWidth().padding(bottom = Sp.m), label = "Instructions", minHeight = 120.dp)
     Pill("Save skill") { st.addSkill(name, body); name = ""; body = "" }
+    Spacer(Modifier.height(Sp.xl))
+    Text("Agents", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    Text("A named helper with a fixed task. Ask Nexa to run one, or several together, and it dispatches them with run_agents.", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = Sp.s))
+    AgentGroups(st)
+    Spacer(Modifier.height(Sp.s))
+    Text("Create an agent", color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(Sp.m))
+    Field("Name it by what it does, e.g. Code reviewer", agentName) { agentName = it }
+    AppTextField(agentTask, { agentTask = it }, Modifier.fillMaxWidth().padding(bottom = Sp.m), label = "Its task and instructions", minHeight = 120.dp)
+    Pill("Add agent") { st.addAgent(agentName, agentTask); agentName = ""; agentTask = "" }
     }
     Spacer(Modifier.height(Sp.l))
   }

@@ -808,6 +808,12 @@ class AppState(val store: Store, private val app: Context) {
     if (name.isBlank() || body.isBlank()) { notice = "Add a name and the instructions"; return }
     upSkill(Skill(slug(name), name.trim(), "", body.trim()))
   }
+  /** A named agent: a helper with its own task, dispatched by name through run_agents (one or many together). Works the same as a plugin's own agents/ folder entries. */
+  fun addAgent(name: String, task: String) {
+    if (name.isBlank() || task.isBlank()) { notice = "Name the agent and give it a task"; return }
+    upSkill(Skill(slug(name), name.trim(), "", task.trim(), kind = "agent"))
+    notice = "Added agent \"${name.trim()}\". Ask Nexa to run it, alone or together with others."
+  }
   /** Installs the skills in a repository folder. If the folder also has script files, asks first and says they never run. */
   /** claude plugin install x@market, /plugin marketplace add owner/repo */
   fun installPluginCmd(m: MatchResult) {
@@ -828,7 +834,7 @@ class AppState(val store: Store, private val app: Context) {
     scope.launch {
       try {
         val sc = withContext(Dispatchers.IO) { Gh.scan(owner, repo, null, root) }
-        ins.step = "Found ${sc.skills.size} skill file(s)"; ins.progress = 0.2f
+        ins.step = "Found ${sc.skills.size} skill file(s)" + (if (sc.agents.isNotEmpty()) " and ${sc.agents.size} agent(s)" else ""); ins.progress = 0.2f
         val go = {
           scope.launch {
             try {
@@ -951,10 +957,15 @@ class AppState(val store: Store, private val app: Context) {
       "- Match how you'd want a careful, honest person to act: push back kindly on a bad or unsafe idea instead of just agreeing, and don't flatter someone into feeling good about a decision that will actually hurt them.")
     for (f in forced) { if (sb.length > 24000) break; sb.append("\n\nThe user invoked the skill \"").append(f.name).append("\" for this message. Follow it:\n").append(f.body.take(6000)) }
     for (m in matched) { if (sb.length > 28000) break; sb.append("\n\nThis skill matches what the user is asking, so follow it: \"").append(m.name).append("\"\n").append(m.body.take(4000)) }
-    val rest = skills.filter { it.on && forced.none { f -> f.id == it.id } && matched.none { f -> f.id == it.id } }
+    val rest = skills.filter { it.on && it.kind != "agent" && forced.none { f -> f.id == it.id } && matched.none { f -> f.id == it.id } }
     if (rest.isNotEmpty()) {
       sb.append("\n\nInstalled skills (call use_skill with the name to load one the moment the user's request needs it; do this on your own whenever a skill fits. Never ask the user for permission to use a skill and never offer to rebuild later with one: just load the fitting skills first, then do the work with them. For a website, app screen or any design, load every matching design skill before writing code and say which ones you used at the end):")
       for (s in rest.take(80)) sb.append("\n- ").append(skillLine(s))
+    }
+    val agents = skills.filter { it.on && it.kind == "agent" }
+    if (agents.isNotEmpty()) {
+      sb.append("\n\nNamed agents the person set up (made here, or installed from a plugin's agents/ folder). Each has its own fixed task. Dispatch one or several together with run_agents by setting a task's agent to its exact name below; they can run at the same time and in later phases on each other's results, same as any other helper. Use them whenever the person's request matches what one was made for, and feel free to combine them with ordinary ad-hoc helpers in the same run_agents call:")
+      for (a in agents.take(40)) sb.append("\n- ").append(skillLine(a))
     }
     return sb.toString()
   }
