@@ -1532,6 +1532,7 @@ class AppState(val store: Store, private val app: Context) {
                     "voice_reply" -> pickVoiceReply(on)
                     "code_mode" -> codeChats[current.id] = on
                     "incognito" -> if (on != incognito) toggleIncognito()
+                    "full_control" -> saveAsk(!on)
                   }
                   "Done. " + args.optString("name").replace("_", " ") + " is now " + (if (on) "on" else "off") + "."
                 }

@@ -417,3 +417,7 @@ Not done: default-start-tab option (nothing meaningful to choose), launcher icon
   - Full premium UI pass (global padding/shadow/icon-color consistency) - too large and too risky to do blind across the whole app in one sweep; needs doing screen by screen with screenshots to check against.
   - Nexa building and installing a whole separate app on the phone - there is no Android build toolchain on-device; not fakeable.
   - Share-a-chat-and-continue-it-with-a-warning, and the phone<->PC control bridge - the user asked for these only after everything else is done; both need a new subsystem (a stable export/import format, or a companion-app bridge) and are queued, not built this round.
+
+## Batch 37
+- Play button: every Nexa reply now has a Play/Stop button that reads that message aloud with the phone's voice (reuses the existing Speaker used by the floating assistant); only one message plays at a time and the button that's speaking shows a Stop icon.
+- "Full device control if user says so": the existing "Ask before running commands and tools" setting is now clearly relabeled "Full control: don't ask before each action," with an explanation of exactly what still always confirms regardless (publishing a site, risky git actions, a paying/submitting/deleting web form, any file-diff change) and that banking/payment/password/system screens stay blocked during screen control either way. Nexa can also flip this itself when asked in chat ("give yourself full control") via the app_setting tool's new full_control option.
