@@ -26,6 +26,9 @@ import org.json.JSONObject
 /** A folder the person picked with the system folder picker. */
 data class Granted(val uri: String, val name: String)
 
+/** The model named a folder that isn't shared yet. Waiting for the person to pick it (or decline) with Android's own folder picker. */
+class FolderAsk(val label: String) { val answer = CompletableDeferred<String?>() }
+
 /** A change waiting for the person's Approve or Reject. */
 class DiffReq(val folder: String, val path: String, val isNew: Boolean, val lines: List<Pair<Char, String>>, val added: Int, val removed: Int) {
   val answer = CompletableDeferred<Boolean>()
@@ -51,19 +54,19 @@ object Folders {
 
   private fun save(s: Store, l: List<Granted>) { val a = JSONArray(); l.forEach { a.put(JSONObject().put("u", it.uri).put("n", it.name)) }; s.setStr("saf_roots", a.toString()) }
 
-  /** Keeps access to a folder the picker returned. Returns a message when it cannot. */
-  fun add(ctx: Context, s: Store, uri: Uri): String? {
+  /** Keeps access to a folder the picker returned. Returns the shared name on success, or an error message. */
+  fun add(ctx: Context, s: Store, uri: Uri): Pair<String?, String?> {
     val l = load(s)
-    if (l.size >= MAX) return "You can share up to $MAX folders. Remove one first."
-    if (l.any { it.uri == uri.toString() }) return "That folder is already shared."
+    if (l.size >= MAX) return null to "You can share up to $MAX folders. Remove one first."
+    if (l.any { it.uri == uri.toString() }) return l.first { it.uri == uri.toString() }.name to null
     try { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-    catch (e: Exception) { return "Android did not keep access to that folder. Pick it again." }
+    catch (e: Exception) { return null to "Android did not keep access to that folder. Pick it again." }
     val name = try {
       ctx.contentResolver.query(DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri)), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
     } catch (e: Exception) { null } ?: "Folder"
     var n = name.take(40); var k = 2
     while (l.any { it.name.equals(n, true) }) n = name.take(36) + " " + k++
-    save(s, l + Granted(uri.toString(), n)); return null
+    save(s, l + Granted(uri.toString(), n)); return n to null
   }
 
   fun remove(ctx: Context, s: Store, uri: String) {
@@ -110,23 +113,22 @@ object Folders {
 
   private fun pick(ctx: Context, s: Store, folder: String): Pair<Granted?, String?> {
     val l = alive(ctx, s)
-    if (l.isEmpty()) return null to "No folder is shared. Ask the person to add one in Settings > Your folders."
+    if (l.isEmpty()) return null to "No folder is shared yet. Name one (for example \"Downloads\") and Nexa will ask the person to pick it."
     val g = l.firstOrNull { it.name.equals(folder, true) } ?: if (folder.isBlank() && l.size == 1) l[0] else null
     return if (g == null) null to "Choose one of these folders: " + l.joinToString { it.name } else g to null
   }
 
   // ---- tools
   fun defs(s: Store): List<JSONObject> {
-    if (load(s).isEmpty()) return emptyList()
     fun str(d: String) = JSONObject().put("type", "string").put("description", d)
     fun fn(n: String, d: String, props: JSONObject, req: List<String>) = JSONObject().put("type", "function").put("function",
       JSONObject().put("name", n).put("description", d).put("parameters", JSONObject().put("type", "object").put("properties", props).put("required", JSONArray(req))))
     val names = load(s).joinToString { it.name }
-    val f = str("Name of a shared folder: $names")
+    val f = str("Name of a folder on the phone, for example \"Downloads\" or a folder the person named." + (if (names.isNotBlank()) " Already shared: $names." else "") + " A name that isn't shared yet makes Nexa ask the person to pick it with Android's folder picker - that itself is the person giving Nexa permission to it, so just name the folder, there is nothing to set up first.")
     return listOf(
-      fn("folders_list", "List the folders the person shared from their phone, or the files inside one. Give no folder to see the shared folders. You can only see these folders.", JSONObject().put("folder", f).put("path", str("Folder path inside it, empty for the top")), emptyList()),
-      fn("folders_read", "Read a text file in a shared phone folder. Files that usually hold passwords or keys are refused.", JSONObject().put("folder", f).put("path", str("File path inside the folder")), listOf("folder", "path")),
-      fn("folders_write", "Create or replace a text file in a shared phone folder. The person sees a before and after view and must press Approve first, so say clearly what changed. Give the whole new content of the file. Nothing is deleted.", JSONObject().put("folder", f).put("path", str("File path inside the folder")).put("content", str("The whole new content")), listOf("folder", "path", "content"))
+      fn("folders_list", "List the folders shared from the phone, or the files inside one. Give no folder to see the shared folders. Naming an unshared folder asks the person for access to it. You can only see folders the person has approved this way.", JSONObject().put("folder", f).put("path", str("Folder path inside it, empty for the top")), emptyList()),
+      fn("folders_read", "Read a text file in a phone folder. Files that usually hold passwords or keys are refused.", JSONObject().put("folder", f).put("path", str("File path inside the folder")), listOf("folder", "path")),
+      fn("folders_write", "Create or replace a text file in a phone folder. The person sees a before and after view and must press Approve first, so say clearly what changed. Give the whole new content of the file. Nothing is deleted.", JSONObject().put("folder", f).put("path", str("File path inside the folder")).put("content", str("The whole new content")), listOf("folder", "path", "content"))
     )
   }
 
@@ -256,6 +258,30 @@ fun DiffDialog(st: AppState) {
   }
 }
 
+/** Shown when Nexa wants a folder that isn't shared yet. "Choose a folder" opens Android's own picker; picking one IS the permission grant. */
+@Composable
+fun FolderAskDialog(st: AppState) {
+  val a = st.folderAsk ?: return
+  val p = LocalPal.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { u ->
+    val req = st.folderAsk
+    if (u != null) { val (name, err) = Folders.add(ctx, st.store, u); if (err != null) st.notice = err; req?.answer?.complete(name) }
+    else req?.answer?.complete(null)
+    st.folderAsk = null
+  }
+  androidx.compose.ui.window.Dialog({ a.answer.complete(null); st.folderAsk = null }) {
+    Column(Modifier.clip(rs(21)).background(p.pop).border(1.dp, p.line, rs(21)).padding(Sp.l)) {
+      Text("Share a folder with Nexa?", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+      Spacer(Modifier.height(Sp.s))
+      Text("Nexa wants to look at \"${a.label}\". Pick it with Android's own folder picker and Nexa can read it, and write files in it after you approve each change. What is in the files you share goes to the AI provider you chose. Avoid folders with passwords, .env files or other private records.", color = p.muted, fontSize = 14.sp, lineHeight = 21.sp)
+      Spacer(Modifier.height(Sp.l))
+      Pill("Choose a folder") { pick.launch(null) }
+      AppTextButton({ a.answer.complete(null); st.folderAsk = null }, Modifier.fillMaxWidth()) { Text("Not now", color = p.text) }
+    }
+  }
+}
+
 /** Settings list of shared folders. The first time, a notice explains where the contents go. */
 @Composable
 fun FoldersSection(st: AppState) {
@@ -265,7 +291,7 @@ fun FoldersSection(st: AppState) {
   val list = remember(tick) { Folders.alive(ctx, st.store) }
   var notice by remember { mutableStateOf(false) }
   val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { u ->
-    if (u != null) { Folders.add(ctx, st.store, u)?.let { st.notice = it }; tick++ }
+    if (u != null) { val (_, err) = Folders.add(ctx, st.store, u); if (err != null) st.notice = err; tick++ }
   }
   SectionTitle("Your folders")
   Text("Pick a folder and Nexa can read it and, after you approve each change, write files in it. Nexa sees only the folders you share here. Remove one at any time.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(horizontal = Sp.xs, vertical = Sp.xs))

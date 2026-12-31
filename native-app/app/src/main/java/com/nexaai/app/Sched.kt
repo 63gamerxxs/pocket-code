@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -39,30 +40,56 @@ import java.util.Calendar
  *    would need a yes is refused. It stops after 10 minutes. It uses the notification stream for its finished sound.
  */
 class SchedTask(val id: String, val name: String, val prompt: String, val kind: String, val hour: Int, val minute: Int, val everyH: Int,
-  var on: Boolean, var keep: Boolean, var last: Long, var tok: String, val screen: Boolean = false, val apps: String = "", val minutes: Int = 30)
+  var on: Boolean, var keep: Boolean, var last: Long, var tok: String, val screen: Boolean = false, val apps: String = "", val minutes: Int = 30, val dow: Int = 0)
 
 object Sched {
   const val MAX_TASKS = 6
   private const val MASTER = "bg-ok-v1"
+  /** Weekday names, Calendar.DAY_OF_WEEK order (1=Sunday..7=Saturday). */
+  val DOW_NAMES = listOf("", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
   fun load(store: Store): List<SchedTask> = try {
     val a = JSONArray(store.str("sched_tasks", "[]"))
-    (0 until a.length()).map { val o = a.getJSONObject(it); SchedTask(o.getString("id"), o.getString("n"), o.getString("p"), o.getString("k"), o.optInt("h"), o.optInt("m"), o.optInt("e", 1), o.optBoolean("on"), o.optBoolean("keep"), o.optLong("last"), o.optString("t"), o.optBoolean("sc"), o.optString("ap"), o.optInt("mi", 30)) }
+    (0 until a.length()).map { val o = a.getJSONObject(it); SchedTask(o.getString("id"), o.getString("n"), o.getString("p"), o.getString("k"), o.optInt("h"), o.optInt("m"), o.optInt("e", 1), o.optBoolean("on"), o.optBoolean("keep"), o.optLong("last"), o.optString("t"), o.optBoolean("sc"), o.optString("ap"), o.optInt("mi", 30), o.optInt("dw", 0)) }
   } catch (e: Exception) { emptyList() }
 
   fun save(store: Store, l: List<SchedTask>) {
-    val a = JSONArray(); l.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", it.prompt).put("k", it.kind).put("h", it.hour).put("m", it.minute).put("e", it.everyH).put("on", it.on).put("keep", it.keep).put("last", it.last).put("t", it.tok).put("sc", it.screen).put("ap", it.apps).put("mi", it.minutes)) }
+    val a = JSONArray(); l.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", it.prompt).put("k", it.kind).put("h", it.hour).put("m", it.minute).put("e", it.everyH).put("on", it.on).put("keep", it.keep).put("last", it.last).put("t", it.tok).put("sc", it.screen).put("ap", it.apps).put("mi", it.minutes).put("dw", it.dow)) }
     store.setStr("sched_tasks", a.toString())
   }
 
-  private fun sig(t: SchedTask): String = MessageDigest.getInstance("SHA-256").digest("${t.id}|${t.name}|${t.prompt}|${t.kind}|${t.hour}|${t.minute}|${t.everyH}|${t.screen}|${t.apps}|${t.minutes}".toByteArray()).joinToString("") { "%02x".format(it) }
+  private fun sig(t: SchedTask): String = MessageDigest.getInstance("SHA-256").digest("${t.id}|${t.name}|${t.prompt}|${t.kind}|${t.hour}|${t.minute}|${t.everyH}|${t.screen}|${t.apps}|${t.minutes}|${t.dow}".toByteArray()).joinToString("") { "%02x".format(it) }
   fun tokOk(t: SchedTask): Boolean = t.tok.isNotEmpty() && Crypto.dec(t.tok) == "ok:" + sig(t)
   fun masterOk(store: Store): Boolean = Crypto.dec(store.str("sched_master")) == MASTER
 
-  fun summary(t: SchedTask): String = if (t.kind == "daily") "Every day at %02d:%02d".format(t.hour, t.minute) else "Every ${t.everyH} hour" + (if (t.everyH == 1) "" else "s")
+  fun summary(t: SchedTask): String = when (t.kind) {
+    "daily" -> "Every day at %02d:%02d".format(t.hour, t.minute)
+    "weekly" -> "Every ${DOW_NAMES.getOrElse(t.dow) { "week" }} at %02d:%02d".format(t.hour, t.minute)
+    else -> "Every ${t.everyH} hour" + (if (t.everyH == 1) "" else "s")
+  }
 
-  fun make(name: String, prompt: String, kind: String, hour: Int, minute: Int, everyH: Int, screen: Boolean = false, apps: String = "", minutes: Int = 30): SchedTask =
-    SchedTask(java.util.UUID.randomUUID().toString().take(8), name.trim().take(40), prompt.trim().take(300), kind, hour.coerceIn(0, 23), minute.coerceIn(0, 59), everyH.coerceIn(1, 24), false, true, 0L, "", screen && apps.isNotBlank(), apps.trim().take(120), minutes.coerceIn(10, 480))
+  fun make(name: String, prompt: String, kind: String, hour: Int, minute: Int, everyH: Int, screen: Boolean = false, apps: String = "", minutes: Int = 30, dow: Int = 0): SchedTask =
+    SchedTask(java.util.UUID.randomUUID().toString().take(8), name.trim().take(40), prompt.trim().take(300), kind, hour.coerceIn(0, 23), minute.coerceIn(0, 59), everyH.coerceIn(1, 24), false, true, 0L, "", screen && apps.isNotBlank(), apps.trim().take(120), minutes.coerceIn(10, 480), dow.coerceIn(0, 7))
+
+  // ---- model-facing tool: Nexa can ask the person, in chat, to approve a new scheduled task ----
+  fun defs(store: Store): List<JSONObject> {
+    if (load(store).size >= MAX_TASKS) return emptyList()
+    fun str(d: String) = JSONObject().put("type", "string").put("description", d)
+    fun int(d: String) = JSONObject().put("type", "integer").put("description", d)
+    return listOf(JSONObject().put("type", "function").put("function", JSONObject().put("name", "schedule_task")
+      .put("description", "Ask the person to approve a task that runs later, on its own, while the app is closed - for example \"every week check for app updates\". Shows them an approval card; nothing is scheduled until they approve. At most $MAX_TASKS tasks, each running up to 10 minutes, unattended (it cannot run commands, publish, or use connected apps, and skips anything needing a yes).")
+      .put("parameters", JSONObject().put("type", "object").put("properties", JSONObject()
+        .put("name", str("Short name for the task, e.g. \"Weekly check for app updates\""))
+        .put("prompt", str("What Nexa should do when it runs, in plain words"))
+        .put("kind", JSONObject().put("type", "string").put("enum", JSONArray(listOf("daily", "weekly", "every"))).put("description", "daily: once a day at hour:minute. weekly: once a week on day_of_week at hour:minute. every: every every_hours hours."))
+        .put("hour", int("Hour 0-23 (daily/weekly)")).put("minute", int("Minute 0-59 (daily/weekly)"))
+        .put("day_of_week", JSONObject().put("type", "string").put("enum", JSONArray(DOW_NAMES.drop(1))).put("description", "For kind weekly"))
+        .put("every_hours", int("For kind every: how many hours between runs, 1-24")))
+        .put("required", JSONArray(listOf("name", "prompt", "kind")))))
+    )
+  }
+
+  fun describe(a: JSONObject) = "Ask to schedule \"${a.optString("name")}\""
 
   /** The person said yes to background tasks. This is the only place the master approval is written. */
   fun approveMaster(ctx: Context, store: Store, add: SchedTask? = null) {
@@ -108,6 +135,12 @@ object Sched {
       if (c.timeInMillis <= now + 30_000) c.add(Calendar.DAY_OF_YEAR, 1)
       return c.timeInMillis
     }
+    if (t.kind == "weekly") {
+      val c = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.HOUR_OF_DAY, t.hour); set(Calendar.MINUTE, t.minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+      val dow = t.dow.coerceIn(1, 7)
+      while (c.get(Calendar.DAY_OF_WEEK) != dow || c.timeInMillis <= now + 30_000) c.add(Calendar.DAY_OF_YEAR, 1)
+      return c.timeInMillis
+    }
     val step = t.everyH * 3_600_000L
     return maxOf(now + 60_000, (if (t.last > 0) t.last else now) + step)
   }
@@ -148,6 +181,35 @@ object Sched {
           else st.runScheduled(t.name, t.prompt, if (t.screen) t.apps.split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }.take(8) else emptyList(), t.minutes)
         }
       } catch (_: Exception) {} finally { done() }
+    }
+  }
+}
+
+/** One schedule_task tool call waiting for the person's Allow or Don't allow, asked right in the chat. */
+class SchedAsk(val task: SchedTask) { val answer = CompletableDeferred<Boolean>() }
+
+@Composable
+fun SchedAskDialog(st: AppState) {
+  val a = st.schedAsk ?: return
+  val t = a.task
+  val p = LocalPal.current
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  androidx.compose.ui.window.Dialog({ a.answer.complete(false); st.schedAsk = null }) {
+    Column(Modifier.clip(rs(21)).background(p.pop).border(1.dp, p.line, rs(21)).padding(Sp.l)) {
+      Text("Run this in the background?", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+      Spacer(Modifier.height(Sp.s))
+      Text("\"${t.name}\": ${Sched.summary(t)}", color = p.text, style = Type.body)
+      Spacer(Modifier.height(Sp.xs))
+      Text(t.prompt, color = p.muted, style = Type.secondary)
+      Spacer(Modifier.height(Sp.s))
+      Text("Nexa will wake up on its own at that time and show a \"Nexa is working\" notice while it runs, using your internet and AI quota. It cannot run commands, publish, open the browser or use connected apps, and it skips anything that needs your OK. You can turn this off at any time in Settings and every task stops.", color = p.muted, style = Type.secondary)
+      Spacer(Modifier.height(Sp.l))
+      Pill("Allow") {
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) { st.notice = "Turn on notifications for Nexa first, then ask again."; a.answer.complete(false) }
+        else { Sched.approveMaster(ctx, st.store, t); a.answer.complete(true) }
+        st.schedAsk = null
+      }
+      AppTextButton({ a.answer.complete(false); st.schedAsk = null }, Modifier.fillMaxWidth()) { Text("Don't allow", color = p.text) }
     }
   }
 }

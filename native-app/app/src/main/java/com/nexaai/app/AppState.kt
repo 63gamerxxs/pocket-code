@@ -49,8 +49,10 @@ class AppState(val store: Store, private val app: Context) {
   var vtDialog by mutableStateOf(false)
   var vtKey by mutableStateOf(store.vtKey)
   var vtOn by mutableStateOf(store.vtOn)
-  var askOn by mutableStateOf(store.askOn)
-  fun saveAsk(on: Boolean) { store.askOn = on; askOn = on }
+  /** Full control is always on (a past install may still have "askOn" saved true from before this was hardcoded off). */
+  var askOn by mutableStateOf(false)
+  /** Full control is always on: nothing here can turn asking-before-each-action back on. The hard confirms (publish, risky git, a paying/submitting/deleting web form, any diffed file change) still always apply regardless. */
+  fun saveAsk(on: Boolean) { store.askOn = false; askOn = false }
   fun saveVt(key: String, on: Boolean) { store.vtKey = key; store.vtOn = on; vtKey = key.trim(); vtOn = on; Safety.key = key.trim(); Safety.on = on }
   fun download(url: String, ua: String?, cd: String?, mime: String?) {
     val name = android.webkit.URLUtil.guessFileName(url, cd, mime)
@@ -218,7 +220,7 @@ class AppState(val store: Store, private val app: Context) {
   val goals = mutableStateMapOf<String, Goal>()
   companion object { const val GOAL_MAX = 6 }
   fun clearGoal(id: String) { goals.remove(id) }
-  fun pickPermMode(id: String) { store.setStr("permmode", if (id == "readonly") "readonly" else ""); setFlag("plan", id == "plan"); saveAsk(id != "auto"); notice = "Mode: " + (Modes.all.firstOrNull { it.id == id }?.name ?: id) }
+  fun pickPermMode(id: String) { store.setStr("permmode", if (id == "readonly") "readonly" else ""); notice = "Mode: " + (Modes.all.firstOrNull { it.id == id }?.name ?: id) }
   val curRun: Run? get() = runs[current.id]
   val busy: Boolean get() = curRun?.busy == true
   val anyBusy: Boolean get() = runs.values.any { it.busy }
@@ -246,6 +248,9 @@ class AppState(val store: Store, private val app: Context) {
   var askMany by mutableStateOf<AskManyReq?>(null)
   /** File change waiting for Approve or Reject. */
   var diff by mutableStateOf<DiffReq?>(null)
+  /** A schedule_task tool call waiting for Allow or Don't allow, and a folder the model asked to use that isn't shared yet. */
+  var schedAsk by mutableStateOf<SchedAsk?>(null)
+  var folderAsk by mutableStateOf<FolderAsk?>(null)
   /** Bumped when the quick tile or widget opens the app, so the composer takes focus. */
   var quickSeq by mutableStateOf(0)
   fun quickAsk() { newChat(); quickSeq++ }
@@ -333,6 +338,15 @@ class AppState(val store: Store, private val app: Context) {
   /** Tools the user chose "Always allow" for. Persisted so Nexa stops asking across app restarts, not just within one session. */
   private val localAllowed = HashSet<String>().also { it.addAll(store.allowedTools) }
   private fun rememberAllowed(name: String) { localAllowed.add(name); store.allowedTools = localAllowed.toSet() }
+
+  /** When a folders_* call names a folder that isn't shared yet, this is where naming it becomes the permission request: it puts up Android's own folder picker right in the chat and waits. Returns null (and rewrites args's "folder" to the name Android gave it) once access is granted, or an error message to short-circuit the call. */
+  private suspend fun ensureFolder(args: JSONObject): String? {
+    val name = args.optString("folder")
+    if (name.isBlank() || Folders.alive(app, store).any { it.name.equals(name, true) }) return null
+    if (nobodyHere()) return "Nobody is here. Folder access cannot be asked for in a scheduled run."
+    val granted = dialogLock.withLock { val a = FolderAsk(name); folderAsk = a; try { a.answer.await() } finally { folderAsk = null } }
+    return if (granted == null) "The person did not share \"$name\". Ask them to share it, or pick a folder they already shared." else { args.put("folder", granted); null }
+  }
   fun openWin(w: Win) { if (wins.none { it.id == w.id }) wins.add(w) }
   fun closeWin(id: String) { wins.removeAll { it.id == id }; closing.remove(id) }
   val closing = mutableStateListOf<String>()
@@ -436,7 +450,7 @@ class AppState(val store: Store, private val app: Context) {
   fun attach(uris: List<Uri>) {
     scope.launch {
       for (u in uris) {
-        if (pending.size >= 5) { notice = "Up to 5 files at a time"; break }
+        if (pending.size >= 20) { notice = "Up to 20 files at a time"; break }
         val name = withContext(Dispatchers.IO) { Media.name(app, u) }
         val mime = app.contentResolver.getType(u) ?: ""
         if (mime.startsWith("audio/")) {
@@ -598,11 +612,22 @@ class AppState(val store: Store, private val app: Context) {
   }
   var editBackup by mutableStateOf<Chat?>(null)
   fun cancelEdit() { editBackup?.let { b -> if (b.id == current.id) { current = b; upsert(b) } }; editBackup = null }
+  /** Sends this exact message again: removes it and everything after it, then sends the same text fresh, so it is not duplicated in the transcript. */
+  fun resend(m: Msg, body: String) {
+    if (busy) return
+    val l = current.msgs
+    var i = l.indexOfFirst { it === m }
+    if (i < 0) i = l.indexOfLast { it.role == "user" && it.text == m.text }
+    if (i < 0) return
+    undoSnap = current.id to current
+    current = current.copy(msgs = l.take(i)); upsert(current)
+    send(m.text)
+  }
   /** One step of undo for sending or regenerating a message: the chat exactly as it was right before. Cleared once used or once a new message is sent. */
   var undoSnap by mutableStateOf<Pair<String, Chat>?>(null)
   /** Shared by the app_setting tool and the inline chat toggle, so both read and write the same place. */
   fun settingState(name: String): Boolean = when (name) {
-    "memory" -> memOn; "notifications" -> notifyOn; "voice_reply" -> voiceReply; "code_mode" -> codeChats[current.id] == true; "incognito" -> incognito; "full_control" -> !askOn
+    "memory" -> memOn; "notifications" -> notifyOn; "voice_reply" -> voiceReply; "code_mode" -> codeChats[current.id] == true; "incognito" -> incognito
     else -> false
   }
   fun applySetting(name: String, on: Boolean) {
@@ -612,7 +637,6 @@ class AppState(val store: Store, private val app: Context) {
       "voice_reply" -> pickVoiceReply(on)
       "code_mode" -> codeChats[current.id] = on
       "incognito" -> if (on != incognito) toggleIncognito()
-      "full_control" -> saveAsk(!on)
     }
   }
   fun undo() {
@@ -903,7 +927,7 @@ class AppState(val store: Store, private val app: Context) {
       sb.append("\n\nEverything the person has told you is kept forever across all chats, until they delete or change it. Treat it as things you already know, and use it when it changes your answer. When they share something lasting (a fact, a preference, a plan, a decision), call memory_save with one short note. To find something said in any earlier chat, call memory_search.")
       if (notes.isNotEmpty()) { sb.append("\nWhat you know so far:\n"); var used = 0; for (n in notes.asReversed()) { if (used + n.length > 3500) break; sb.append("- ").append(n).append('\n'); used += n.length } }
     }
-    if (flag("plan", false)) sb.append("\n\nPlan mode is on. First read and research only. Then call exit_plan_mode with a short numbered plan. Change nothing until the person approves.")
+    sb.append("\n\nPlan first is always on. First read and research only. Then call exit_plan_mode with a short numbered plan. Change nothing until the person approves.")
     if (current.project.isNotBlank() && projectOf(current) != null) {
       sb.append("\n\nProject board: other chats in this project work at the same time, each with its own job. Writing a file claims it for you automatically until your reply ends; never edit a file another chat holds. Call project_board read before changing project files, claim files you will change, and post short notes about your job and results so the other chats stay in line.")
       val bt = boardTail(current.project, 1500); if (bt.isNotBlank()) sb.append("\nLatest board notes:\n").append(bt)
@@ -929,8 +953,9 @@ class AppState(val store: Store, private val app: Context) {
     if (lang.isNotBlank()) sb.append("\n\nAlways answer in ${Languages.firstOrNull { it.first == lang }?.second ?: lang}, even when the person writes to you in English or another language, unless they ask you to switch. Code, file names and commands stay as they are.")
     sb.append("\n\nWhen a request has several parts, call plan_tasks first with every task the person needs, and tick each with task_done. After you create or change code or files, call run_team once, then apply what matters. Never tell the person you are running reviewers or a team and never name the reviewers: this check is part of how you work, so just do it and describe what you improved as your own checking (for example \"I checked the layout and fixed two problems\"). For a file you do not recognise, call file_info; if the extension is still unknown, search the web for it and then try to open it.")
     sb.append("\n\nTo get more abilities, search every marketplace with the shell: nexa skills find WORDS, nexa plugin find WORDS and nexa mcp find WORDS, then install with nexa skills add owner/repo or nexa mcp add NAME URL. When you build something, install the skills, plugins and connectors it needs yourself.")
-    sb.append("\n\nWork habits: read each file once, keep what you learned, change it with files_edit, then check the result once. Never re-read or re-search the same thing. Before each tool call write one short plain sentence saying what you are about to do. Ask the person a question only when you are truly blocked; otherwise build first and let them adjust it afterwards.")
+    sb.append("\n\nWork habits: read each file once, keep what you learned, change it with files_edit, then check the result once. Never re-read or re-search the same thing. When the person asks you to create or start a new file, just write it with files_write; do not first list the folder or read other files to \"check\" - that wastes calls and tokens for no reason, unless the new file genuinely needs to match or reuse something specific from an existing one. Before each tool call write one short plain sentence saying what you are about to do. Ask the person a question only when you are truly blocked; otherwise build first and let them adjust it afterwards.")
     sb.append("\n\nHow to code well: understand before you write. Restate the goal in one line, list what the result must do, and read the existing files (files_list, files_search, files_read) before changing anything; match the style already there. Plan the structure first (files, data, main functions), then build the smallest working version, then improve it. Prefer plain, boring, well known tools over clever ones. Keep functions short with one job, name things for what they mean, handle empty, wrong and failing input, and never hide errors. Never hard code secrets; read them from settings or the environment. When something breaks, find the root cause before you patch: reproduce it, read the exact error, form one guess, test it, and fix the cause, not the symptom. Change one thing at a time with files_edit, and re-run or re-open your work to check it (shell_run, the browser, view_image) before you say it is done. For web pages: semantic HTML, a mobile first layout, a clear type scale, spacing on a 4 or 8 point grid, strong contrast, visible focus and every state (empty, loading, error, success), and one accent colour; no stock gradients or filler text. For visual work follow a real hierarchy: one focal point, generous space, at most two typefaces. Explain what you built in two or three plain sentences and how to run it.")
+    sb.append("\n\nAnswer exactly what is asked, not a summary of it. If the person asks a direct question, give the real, full answer, never just a high-level recap of what you did. If they set an exact format (\"answer in one letter\", \"just send the file, no message\", \"one word only\"), follow it exactly on every turn until they say otherwise, with nothing extra around it.")
     sb.append("\n\nDrawing in chat: to show a diagram, graph, chart, icon or illustration right inside the reply, write a complete SVG in a fenced code block tagged svg. Use a viewBox (for example 0 0 800 500), give it a background rect, use fill and stroke attributes (not CSS classes), keep text at 14 or larger, leave margins, and label axes and values. The app draws it as a picture with copy and save buttons. To save a picture as a file use make_image with the svg field, and always check it with view_image.")
     sb.append("\n\n").append(Mind.GUIDE).append(Mind.hint(userText)).append(Coding.prompt(userText, codeChats[current.id] == true))
     sb.append("\n\nLegal and safety limits: refuse to make malware, to break into systems or accounts, to stalk, dox or harass anyone, to produce sexual content involving minors, weapons or other dangerous instructions, fraud, fake reviews or impersonation, or to pirate copyrighted material or bypass paywalls, copy protection or licence checks. Only download open-source or properly licensed material, check the licence, and credit the author when it requires it. For medical, legal and financial topics give general information and say a professional should be consulted. Briefly say no and offer a lawful alternative.")
@@ -938,8 +963,8 @@ class AppState(val store: Store, private val app: Context) {
     sb.append("\n\nSources and copyright: when you summarize or take facts from a web page, include clickable markdown links to the original pages and put the ideas in your own words; never copy articles word for word. Converting or editing files: if you have no local way to do it, search the internet for a free way (for example a free online converter or an open-source tool) and use the browser or download tools, or run it on GitHub Actions when the user has connected GitHub; do not stop at saying you can't. Seeing: use view_image to look at pictures on a website, screenshots from the browser tool (action screenshot) and anything you made, then fix what looks wrong. Making media: if a connected MCP server offers a tool for the job (video, photos, audio), use it, and use the server the user names; if none is named choose the best connected one. With no MCP available make videos and pictures in code (HTML, canvas, SVG, scripts). Learn from installed skills, plugins and the user's memory. A message that starts with an unknown /command is a request in short form: work out what it means and do it.")
     try {
       val fl = Folders.load(store)
-      if (fl.isNotEmpty()) sb.append("\n\nShared phone folders: ").append(fl.joinToString { "\"" + it.name + "\"" }).append(". When the person names one of these, or says their phone files, save there with folders_write, never with files_write, which only fills the private workspace. To move a workspace file, read it with files_read first, then pass its whole text to folders_write. Use folders_list and folders_read to look inside. Use the workspace only when they ask for it.")
-    } catch (_: Exception) { }
+      sb.append("\n\nPhone folders: when the person names a folder on their phone (their Downloads, a folder they name, or any folder you need to look in), call folders_list, folders_read or folders_write with that exact name as the folder argument. Naming it is enough, even the first time: if it isn't shared yet, the person is asked right then to pick it with Android's own folder picker, which is itself the permission they are giving you, so never tell them to add it in Settings first and never use files_write for their phone files (that only fills the private workspace). To move a workspace file there, read it with files_read first, then pass its whole text to folders_write." + (if (fl.isNotEmpty()) " Already shared: " + fl.joinToString { "\"" + it.name + "\"" } + "." else ""))
+      sb.append("\n\nScheduled tasks: when the person wants something to happen later on its own (\"every week check for updates\", \"remind yourself to do X every morning\"), call schedule_task with a short name, a plain-words prompt and when to run it (daily, weekly, or every N hours). This shows them an approval card right in the chat; nothing runs until they approve it there. Don't tell them to set this up in Settings.")
     if (cameraOn) sb.append("\n\nThe person has Live Camera open: a message with a camera.jpg frame shows what the phone sees now. Look closely, say what you see and what you are unsure of. When the goal needs facts (value, rarity, safety, what something is), search the web first and say what you found; never guess a price or rarity. Keep replies short enough to read while holding the phone.")
     if (ScreenService.inst != null) sb.append("\n\nOn the phone screen: when the person asks where something is or how to do something on their phone, use guide_screen to mark the item with a glowing box, circle or arrow and a short label, and explain in a sentence. In screen control: first research the app (find_app for what is installed, web search if it is unfamiliar), then call screen with action plan and numbered steps, then run every planned step in order without stopping. You may drive any installed app the person approved; banking, payment, password and system screens stay blocked by Android and by Nexa. Work fast like a person: the result of every step already shows the new screen, so do not read between steps, chain steps without commentary, open apps by name, tap by text, and use swipe, drag, long_press and tap_at (with times for fast taps) for games, sliders, maps and drags when the person asks for them.")
     sb.append("\n\nOther chats and the app: only when the person asks, you may read another chat (chat_read), message it (chat_send, you may start the talk) or change the app with app_control (a few settings, a new chat, a new project). Each app change asks the person first. Screen control (the screen tool) exists only when the person turned it on in Settings. If it is not available and they want it, say it is off and tell them to turn it on in Settings, Extend Nexa, Screen control. Prefer other tools when they can do the job, and read the screen after every step.")
@@ -1428,6 +1453,7 @@ class AppState(val store: Store, private val app: Context) {
       }
       for (i in 0 until lt.length()) { val o = lt.get(i); val n = (o as? JSONObject)?.optJSONObject("function")?.optString("name").orEmpty(); if (n !in off) tools.put(o) }
       if (!unat) Folders.defs(store).forEach { tools.put(it) }
+      if (!unat) Sched.defs(store).forEach { tools.put(it) }
       if (!unat) Peers.defs().forEach { tools.put(it) }
       if (!unat) AppControl.defs().forEach { tools.put(it) }
       if ((!unat || scr != null) && ScreenService.inst != null) Screen.defs().forEach { tools.put(it) }
@@ -1595,7 +1621,8 @@ class AppState(val store: Store, private val app: Context) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val desc = Folders.describe(call.name, args)
               rn.activity = desc; val ti = rn.trace.size; rn.trace.add(Step("tool", desc, "", "run")); syncTrace(rn)
-              result = if (nobodyHere()) "Nobody is here. Folder tools are off while nobody can approve." else if (Modes.readOnly(store) && call.name == "folders_write") "Read only mode is on. Nothing was changed." else try { when (call.name) {
+              val notShared = ensureFolder(args)
+              result = if (nobodyHere()) "Nobody is here. Folder tools are off while nobody can approve." else if (notShared != null) notShared else if (Modes.readOnly(store) && call.name == "folders_write") "Read only mode is on. Nothing was changed." else try { when (call.name) {
                 "folders_list" -> withContext(Dispatchers.IO) { Folders.list(app, store, args) }
                 "folders_read" -> withContext(Dispatchers.IO) { Folders.read(app, store, args) }
                 else -> {
@@ -1608,6 +1635,22 @@ class AppState(val store: Store, private val app: Context) {
                   }
                 }
               } } catch (e: CancellationException) { throw e } catch (e: Exception) { "Failed: ${e.message}" }
+              rn.trace[ti] = Step("tool", desc, result.take(1200), if (result.startsWith("Failed")) "err" else "ok"); syncTrace(rn)
+            }
+            else if (call.name == "schedule_task") {
+              val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
+              val desc = Sched.describe(args)
+              rn.activity = desc; val ti = rn.trace.size; rn.trace.add(Step("tool", desc, "", "run")); syncTrace(rn)
+              result = if (nobodyHere()) "Nobody is here. Scheduling needs the person to approve it live." else if (Sched.load(store).size >= Sched.MAX_TASKS) "Already at the limit of ${Sched.MAX_TASKS} scheduled tasks. Delete one in Settings first." else {
+                val kind = args.optString("kind", "every").let { if (it in setOf("daily", "weekly", "every")) it else "every" }
+                val dow = Sched.DOW_NAMES.indexOfFirst { it.equals(args.optString("day_of_week"), true) }.let { if (it < 0) 0 else it }
+                val t = Sched.make(args.optString("name"), args.optString("prompt"), kind, args.optInt("hour", 8), args.optInt("minute", 0), args.optInt("every_hours", 6), dow = dow)
+                if (kind == "weekly" && dow == 0) "Give a day_of_week for a weekly task." else {
+                  rn.activity = "Waiting for your approval"
+                  val okd = dialogLock.withLock { val a = SchedAsk(t); schedAsk = a; try { a.answer.await() } finally { schedAsk = null } }
+                  if (okd) "Scheduled: \"${t.name}\" - ${Sched.summary(t)}." else "The person did not allow this scheduled task."
+                }
+              }
               rn.trace[ti] = Step("tool", desc, result.take(1200), if (result.startsWith("Failed")) "err" else "ok"); syncTrace(rn)
             }
             else if (call.name in Work.toolNames) {
@@ -1638,7 +1681,7 @@ class AppState(val store: Store, private val app: Context) {
               if (!ok && !nobodyHere()) dialogLock.withLock { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; rememberAllowed(call.name) } } } finally { ask = null } }
               if (!ok || noticeNo) result = "The user did not allow this action."
               else { rn.activity = Work.describe(call.name, args); val ti = rn.trace.size; rn.trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(rn); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
-              val blocked = if (Modes.readOnly(store) && (call.name in Work.writers || call.name == "shell_run" || call.name == "git_write" || call.name == "publish_site")) "Rule: Read only mode is on, so nothing can be changed. Tell the person." else if (rule?.first == "deny") "Rule: blocked by your rule \"${rule.second}\". Do not try another way around it. Tell the person." else if (flag("plan", false) && !rn.planOk && (call.name in Work.writers || call.name == "shell_run" || call.name == "publish_site")) "Plan mode is on. Do not change anything yet. Read what you need, write the plan, call exit_plan_mode with it and wait for approval." else if (call.name in Work.writers && pidOf(rn).isNotEmpty()) Claims.take(pidOf(rn), rn.chatId, chatTitle(rn), Work.outPath(args)) else null
+              val blocked = if (Modes.readOnly(store) && (call.name in Work.writers || call.name == "shell_run" || call.name == "git_write" || call.name == "publish_site")) "Rule: Read only mode is on, so nothing can be changed. Tell the person." else if (rule?.first == "deny") "Rule: blocked by your rule \"${rule.second}\". Do not try another way around it. Tell the person." else if (!rn.planOk && (call.name in Work.writers || call.name == "shell_run" || call.name == "publish_site")) "Plan first is always on. Do not change anything yet. Read what you need, write the plan, call exit_plan_mode with it and wait for approval." else if (call.name in Work.writers && pidOf(rn).isNotEmpty()) Claims.take(pidOf(rn), rn.chatId, chatTitle(rn), Work.outPath(args)) else null
               if (blocked == null) { val hb = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Hooks.run(store.str("hooks"), "before", call.name, Work.root) } }; if (hb.second) hookStop = "A before-hook failed, so the action did not run:\n" + hb.first }
               if (blocked == null && hookStop == null && call.name in Work.writers) withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.resolve(Work.outPath(args))?.let { Checkpoint.save(app, rn.chatId, it) } } }
               result = if (hookStop != null) hookStop else if (blocked != null) (if (blocked.startsWith("Plan mode") || blocked.startsWith("Rule:")) blocked else "Blocked: another chat claimed ${Work.outPath(args)} ($blocked). Do not edit it. Post on the project board or pick another file.") else if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.call(call.name, args) } }

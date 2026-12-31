@@ -89,6 +89,8 @@ fun Root(st: AppState) {
         confirmButton = { AppTextButton({ st.saveToken(c, tok) }) { Text("Connect") } }, dismissButton = { AppTextButton({ st.tokenFor = null }) { Text("Cancel") } })
     }
     SchedWarnDialog(st)
+    SchedAskDialog(st)
+    FolderAskDialog(st)
     EarsDialog()
     CrashInfo.text?.let { t ->
       AppDialog(onDismissRequest = { CrashInfo.text = null }, title = { Text("Nexa closed unexpectedly") },
@@ -551,15 +553,6 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
         Text("Cancel", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.cancelEdit(); text = "" }.padding(horizontal = Sp.m, vertical = 7.dp))
       }
     }
-    val undoHere = st.undoSnap?.first == c.id && st.editBackup == null
-    LaunchedEffect(st.undoSnap) { if (st.undoSnap != null) { kotlinx.coroutines.delay(8000); st.undoSnap = null } }
-    AnimatedVisibility(undoHere, enter = expandVertically(spring(0.85f, 420f)) + fadeIn(tween(200)), exit = shrinkVertically(tween(220, easing = NxEase)) + fadeOut(tween(140))) {
-      Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
-        Lucide("arrow-left", p.muted, 16.dp); Spacer(Modifier.width(Sp.s))
-        Text("Message sent", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text("Undo", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.undo() }.padding(horizontal = Sp.m, vertical = 7.dp))
-      }
-    }
     val tone = p.text
     val inputBg = p.surface
     val btnBg = if (p.dark) p.pop else p.recess
@@ -716,7 +709,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
       }
         AppMenu(umenu, { umenu = false }, shape = rs(18), containerColor = p.recess) {
           MenuRow("pencil", "Edit", false) { umenu = false; Holder.s?.editFrom(m, body) }
-          MenuRow("refresh-cw", "Resend", false) { umenu = false; Holder.s?.let { if (!it.busy) it.send(body) } }
+          MenuRow("refresh-cw", "Resend", false) { umenu = false; Holder.s?.let { if (!it.busy) it.resend(m, body) } }
           MenuRow("copy", "Copy", false) { umenu = false; clip.setText(androidx.compose.ui.text.AnnotatedString(body)) }
           MenuRow("share", "Share", false) { umenu = false; Downloads.shareText(ctxI, "Nexa message", body) }
         }
@@ -1851,7 +1844,6 @@ fun LinkSafetyPanel(st: AppState) {
   val tone = p.text
   var key by remember { mutableStateOf(st.vtKey) }
   var on by remember { mutableStateOf(st.vtOn) }
-  var ask by remember { mutableStateOf(st.askOn) }
   Column {
     Box(Modifier.size(52.dp).clip(rs(18)).background(p.recess), contentAlignment = Alignment.Center) { Lucide("shield", p.text, 28.dp) }
     Spacer(Modifier.height(Sp.m))
@@ -1859,15 +1851,14 @@ fun LinkSafetyPanel(st: AppState) {
     if (st.vtKey.isBlank()) Text("No VirusTotal key yet, so links are not checked. Nexa still blocks adult and known risky sites, but it cannot tell if a normal-looking link is unsafe. Add a free key to turn the check on.", color = p.text, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(bottom = Sp.xs))
     Text("Before Nexa opens any web page it checks the link with VirusTotal. If a link is flagged, Nexa picks a different site. This needs a free VirusTotal API key from virustotal.com (your profile, API key).", color = p.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = Sp.s))
     Row(verticalAlignment = Alignment.CenterVertically) { Text("Check links", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(on, { on = it; st.saveVt(key, it) }) }
-    Row(Modifier.padding(top = Sp.xs), verticalAlignment = Alignment.CenterVertically) { Text("Full control: don't ask before each action", maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f)); AppToggle(!ask, { ask = !it; st.saveAsk(!it) }) }
-    Text("On: Nexa acts right away in files, the terminal, your connected apps and on your phone's screen, instead of asking each time. A few things always confirm first no matter what: publishing a site, risky git actions, a web form that pays, submits or deletes something, and any file change shown as a diff. Banking, payment, password and system screens also stay blocked during screen control, by Android and by Nexa.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp, bottom = Sp.xs))
+    Text("Nexa acts right away in files, the terminal, your connected apps and on your phone's screen, instead of asking each time. A few things always confirm first no matter what: publishing a site, risky git actions, a web form that pays, submits or deletes something, and any file change shown as a diff. Banking, payment, password and system screens also stay blocked during screen control, by Android and by Nexa.", color = p.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Sp.s, bottom = Sp.xs))
     Spacer(Modifier.height(Sp.s))
     Box(Modifier.fillMaxWidth().clip(rs(40)).background(p.recess).padding(horizontal = Sp.l, vertical = Sp.m)) {
       if (key.isEmpty()) Text("VirusTotal API key", color = p.muted, fontSize = 15.sp)
       androidx.compose.foundation.text.BasicTextField(key, { key = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.text), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
     }
     Spacer(Modifier.height(Sp.m))
-    Pill("Save") { st.saveVt(key, on); st.saveAsk(ask); st.vtDialog = false }
+    Pill("Save") { st.saveVt(key, on); st.vtDialog = false }
     AppTextButton({ st.vtDialog = false }, Modifier.fillMaxWidth()) { Text("Cancel", color = p.text) }
   }
 }

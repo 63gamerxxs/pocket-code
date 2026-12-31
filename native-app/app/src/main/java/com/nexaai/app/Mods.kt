@@ -50,18 +50,13 @@ object Styles {
 /** Permission modes. One setting that decides how much Nexa may do before asking. */
 object Modes {
   class M(val id: String, val name: String, val desc: String)
+  /** Plan first and full control (don't ask before each action) are always on, so the only real choice left is read only. */
   val all = listOf(
-    M("ask", "Ask first", "Asks before commands and publishing. Default."),
-    M("plan", "Plan only", "Reads and researches, then shows a plan. Changes nothing until you approve."),
-    M("auto", "Auto", "Runs commands in Nexa's workspace without asking. Publishing, folders and your deny and ask rules still stop it."),
+    M("plan", "Normal", "Plan first, then full control: Nexa reads, shows a plan and waits for approval before changing anything; once approved it acts without asking again."),
     M("readonly", "Read only", "Nexa can look and search but cannot write files, run commands, publish or use connected apps.")
   )
-  fun current(st: AppState): String = when {
-    st.store.str("permmode") == "readonly" -> "readonly"
-    st.flag("plan", false) -> "plan"
-    !st.askOn -> "auto"
-    else -> "ask"
-  }
+  /** Plan first and full control are always on now; only read only mode is still a real choice. */
+  fun current(st: AppState): String = if (st.store.str("permmode") == "readonly") "readonly" else "plan"
   fun readOnly(store: Store) = store.str("permmode") == "readonly"
 }
 
@@ -213,22 +208,14 @@ fun ModBand(st: AppState, chatId: String, onInsert: (String) -> Unit) {
   }
 }
 
-/** Settings: permission mode, output style and mods. */
+/** Settings: output style and mods. */
 @Composable
 fun ControlSection(st: AppState) {
   val p = LocalPal.current
   val ctx = androidx.compose.ui.platform.LocalContext.current
   var tick by remember { mutableStateOf(0) }
-  val mode = remember(tick, st.askOn, st.flags.size) { Modes.current(st) }
   val style = remember(tick) { Styles.current(st.store).id }
   var custom by remember { mutableStateOf(st.store.str("style_custom")) }
-  SectionTitle("Permission mode")
-  Text("How much Nexa may do before it asks. Your deny and ask rules always apply.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(horizontal = Sp.xs, vertical = Sp.xs))
-  GroupCard {
-    Modes.all.forEach { m ->
-      ActionRow(if (m.id == "readonly") "lock" else if (m.id == "plan") "eye" else if (m.id == "auto") "zap" else "shield-check", m.name, m.desc, trailing = { if (mode == m.id) Lucide("check", p.text, 20.dp) }) { st.pickPermMode(m.id); tick++ }
-    }
-  }
   SectionTitle("Output style")
   Text("Changes how Nexa words its answers. It never changes the safety rules.", color = p.muted, style = Type.secondary, modifier = Modifier.padding(horizontal = Sp.xs, vertical = Sp.xs))
   GroupCard {
