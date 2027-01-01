@@ -26,11 +26,11 @@ import org.json.JSONObject
 /** A folder the person picked with the system folder picker. */
 data class Granted(val uri: String, val name: String)
 
-/** The model named a folder that isn't shared yet. Waiting for the person to pick it (or decline) with Android's own folder picker. */
-class FolderAsk(val label: String) { val answer = CompletableDeferred<String?>() }
+/** The model named a folder that isn't shared yet. Waiting for the person to pick it (or decline) with Android's own folder picker. Only shown while chatId is the chat they have open. */
+class FolderAsk(val label: String, val chatId: String = "") { val answer = CompletableDeferred<String?>() }
 
 /** A change waiting for the person's Approve or Reject. */
-class DiffReq(val folder: String, val path: String, val isNew: Boolean, val lines: List<Pair<Char, String>>, val added: Int, val removed: Int) {
+class DiffReq(val folder: String, val path: String, val isNew: Boolean, val lines: List<Pair<Char, String>>, val added: Int, val removed: Int, val chatId: String = "") {
   val answer = CompletableDeferred<Boolean>()
 }
 
@@ -163,7 +163,7 @@ object Folders {
   }
 
   /** Works out what a write would change. Nothing is written here. */
-  fun prepare(ctx: Context, s: Store, a: JSONObject): WritePlan {
+  fun prepare(ctx: Context, s: Store, a: JSONObject, chatId: String = ""): WritePlan {
     fun bad(m: String) = WritePlan(m, null, null, "", "", false)
     val (g, err) = pick(ctx, s, a.optString("folder")); if (g == null) return bad(err!!)
     val rel = a.optString("path"); val parts = segs(rel) ?: return bad("That path is not allowed.")
@@ -178,7 +178,7 @@ object Folders {
     if (d != null && (old.startsWith("That is not a text") || old.startsWith("Could not"))) return bad("The current file is not a text file, so it will not be replaced.")
     if (d != null && old.endsWith("…(file continues)")) return bad("The current file is too large to compare, so it will not be replaced.")
     val lines = Diff.lines(old, text)
-    return WritePlan(null, DiffReq(g.name, parts.joinToString("/"), d == null, lines, lines.count { it.first == '+' }, lines.count { it.first == '-' }), tree, parts.joinToString("/"), text, d != null)
+    return WritePlan(null, DiffReq(g.name, parts.joinToString("/"), d == null, lines, lines.count { it.first == '+' }, lines.count { it.first == '-' }, chatId), tree, parts.joinToString("/"), text, d != null)
   }
 
   /** Writes after the person pressed Approve. */
@@ -232,6 +232,7 @@ object Diff {
 @Composable
 fun DiffDialog(st: AppState) {
   val r = st.diff ?: return
+  if (r.chatId.isNotEmpty() && r.chatId != st.current.id) return
   val p = LocalPal.current
   androidx.compose.ui.window.Dialog({ r.answer.complete(false) }) {
     Column(Modifier.clip(rs(21)).background(p.pop).border(1.dp, p.line, rs(21)).padding(Sp.l)) {
@@ -262,6 +263,7 @@ fun DiffDialog(st: AppState) {
 @Composable
 fun FolderAskDialog(st: AppState) {
   val a = st.folderAsk ?: return
+  if (a.chatId.isNotEmpty() && a.chatId != st.current.id) return
   val p = LocalPal.current
   val ctx = androidx.compose.ui.platform.LocalContext.current
   val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { u ->

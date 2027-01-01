@@ -19,12 +19,12 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-/** A question Nexa asks while working, shown as choices. */
-class ChoiceReq(val question: String, val options: List<String>, val multi: Boolean, val answer: CompletableDeferred<String?>)
+/** A question Nexa asks while working, shown as choices. An empty chatId means it isn't tied to one chat (an app-level confirmation) and always shows; otherwise it only shows while that chat is the one open. */
+class ChoiceReq(val question: String, val options: List<String>, val multi: Boolean, val answer: CompletableDeferred<String?>, val chatId: String = "")
 
 /** A card of one or a few questions Nexa asks while working, paged like the screenshots: "1 of 3", Skip, Next. */
 class AskItem(val q: String, val options: List<String>, val multi: Boolean)
-class AskManyReq(val items: List<AskItem>, val answer: CompletableDeferred<List<String?>>)
+class AskManyReq(val items: List<AskItem>, val answer: CompletableDeferred<List<String?>>, val chatId: String = "")
 
 
 /** Free-licence picture search (Openverse). Results carry the author and licence so they can be credited. */
@@ -94,6 +94,7 @@ val Personas = listOf(
 fun ChoiceDialog(st: AppState) {
   val p = LocalPal.current
   val req = st.choice ?: return
+  if (req.chatId.isNotEmpty() && req.chatId != st.current.id) return
   var picked by remember(req) { mutableStateOf(setOf<String>()) }
   var other by remember(req) { mutableStateOf("") }
   androidx.compose.ui.window.Dialog({ st.choose(null) }) {
@@ -118,6 +119,7 @@ fun ChoiceDialog(st: AppState) {
 @Composable
 fun AskDialog(st: AppState) {
   val req = st.askMany ?: return
+  if (req.chatId.isNotEmpty() && req.chatId != st.current.id) return
   val p = LocalPal.current
   var idx by remember(req) { mutableStateOf(0) }
   val answers = remember(req) { mutableStateListOf<String?>().also { l -> req.items.forEach { l.add(null) } } }

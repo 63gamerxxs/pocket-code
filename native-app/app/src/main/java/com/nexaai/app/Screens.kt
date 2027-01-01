@@ -108,7 +108,7 @@ fun Root(st: AppState) {
     AskDialog(st)
     LinkDialog(st)
     DiffDialog(st)
-    st.ask?.let { a ->
+    st.ask?.takeIf { it.chatId.isEmpty() || it.chatId == st.current.id }?.let { a ->
       androidx.compose.ui.window.Dialog({ st.answer(2) }) {
         Column(Modifier.clip(rs(24)).background(p.surface).border(1.dp, p.line, rs(24)).padding(22.dp)) {
           Text("Allow ${a.conn}?", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium)

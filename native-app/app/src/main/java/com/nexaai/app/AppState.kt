@@ -23,7 +23,7 @@ class Install(val title: String) {
 /** A window the person has open: a browser, a shell, the code editor, a file, and so on. Several can be open at once. */
 class Win(val id: String, val kind: String, val title: String, val icon: String, val doc: Doc? = null)
 
-class AskReq(val conn: String, val tool: String, val args: String, val answer: CompletableDeferred<Int>)
+class AskReq(val conn: String, val tool: String, val args: String, val answer: CompletableDeferred<Int>, val chatId: String = "")
 
 class RenderReq(val script: String, val inputs: List<String>, val answer: CompletableDeferred<Int>)
 
@@ -218,6 +218,8 @@ class AppState(val store: Store, private val app: Context) {
   /** One running reply per chat, so several chats can work at the same time. */
   val runs = mutableStateMapOf<String, Run>()
   val goals = mutableStateMapOf<String, Goal>()
+  /** Paths this chat has already written, across every past turn. Used so a new creation with the same filename never silently overwrites an earlier one in the same chat. */
+  private val chatFiles = HashMap<String, MutableSet<String>>()
   companion object { const val GOAL_MAX = 6 }
   fun clearGoal(id: String) { goals.remove(id) }
   fun pickPermMode(id: String) { store.setStr("permmode", if (id == "readonly") "readonly" else ""); notice = "Mode: " + (Modes.all.firstOrNull { it.id == id }?.name ?: id) }
@@ -340,11 +342,11 @@ class AppState(val store: Store, private val app: Context) {
   private fun rememberAllowed(name: String) { localAllowed.add(name); store.allowedTools = localAllowed.toSet() }
 
   /** When a folders_* call names a folder that isn't shared yet, this is where naming it becomes the permission request: it puts up Android's own folder picker right in the chat and waits. Returns null (and rewrites args's "folder" to the name Android gave it) once access is granted, or an error message to short-circuit the call. */
-  private suspend fun ensureFolder(args: JSONObject): String? {
+  private suspend fun ensureFolder(args: JSONObject, chatId: String): String? {
     val name = args.optString("folder")
     if (name.isBlank() || Folders.alive(app, store).any { it.name.equals(name, true) }) return null
     if (nobodyHere()) return "Nobody is here. Folder access cannot be asked for in a scheduled run."
-    val granted = dialogLock.withLock { val a = FolderAsk(name); folderAsk = a; try { a.answer.await() } finally { folderAsk = null } }
+    val granted = dialogLock.withLock { val a = FolderAsk(name, chatId); folderAsk = a; try { a.answer.await() } finally { folderAsk = null } }
     return if (granted == null) "The person did not share \"$name\". Ask them to share it, or pick a folder they already shared." else { args.put("folder", granted); null }
   }
   fun openWin(w: Win) { if (wins.none { it.id == w.id }) wins.add(w) }
@@ -559,7 +561,8 @@ class AppState(val store: Store, private val app: Context) {
   }
   fun moveChat(c: Chat, project: String) { val n = c.copy(project = project); val i = chats.indexOfFirst { it.id == c.id }; if (i >= 0) chats[i] = n; if (current.id == c.id) current = n; persist() }
   val doneMark = mutableStateMapOf<String, String>()
-  fun open(c: Chat) { doneMark.remove(c.id); Work.useProject(if (projectOf(c) != null) c.project else ""); current = c; error = null; incognito = false; stash = null }
+  /** Opens a chat by its id's live copy, never whatever snapshot the caller happened to be holding — a UI row can be built from an older recomposition, and opening that stale copy would revert a chat that kept streaming in the background while the person was looking elsewhere. */
+  fun open(c: Chat) { val live = chats.firstOrNull { it.id == c.id } ?: c; doneMark.remove(live.id); Work.useProject(if (projectOf(live) != null) live.project else ""); current = live; error = null; incognito = false; stash = null }
   fun delete(c: Chat) {
     deletedIds.add(c.id); runs[c.id]?.let { it.job?.cancel(); it.busy = false; runs.remove(c.id) }
     val i = chats.indexOfFirst { it.id == c.id }
@@ -769,9 +772,9 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
 
-  private suspend fun askUser(c: Connector, tool: String, args: JSONObject): Int {
+  private suspend fun askUser(c: Connector, tool: String, args: JSONObject, chatId: String = ""): Int {
     if (nobodyHere()) return 2
-    val d = CompletableDeferred<Int>(); ask = AskReq(c.name, tool, args.toString().take(300), d)
+    val d = CompletableDeferred<Int>(); ask = AskReq(c.name, tool, args.toString().take(300), d, chatId)
     try { return d.await() } finally { ask = null }
   }
 
@@ -1215,8 +1218,8 @@ class AppState(val store: Store, private val app: Context) {
 
   /** Lists chats or sends one approved message to another chat. */
   private val screenOk = HashSet<Int>()
-  private suspend fun askAllow(q: String): Boolean {
-    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(q, listOf("Allow", "Don't allow"), false, d); try { d.await() } finally { choice = null } }
+  private suspend fun askAllow(q: String, chatId: String = ""): Boolean {
+    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(q, listOf("Allow", "Don't allow"), false, d, chatId); try { d.await() } finally { choice = null } }
     return r != null && r.startsWith("Allow")
   }
   /** One screen step. The first step of a task asks the person once. Risky presses ask again. */
@@ -1229,20 +1232,20 @@ class AppState(val store: Store, private val app: Context) {
       val apps = if (aa == null) emptyList() else (0 until aa.length()).map { aa.optString(it).trim().lowercase() }.filter { it.isNotBlank() }.take(8)
       if (task.isBlank() || apps.isEmpty()) return "Before starting, call screen again with task (what you will do, one line) and apps (the names of the apps you will use). The person approves exactly that."
       rn.activity = "Waiting for your answer"; if (!AppFlags.fg) Notify.alert(app, "Nexa needs you", "Approve screen control: " + task.take(80))
-      val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Nexa wants to control your screen.\nTask: $task\nApps: " + apps.joinToString() + "\n\nIt never uses banking, payment, password or system settings apps, and it asks before sending, paying or deleting. Keep working replaces the step limit with a time limit, and stops by itself when time ends, when it gets stuck, or when it leaves these apps. Press Stop at any time.", listOf("Allow this task", "Keep working 1 hour", "Keep working 4 hours", "Keep working 8 hours", "Don't allow"), false, d); try { d.await() } finally { choice = null } }
+      val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Nexa wants to control your screen.\nTask: $task\nApps: " + apps.joinToString() + "\n\nIt never uses banking, payment, password or system settings apps, and it asks before sending, paying or deleting. Keep working replaces the step limit with a time limit, and stops by itself when time ends, when it gets stuck, or when it leaves these apps. Press Stop at any time.", listOf("Allow this task", "Keep working 1 hour", "Keep working 4 hours", "Keep working 8 hours", "Don't allow"), false, d, rn.chatId); try { d.await() } finally { choice = null } }
       rn.activity = null
       val mins = when { r == null || r.startsWith("Don't") -> -1; r.contains("1 hour") -> 60; r.contains("4 hours") -> 240; r.contains("8 hours") -> 480; else -> 0 }
       if (mins < 0) return "The person did not allow screen control."
       Screen.begin(key, mins, apps, task); screenOk.add(key)
     }
-    return Screen.run(a, { q -> screenAsk(key, q) }, key)
+    return Screen.run(a, { q -> screenAsk(key, q, rn.chatId) }, key)
   }
   /** A risky press. Normally asks and waits. In keep working mode it also sends a "needs you" alert and waits at most 10 minutes; no answer means skip. */
-  private suspend fun screenAsk(key: Int, q: String): Boolean {
+  private suspend fun screenAsk(key: Int, q: String, chatId: String = ""): Boolean {
     if (nobodyHere()) { Screen.noteSkip(key); return false }
-    if (!Screen.keeping(key)) return askAllow(q)
+    if (!Screen.keeping(key)) return askAllow(q, chatId)
     if (!AppFlags.fg) Notify.alert(app, "Nexa needs you", q.take(120))
-    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(q, listOf("Allow", "Don't allow"), false, d); try { kotlinx.coroutines.withTimeoutOrNull(10 * 60_000L) { d.await() } } finally { choice = null } }
+    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(q, listOf("Allow", "Don't allow"), false, d, chatId); try { kotlinx.coroutines.withTimeoutOrNull(10 * 60_000L) { d.await() } } finally { choice = null } }
     if (r == null) { Screen.noteSkip(key); return false }
     return r.startsWith("Allow")
   }
@@ -1269,7 +1272,7 @@ class AppState(val store: Store, private val app: Context) {
       "new_project" -> "Nexa wants to make the project \"" + a.optString("name").take(60) + "\"."
       else -> return "Unknown action."
     }
-    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(q, listOf("Allow", "Don't allow"), false, d); try { d.await() } finally { choice = null } }
+    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(q, listOf("Allow", "Don't allow"), false, d, rn.chatId); try { d.await() } finally { choice = null } }
     if (r == null || !r.startsWith("Allow")) return "The person did not allow this."
     return when (act) {
       "set" -> AppControl.apply(this, a.optString("key"), a.optString("value"))
@@ -1485,7 +1488,7 @@ class AppState(val store: Store, private val app: Context) {
         var round = 0; var emptyTries = 0
         val seeQueue = mutableListOf<String>()
         val readCache = HashMap<String, String>(); var dupReads = 0; var finished = false; val touched = LinkedHashSet<String>(); var nudged = false; var pageDirty = false; var verifyNudges = 0; var fixRounds = 0
-        while (round++ < 16 || Screen.keeping(System.identityHashCode(rn))) {
+        while (round++ < 30 || Screen.keeping(System.identityHashCode(rn))) {
           if (Screen.keeping(System.identityHashCode(rn)) && msgs.length() > 70) trimLong(msgs, System.identityHashCode(rn))
           drainSteer(rn, msgs, sb)
           rn.activity = "Thinking"
@@ -1514,21 +1517,23 @@ class AppState(val store: Store, private val app: Context) {
           if (calls.isEmpty()) {
             rn.trace.removeAt(ri); syncTrace(rn)
             if (rt.isBlank() && rn.steer.isEmpty() && sb.isBlank()) { if (emptyTries++ < 2) { round--; kotlinx.coroutines.delay(800L * emptyTries); continue } else throw java.io.IOException("The model sent back an empty reply three times in a row.") }
-            if (rn.steer.isNotEmpty() && round < 16) { msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString())); if (sb.isNotEmpty()) sb.append("\n\n"); continue }
+            if (rn.steer.isNotEmpty() && round < 30) { msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString())); if (sb.isNotEmpty()) sb.append("\n\n"); continue }
             if (!nudged && touched.isEmpty() && Regex("(?i)\\b(created|saved|generated|built|finished|made|wrote|written)\\b.{0,50}\\b(file|image|png|jpg|svg|document|presentation|spreadsheet|zip|page|app)\\b").containsMatchIn(rt)) {
               nudged = true; sb.setLength(sbLen)
               msgs.put(JSONObject().put("role", "assistant").put("content", rt.toString()))
               msgs.put(JSONObject().put("role", "user").put("content", "System check: no tool has written or changed a file in this turn, so nothing you described exists yet. Do the real work now with the tools, check the file exists, then answer. If nothing needed a file, say that plainly instead."))
               continue
             }
-            // Quality gate for every model: a page that was written must be checked with preview_page, and the answer must carry a rating with reasons.
+            // Quality gate for every model: a page that was written must be checked with preview_page; any other creation (3D, image, design) must get a real self-rating; both keep going until the rating is 9 or better.
             val hasPage = touched.any { it.endsWith(".html", true) || it.endsWith(".htm", true) }
-            if (hasPage && verifyNudges < 4 && round < 15) {
+            val creativeExts = setOf(".obj", ".glb", ".gltf", ".stl", ".fbx", ".blend", ".png", ".jpg", ".jpeg", ".svg", ".gif", ".mp4", ".mov")
+            val hasCreative = !hasPage && touched.any { p -> creativeExts.any { p.endsWith(it, true) } }
+            if ((hasPage || hasCreative) && verifyNudges < 6 && round < 26) {
               val rating = Regex("(?i)\\b(\\d{1,2}(?:\\.\\d)?)\\s*/\\s*10\\b").findAll(rt).lastOrNull()?.groupValues?.get(1)?.toDoubleOrNull()
               val ask = when {
-                pageDirty -> "System check: you changed a web page after your last check, or never checked it. Call preview_page on it now, read the report, and compare it with what was asked and what you said you would build. Do not claim anything the report does not show."
-                rating == null -> "System check: before you answer, rate your work. Write one line 'Rating: X/10', then the reasons for that score, then what the person asked for and what you promised versus what the report shows. If anything is missing or broken, fix it with tools first and run preview_page again."
-                rating < 8.0 && fixRounds < 2 -> { fixRounds++; "System check: you rated your work $rating/10. That is not good enough. Fix every gap you listed with tools now, run preview_page again, then give a new rating with reasons." }
+                hasPage && pageDirty -> "System check: you changed a web page after your last check, or never checked it. Call preview_page on it now, read the report, and compare it with what was asked and what you said you would build. Do not claim anything the report does not show."
+                rating == null -> if (hasPage) "System check: before you answer, rate your work. Write one line 'Rating: X/10', then the reasons for that score, then what the person asked for and what you promised versus what the report shows. If anything is missing or broken, fix it with tools first and run preview_page again." else "System check: before you answer, check this creation closely: every side or angle a 3D model has, every state a design or image has, not just the default view. Then write one line 'Rating: X/10', the reasons, and what the person asked for versus what you actually built. If anything is missing, wrong-shaped, misaligned or broken from any angle, fix it with tools first and check again."
+                rating < 9.0 && fixRounds < 4 -> { fixRounds++; "System check: you rated your work $rating/10. That is not good enough; the bar is 9 or better. Fix every gap you listed with tools now" + (if (hasPage) ", run preview_page again" else ", check every angle again") + ", then give a new rating with reasons." }
                 else -> null
               }
               if (ask != null) {
@@ -1561,12 +1566,12 @@ class AppState(val store: Store, private val app: Context) {
                   if (nobodyHere()) "Nobody is here to answer. Choose sensible defaults and say which." else if (qs != null && qs.length() > 0) {
                     val items = (0 until qs.length()).map { i -> val o = qs.getJSONObject(i); val oa = o.optJSONArray("options"); AskItem(o.optString("q"), if (oa == null) emptyList() else (0 until oa.length()).map { oa.optString(it) }.filter { it.isNotBlank() }.take(6), o.optBoolean("multiple")) }.take(4)
                     rn.activity = "Waiting for your answer"; if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa has a few questions", items.first().q)
-                    val r = dialogLock.withLock { val d = CompletableDeferred<List<String?>>(); askMany = AskManyReq(items, d); try { d.await() } finally { askMany = null } }
+                    val r = dialogLock.withLock { val d = CompletableDeferred<List<String?>>(); askMany = AskManyReq(items, d, rn.chatId); try { d.await() } finally { askMany = null } }
                     "The user answered, in order:\n" + items.zip(r).joinToString("\n") { (it, a) -> "- ${it.q} -> " + (a ?: "(skipped, choose a sensible default)") }
                   } else {
                   val oa = args.optJSONArray("options"); val opts = if (oa == null) emptyList() else (0 until oa.length()).map { oa.optString(it) }.filter { it.isNotBlank() }.take(6)
                   rn.activity = "Waiting for your answer"; if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa has a question", args.optString("question"))
-                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(args.optString("question"), opts, args.optBoolean("multiple"), d); try { d.await() } finally { choice = null } }
+                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(args.optString("question"), opts, args.optBoolean("multiple"), d, rn.chatId); try { d.await() } finally { choice = null } }
                   if (r == null) "The user skipped the question. Choose a sensible default and say which." else "The user answered: $r" }
                 }
                 "use_skill" -> { val n = args.optString("name"); val sk = skills.firstOrNull { it.on && (it.id == slug(n) || it.name.equals(n, true)) }; if (sk == null) "No installed skill called $n. Installed: " + skills.filter { it.on }.joinToString { it.id } else "Follow this skill:\n" + sk.body.take(8000) }
@@ -1586,7 +1591,7 @@ class AppState(val store: Store, private val app: Context) {
                 "exit_plan_mode" -> {
                   val plan = args.optString("plan").take(2500); if (nobodyHere()) "Not approved: nobody is here to approve. Make no changes." else { rn.activity = "Waiting for your approval"
                   if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa has a plan", plan.take(120))
-                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Plan:\n$plan", listOf("Approve the plan", "Change the plan"), false, d); try { d.await() } finally { choice = null } }
+                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Plan:\n$plan", listOf("Approve the plan", "Change the plan"), false, d, rn.chatId); try { d.await() } finally { choice = null } }
                   if (r != null && r.startsWith("Approve")) { rn.planOk = true; "Approved. Carry out the plan now." } else "Not approved" + (if (r != null) ": $r" else "") + ". Ask what to change, then call exit_plan_mode again." }
                 }
                 "run_team" -> runTeam(args)
@@ -1622,12 +1627,12 @@ class AppState(val store: Store, private val app: Context) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val desc = Folders.describe(call.name, args)
               rn.activity = desc; val ti = rn.trace.size; rn.trace.add(Step("tool", desc, "", "run")); syncTrace(rn)
-              val notShared = ensureFolder(args)
+              val notShared = ensureFolder(args, rn.chatId)
               result = if (nobodyHere()) "Nobody is here. Folder tools are off while nobody can approve." else if (notShared != null) notShared else if (Modes.readOnly(store) && call.name == "folders_write") "Read only mode is on. Nothing was changed." else try { when (call.name) {
                 "folders_list" -> withContext(Dispatchers.IO) { Folders.list(app, store, args) }
                 "folders_read" -> withContext(Dispatchers.IO) { Folders.read(app, store, args) }
                 else -> {
-                  val w = withContext(Dispatchers.IO) { Folders.prepare(app, store, args) }
+                  val w = withContext(Dispatchers.IO) { Folders.prepare(app, store, args, rn.chatId) }
                   if (w.error != null || w.req == null) w.error ?: "Nothing to write." else {
                     if (!AppFlags.fg && flag("notifyAsk", true)) Notify.done(app, "Nexa wants to change a file", w.rel.takeLast(80))
                     rn.activity = "Waiting for your approval"
@@ -1648,7 +1653,7 @@ class AppState(val store: Store, private val app: Context) {
                 val t = Sched.make(args.optString("name"), args.optString("prompt"), kind, args.optInt("hour", 8), args.optInt("minute", 0), args.optInt("every_hours", 6), dow = dow)
                 if (kind == "weekly" && dow == 0) "Give a day_of_week for a weekly task." else {
                   rn.activity = "Waiting for your approval"
-                  val okd = dialogLock.withLock { val a = SchedAsk(t); schedAsk = a; try { a.answer.await() } finally { schedAsk = null } }
+                  val okd = dialogLock.withLock { val a = SchedAsk(t, rn.chatId); schedAsk = a; try { a.answer.await() } finally { schedAsk = null } }
                   if (okd) "Scheduled: \"${t.name}\" - ${Sched.summary(t)}." else "The person did not allow this scheduled task."
                 }
               }
@@ -1659,7 +1664,7 @@ class AppState(val store: Store, private val app: Context) {
               var noticeNo = false
               if (call.name in setOf("browser", "web_fetch", "web_search") && !flag("ack_web", false)) {
                 if (nobodyHere()) noticeNo = true else {
-                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Before Nexa browses: the text of web pages it opens goes to the AI provider you chose, so it can answer. Pages behind a login, a CAPTCHA or a paywall are never opened. Continue?", listOf("Continue", "Not now"), false, d); try { d.await() } finally { choice = null } }
+                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Before Nexa browses: the text of web pages it opens goes to the AI provider you chose, so it can answer. Pages behind a login, a CAPTCHA or a paywall are never opened. Continue?", listOf("Continue", "Not now"), false, d, rn.chatId); try { d.await() } finally { choice = null } }
                   if (r != null && r.startsWith("Continue")) setFlag("ack_web", true) else noticeNo = true
                 }
               }
@@ -1668,7 +1673,7 @@ class AppState(val store: Store, private val app: Context) {
                 val risky = (act == "type" && args.optBoolean("submit")) || (act == "click" && Regex("(?i)(submit|pay|buy|purchase|order|checkout|place|confirm|send|delete|remove|sign ?up|register|subscribe|agree|accept|donate)").containsMatchIn(what))
                 if (risky) {
                   if (nobodyHere()) noticeNo = true else {
-                    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Nexa wants to " + (if (act == "type") "type into a field and submit a form" else "click \"" + args.optString("text").take(40).ifBlank { args.optString("selector").take(40) } + "\"") + " on a web page. This may send information or confirm something. Allow it?", listOf("Allow", "Do not allow"), false, d); try { d.await() } finally { choice = null } }
+                    val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Nexa wants to " + (if (act == "type") "type into a field and submit a form" else "click \"" + args.optString("text").take(40).ifBlank { args.optString("selector").take(40) } + "\"") + " on a web page. This may send information or confirm something. Allow it?", listOf("Allow", "Do not allow"), false, d, rn.chatId); try { d.await() } finally { choice = null } }
                     if (r == null || !r.startsWith("Allow")) noticeNo = true
                   }
                 }
@@ -1679,11 +1684,26 @@ class AppState(val store: Store, private val app: Context) {
               val rule = Rules.decide(store.str("rules") + "\n" + Mods.rules(), call.name, args)
               if (rule?.first == "allow" && Work.needsApproval(call.name) && call.name != "publish_site" && !gitRisk) ok = true
               if (rule?.first == "ask") ok = false
-              if (!ok && !nobodyHere()) dialogLock.withLock { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; rememberAllowed(call.name) } } } finally { ask = null } }
+              if (!ok && !nobodyHere()) dialogLock.withLock { val d = CompletableDeferred<Int>(); ask = AskReq("Workspace", Work.describe(call.name, args), args.toString().take(300), d, rn.chatId); try { when (d.await()) { 0 -> ok = true; 1 -> { ok = true; rememberAllowed(call.name) } } } finally { ask = null } }
               if (!ok || noticeNo) result = "The user did not allow this action."
               else { rn.activity = Work.describe(call.name, args); val ti = rn.trace.size; rn.trace.add(Step(kindOf(call.name), Work.describe(call.name, args), "", "run")); syncTrace(rn); val before = if (call.name == "shell_run") withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.snapshot() } } else null; val rk = call.name + args.toString(); val ro = call.name in readOnlyTools
               val blocked = if (Modes.readOnly(store) && (call.name in Work.writers || call.name == "shell_run" || call.name == "git_write" || call.name == "publish_site")) "Rule: Read only mode is on, so nothing can be changed. Tell the person." else if (rule?.first == "deny") "Rule: blocked by your rule \"${rule.second}\". Do not try another way around it. Tell the person." else if (!rn.planOk && (call.name in Work.writers || call.name == "shell_run" || call.name == "publish_site")) "Plan first is always on. Do not change anything yet. Read what you need, write the plan, call exit_plan_mode with it and wait for approval." else if (call.name in Work.writers && pidOf(rn).isNotEmpty()) Claims.take(pidOf(rn), rn.chatId, chatTitle(rn), Work.outPath(args)) else null
               if (blocked == null) { val hb = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Hooks.run(store.str("hooks"), "before", call.name, Work.root) } }; if (hb.second) hookStop = "A before-hook failed, so the action did not run:\n" + hb.first }
+              // A brand new creation must never silently clobber an earlier file this same chat already made under that exact name; give it its own name instead.
+              if (blocked == null && hookStop == null && call.name == "files_write" && !args.optBoolean("append")) {
+                val origPath = args.optString("path")
+                if (origPath.isNotBlank() && origPath !in touched && chatFiles[rn.chatId]?.contains(origPath) == true) {
+                  withContext(Dispatchers.IO) { synchronized(Work) {
+                    Work.useProject(pidOf(rn))
+                    if (Work.resolve(origPath)?.isFile == true) {
+                      val dot = origPath.lastIndexOf('.'); val base = if (dot > 0) origPath.substring(0, dot) else origPath; val ext = if (dot > 0) origPath.substring(dot) else ""
+                      var n = 2; var np = "$base-$n$ext"
+                      while (Work.resolve(np)?.isFile == true) { n++; np = "$base-$n$ext" }
+                      args.put("path", np)
+                    }
+                  } }
+                }
+              }
               if (blocked == null && hookStop == null && call.name in Work.writers) withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.resolve(Work.outPath(args))?.let { Checkpoint.save(app, rn.chatId, it) } } }
               result = if (hookStop != null) hookStop else if (blocked != null) (if (blocked.startsWith("Plan mode") || blocked.startsWith("Rule:")) blocked else "Blocked: another chat claimed ${Work.outPath(args)} ($blocked). Do not edit it. Post on the project board or pick another file.") else if (ro && readCache.containsKey(rk)) { dupReads++; "You already ran this exact call in this task and nothing has changed since. Use the earlier result above. Edit with files_edit if needed, then check once. Do not read it again." } else withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Work.call(call.name, args) } }
               if (blocked == null && hookStop == null && !result.startsWith("Failed") && !result.startsWith("The user did not")) { val ha = withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pidOf(rn)); Hooks.run(store.str("hooks"), "after", call.name, Work.root) } }; if (ha.first.isNotBlank()) result += "\n\nHook output:\n" + ha.first }
@@ -1695,7 +1715,7 @@ class AppState(val store: Store, private val app: Context) {
               val c = conn(c0.id) ?: c0
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               var ok = (c.permFor(tl.name) == "always" || !askOn) && !Modes.readOnly(store)
-              if (!ok && !Modes.readOnly(store)) when (dialogLock.withLock { askUser(c, tl.name, args) }) { 0 -> ok = true; 1 -> { ok = true; setToolPerm(c, tl.name, "always") } }
+              if (!ok && !Modes.readOnly(store)) when (dialogLock.withLock { askUser(c, tl.name, args, rn.chatId) }) { 0 -> ok = true; 1 -> { ok = true; setToolPerm(c, tl.name, "always") } }
               if (!ok) result = "The user did not allow this action."
               else {
                 rn.activity = "Using ${c.name}: ${tl.name}"; val ti2 = rn.trace.size; rn.trace.add(Step("tool", "${c.name} · ${tl.name}", "", "run")); syncTrace(rn)
@@ -1738,6 +1758,7 @@ class AppState(val store: Store, private val app: Context) {
         if (sb.isBlank()) sb.append("Nexa couldn't reply.\n\nWhy: ").append(why)
         else sb.append("\n\n> Stopped early. Why: ").append(why)
       } finally {
+        if (touched.isNotEmpty()) chatFiles.getOrPut(rn.chatId) { mutableSetOf() }.addAll(touched)
         if (error == null && !stoppedByUser && sb.isBlank() && rn.trace.isNotEmpty()) sb.append("Nexa finished the steps but the model sent no written answer. Tap retry below to ask again.")
         if (sb.isEmpty() && rn.trace.isEmpty()) { val g = gen(rn); putGen(g.copy(msgs = g.msgs.dropLast(1))) } else { rn.trace.replaceAll { if (it.state == "run") it.copy(state = "ok") else it }; rn.took = System.currentTimeMillis() - rn.t0; setLast(rn, sb.toString()) }
         if (error == null && current.id != rn.chatId) doneMark[rn.chatId] = if (sb.contains("[[file:")) "file" else "reply"

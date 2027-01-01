@@ -190,11 +190,12 @@ object Sched {
 }
 
 /** One schedule_task tool call waiting for the person's Allow or Don't allow, asked right in the chat. */
-class SchedAsk(val task: SchedTask) { val answer = CompletableDeferred<Boolean>() }
+class SchedAsk(val task: SchedTask, val chatId: String = "") { val answer = CompletableDeferred<Boolean>() }
 
 @Composable
 fun SchedAskDialog(st: AppState) {
   val a = st.schedAsk ?: return
+  if (a.chatId.isNotEmpty() && a.chatId != st.current.id) return
   val t = a.task
   val p = LocalPal.current
   val ctx = androidx.compose.ui.platform.LocalContext.current
