@@ -569,6 +569,15 @@ class AppState(val store: Store, private val app: Context) {
     chats.removeAll { it.id == c.id }; persist()
     if (current.id == c.id) current = Chat()
     toastUndo("Chat deleted") { deletedIds.remove(c.id); chats.add(i.coerceIn(0, chats.size), c); persist() }
+    // Only really erase the files this chat created once the undo window has actually passed - press Undo within it and nothing on disk was ever touched.
+    val pid = if (projectOf(c) != null) c.project else ""
+    val paths = chatFiles[c.id]?.toList().orEmpty()
+    if (paths.isNotEmpty()) scope.launch {
+      kotlinx.coroutines.delay(6200)
+      if (c.id !in deletedIds) return@launch
+      withContext(Dispatchers.IO) { synchronized(Work) { Work.useProject(pid); paths.forEach { p -> try { Work.resolve(p)?.takeIf { it.isFile }?.delete() } catch (_: Exception) { } } } }
+      chatFiles.remove(c.id)
+    }
   }
   fun wipe() {
     try { android.webkit.CookieManager.getInstance().removeAllCookies(null); android.webkit.CookieManager.getInstance().flush(); android.webkit.WebStorage.getInstance().deleteAllData() } catch (e: Exception) { }
@@ -631,7 +640,11 @@ class AppState(val store: Store, private val app: Context) {
   /** Removes one message from the chat it's in, wherever that chat currently is (whether or not it's the one open). */
   fun deleteMsg(m: Msg) {
     val c = chats.firstOrNull { it.msgs.any { x -> x === m } } ?: (if (current.msgs.any { x -> x === m }) current else return)
+    // Deleting the message that's still streaming or retrying must stop that work outright - otherwise it keeps running (and can keep writing a summary or a reply) against a message that's already gone, including while there's no real internet and it's just sitting there retrying.
+    if (m.role == "assistant" && m === c.msgs.lastOrNull()) runs[c.id]?.let { it.job?.cancel(); it.busy = false }
     val l = c.msgs.filter { it !== m }
+    // Deleting the last message left in a chat is the same as deleting the whole chat - files it created included - not leaving an empty, orphaned chat behind.
+    if (l.isEmpty()) { delete(c); return }
     val n = c.copy(msgs = l)
     upsert(n); if (current.id == n.id) current = n
   }
@@ -1676,10 +1689,13 @@ class AppState(val store: Store, private val app: Context) {
             else if (call.name in Work.toolNames) {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               var noticeNo = false
-              if (call.name in setOf("browser", "web_fetch", "web_search") && !flag("ack_web", false)) {
+              // web_fetch asks every single time (opening one specific page is the action the person wants a say in each time); browser/web_search keep the one-time acknowledgement so ordinary searching stays low-friction.
+              val askEveryFetch = call.name == "web_fetch"
+              if ((askEveryFetch || (call.name in setOf("browser", "web_search") && !flag("ack_web", false)))) {
                 if (nobodyHere()) noticeNo = true else {
-                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq("Before Nexa browses: the text of web pages it opens goes to the AI provider you chose, so it can answer. Pages behind a login, a CAPTCHA or a paywall are never opened. Continue?", listOf("Continue", "Not now"), false, d, rn.chatId); try { d.await() } finally { choice = null } }
-                  if (r != null && r.startsWith("Continue")) setFlag("ack_web", true) else noticeNo = true
+                  val msg = if (askEveryFetch) "Nexa wants to open this page: " + args.optString("url").take(90) + ". Its text goes to the AI provider you chose, so it can answer. A page behind a login, a CAPTCHA or a paywall is never opened. Continue?" else "Before Nexa browses: the text of web pages it opens goes to the AI provider you chose, so it can answer. Pages behind a login, a CAPTCHA or a paywall are never opened. Continue?"
+                  val r = dialogLock.withLock { val d = CompletableDeferred<String?>(); choice = ChoiceReq(msg, listOf("Continue", "Not now"), false, d, rn.chatId); try { d.await() } finally { choice = null } }
+                  if (r != null && r.startsWith("Continue")) { if (!askEveryFetch) setFlag("ack_web", true) } else noticeNo = true
                 }
               }
               if (!noticeNo && call.name == "browser") {

@@ -510,7 +510,7 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
     } else {
       Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { fmOut.clearFocus() } }) {
         LazyColumn(Modifier.fillMaxSize().fadeEdges(20.dp), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp + with(androidx.compose.ui.platform.LocalDensity.current) { composerH.toDp() }), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-          items(c.msgs.size) { i -> Appear(i >= c.msgs.size - 2, c.msgs[i].role == "user") { Bubble(c.msgs[i], st.busyHere && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && c.msgs[i].role == "assistant") { st.regenerate() } } }
+          itemsIndexed(c.msgs, key = { _, it -> it.id }) { i, msg -> Appear(i >= c.msgs.size - 2, msg.role == "user", Modifier.animateItem(fadeOutSpec = tween(220, easing = NxEase))) { Bubble(msg, st.busyHere && i == c.msgs.lastIndex, !st.busy && i == c.msgs.lastIndex && msg.role == "assistant") { st.regenerate() } } }
         }
         Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.bg, androidx.compose.ui.graphics.Color.Transparent))))
       }
@@ -585,12 +585,6 @@ fun ChatScreen(st: AppState, openDrawer: () -> Unit, openTools: () -> Unit, tool
               Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
               Box(Modifier.align(Alignment.TopEnd).padding(Sp.xs).size(24.dp).clip(rs(24)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).pressable { st.pending.remove(f) }, contentAlignment = Alignment.Center) { Lucide("x", androidx.compose.ui.graphics.Color.White, 14.dp) }
             } else Row(Modifier.clip(rs(40)).background(p.surface).border(1.dp, p.line, rs(40)).pressable { st.pending.remove(f) }.padding(start = Sp.m, end = Sp.s, top = Sp.s, bottom = Sp.s), verticalAlignment = Alignment.CenterVertically) { Text(f.name.take(22), color = p.text, fontSize = 13.sp, maxLines = 1); Spacer(Modifier.width(Sp.xs)); Lucide("x", p.muted, 14.dp) }
-          }
-        }
-        if (text.isEmpty() && c.msgs.isEmpty() && st.pending.isEmpty()) {
-          val sugg = listOf("Write something for me", "Fix a bug in my code", "Plan out a project", "Explain something simply")
-          androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(bottom = Sp.s), horizontalArrangement = Arrangement.spacedBy(Sp.s), contentPadding = PaddingValues(horizontal = startPad.coerceAtLeast(0.dp))) {
-            items(sugg) { s -> Text(s, color = p.text, fontSize = 14.sp, modifier = Modifier.clip(rs(40)).background(p.card).border(1.dp, p.line, rs(40)).pressable { text = s; quickFocus.requestFocus() }.padding(horizontal = Sp.m, vertical = Sp.s)) }
           }
         }
         Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = startPad.coerceAtLeast(0.dp), end = endPad.coerceAtLeast(0.dp), top = topPad.coerceAtLeast(0.dp), bottom = 12.dp)
@@ -748,7 +742,6 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
       }
       Box(Modifier.size(40.dp).clip(rs(40)).pressable { mailFeedback(true) }, contentAlignment = Alignment.Center) { Lucide("thumbs-up", if (rated == 1) p.accent else p.muted, 19.dp) }
       Box(Modifier.size(40.dp).clip(rs(40)).pressable { mailFeedback(false) }, contentAlignment = Alignment.Center) { Lucide("thumbs-down", if (rated == -1) p.accent else p.muted, 19.dp) }
-      Box(Modifier.size(40.dp).clip(rs(40)).pressable { try { ctxA.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:63gamerxd@gmail.com")).putExtra(android.content.Intent.EXTRA_SUBJECT, "Nexa report: harmful or inappropriate reply").putExtra(android.content.Intent.EXTRA_TEXT, "Why I am reporting this reply:\n\n\n---- Reply ----\n" + plain.take(3000))) } catch (e: Exception) { Holder.s?.notice = "No email app found. Write to 63gamerxd@gmail.com" } }, contentAlignment = Alignment.Center) { Lucide("flag", p.muted, 19.dp) }
       Box(Modifier.size(40.dp).clip(rs(40)).pressable { Holder.s?.deleteMsg(m) }, contentAlignment = Alignment.Center) { Lucide("trash", p.muted, 19.dp) }
       if (canRetry) Box(Modifier.size(40.dp).clip(rs(40)).pressable(onRetry), contentAlignment = Alignment.Center) { Lucide("refresh-cw", p.muted, 19.dp) }
     }
@@ -1142,11 +1135,11 @@ fun DrawerRow(icon: String, label: String, onClick: () -> Unit) {
 
 /** Plays a short fade and rise the first time a message shows. */
 @Composable
-fun Appear(animate: Boolean, user: Boolean = false, content: @Composable () -> Unit) {
+fun Appear(animate: Boolean, user: Boolean = false, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
   val a = remember { Animatable(if (animate) 0f else 1f) }
   val d = androidx.compose.ui.platform.LocalDensity.current.density
   LaunchedEffect(Unit) { if (animate) a.animateTo(1f, tween(620, easing = NxEase)) }
-  Box(Modifier.graphicsLayer {
+  Box(modifier.graphicsLayer {
     val v = a.value; alpha = v.coerceIn(0f, 1f); translationY = (1f - v) * 36f * d
   }) { content() }
 }

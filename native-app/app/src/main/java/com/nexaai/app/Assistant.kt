@@ -83,7 +83,7 @@ class NexaAssistService : VoiceInteractionService() {
       ui.postDelayed({ wakeSync() }, 20000)
       return true
     }
-    val s = Ears.Session(this, true, { p -> ui.post { hit(p) } }, { f -> ui.post { hit(f) } }, { }, { _ -> ui.post { if (active) { reco = null; ui.postDelayed({ listen() }, 1500) } } })
+    val s = Ears.Session(this, true, { p -> ui.post { hit(p) } }, { f -> ui.post { hit(f) } }, { }, { _ -> ui.post { if (active) { reco = null; ui.postDelayed({ listen() }, 1500) } } }, isWakeWord = true)
     reco = s; s.start()
   }
 

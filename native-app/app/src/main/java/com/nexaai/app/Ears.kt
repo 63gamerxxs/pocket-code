@@ -45,6 +45,11 @@ import java.io.File
  * The downloaded archive is treated as untrusted: it is unpacked into Nexa's private folder with path checks and size limits.
  */
 object Ears {
+  /** Every Session that isn't the always-on wake-word listener, so the mic can be force-stopped the instant the app leaves the foreground, never relying only on a composable's own disposal. */
+  private val live = java.util.concurrent.CopyOnWriteArrayList<Session>()
+  /** Cancels every tracked non-wake-word mic session right now. Call this from the app's onStop so voice calls and dictation never keep recording once the app is backgrounded or closed. */
+  fun killAll() { live.toList().forEach { it.cancel() } }
+
   class Pack(val file: String, val label: String, val mb: Int)
   private val packs = mapOf(
     "en" to Pack("vosk-model-small-en-us-0.15", "English", 40), "es" to Pack("vosk-model-small-es-0.42", "Spanish", 39),
@@ -203,15 +208,15 @@ object Ears {
    * Callbacks come on the main thread. [onEnd] gets null when it ended normally, or a message.
    */
   class Session(private val ctx: Context, private val continuous: Boolean, private val onPartial: (String) -> Unit, private val onFinal: (String) -> Unit,
-                private val onLevel: (Float) -> Unit, private val onEnd: (String?) -> Unit) {
+                private val onLevel: (Float) -> Unit, private val onEnd: (String?) -> Unit, private val isWakeWord: Boolean = false) {
     @Volatile private var run = true
     @Volatile private var finishNow = false
     private val ui = Handler(Looper.getMainLooper())
-    fun start() { Thread { loop() }.also { it.isDaemon = true; it.name = "nexa-ears"; it.start() } }
+    fun start() { if (!isWakeWord) live.add(this); Thread { loop() }.also { it.isDaemon = true; it.name = "nexa-ears"; it.start() } }
     /** Stops and keeps what was heard so far. */
     fun finish() { finishNow = true }
-    /** Stops and drops everything. */
-    fun cancel() { run = false }
+    /** Stops and drops everything. The wake-word listener is exempt from the foreground kill-switch by design (that's the whole point of Hey Nexa): it only ever runs when the user explicitly turned it on and picked Nexa as their phone's assistant. */
+    fun cancel() { run = false; live.remove(this) }
 
     private fun text(j: String, key: String) = try { JSONObject(j).optString(key) } catch (e: Exception) { "" }
     private fun loop() {
@@ -253,6 +258,7 @@ object Ears {
       } finally {
         try { ar?.stop() } catch (e: Exception) { }; try { ar?.release() } catch (e: Exception) { }; try { rec?.close() } catch (e: Throwable) { }
       }
+      live.remove(this)
       if (run || end != null) ui.post { onEnd(end) } else ui.post { onEnd(null) }
     }
   }

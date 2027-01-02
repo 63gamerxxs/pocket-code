@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
       if (bad != null) Sched.shutOff(applicationContext, s, bad) else Sched.arm(applicationContext, s)
     } catch (_: Exception) {}
   }
-  override fun onStop() { super.onStop(); AppFlags.fg = false }
+  override fun onStop() { super.onStop(); AppFlags.fg = false; Ears.killAll() }
 
   override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
