@@ -703,7 +703,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
         atts.forEach { (n, t) -> AttachmentCard(n, t) }
       }
       var umenu by remember { mutableStateOf(false) }
-      if (body.isNotEmpty()) Box { Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.card).border(1.dp, p.line, shape).pressableLong({ umenu = true }) { }.padding(horizontal = Sp.l, vertical = Sp.m)) {
+      if (body.isNotEmpty()) Box { Column(Modifier.widthIn(max = 320.dp).clip(shape).background(p.card).border(1.dp, p.line, shape).animateContentSize(tween(280, easing = NxEase)).pressableLong({ umenu = true }) { }.padding(horizontal = Sp.l, vertical = Sp.m)) {
         Text(remember(body) { CmdHi.annotate(body, Tone.sky) }, color = p.text, fontSize = 16.sp, lineHeight = 24.sp, maxLines = if (exp || !long) Int.MAX_VALUE else 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (long) Text(if (exp) "Show less" else "Show more", color = p.muted, fontSize = 14.sp, modifier = Modifier.pressable { exp = !exp }.padding(top = Sp.s))
       }
@@ -712,6 +712,7 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
           MenuRow("refresh-cw", "Resend", false) { umenu = false; Holder.s?.let { if (!it.busy) it.resend(m, body) } }
           MenuRow("copy", "Copy", false) { umenu = false; clip.setText(androidx.compose.ui.text.AnnotatedString(body)) }
           MenuRow("share", "Share", false) { umenu = false; Downloads.shareText(ctxI, "Nexa message", body) }
+          MenuRow("trash", "Delete", true) { umenu = false; Holder.s?.deleteMsg(m) }
         }
       }
     }
@@ -736,7 +737,19 @@ fun Bubble(m: Msg, live: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
       val isPlaying = Speaker.nowPlaying == speakKey
       Box(Modifier.size(40.dp).clip(rs(40)).pressable { if (isPlaying) Speaker.stop() else Speaker.say(ctxA, plain, speakKey) }, contentAlignment = Alignment.Center) { Lucide(if (isPlaying) "square" else "play", if (isPlaying) p.text else p.muted, 19.dp) }
       Box(Modifier.size(40.dp).clip(rs(40)).pressable { Downloads.shareText(ctxA, "Nexa reply", plain) }, contentAlignment = Alignment.Center) { Lucide("share", p.muted, 19.dp) }
+      var rated by remember(m.at) { mutableStateOf(0) } // 0 none, 1 up, -1 down
+      fun mailFeedback(good: Boolean) {
+        try {
+          ctxA.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:63gamerxd@gmail.com"))
+            .putExtra(android.content.Intent.EXTRA_SUBJECT, "Nexa feedback: " + (if (good) "thumbs up" else "thumbs down"))
+            .putExtra(android.content.Intent.EXTRA_TEXT, (if (good) "What I liked about this reply:\n\n" else "What was wrong with this reply:\n\n") + "\n\n---- Reply ----\n" + plain.take(3000)))
+          rated = if (good) 1 else -1
+        } catch (e: Exception) { Holder.s?.notice = "No email app found. Write to 63gamerxd@gmail.com" }
+      }
+      Box(Modifier.size(40.dp).clip(rs(40)).pressable { mailFeedback(true) }, contentAlignment = Alignment.Center) { Lucide("thumbs-up", if (rated == 1) p.accent else p.muted, 19.dp) }
+      Box(Modifier.size(40.dp).clip(rs(40)).pressable { mailFeedback(false) }, contentAlignment = Alignment.Center) { Lucide("thumbs-down", if (rated == -1) p.accent else p.muted, 19.dp) }
       Box(Modifier.size(40.dp).clip(rs(40)).pressable { try { ctxA.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:63gamerxd@gmail.com")).putExtra(android.content.Intent.EXTRA_SUBJECT, "Nexa report: harmful or inappropriate reply").putExtra(android.content.Intent.EXTRA_TEXT, "Why I am reporting this reply:\n\n\n---- Reply ----\n" + plain.take(3000))) } catch (e: Exception) { Holder.s?.notice = "No email app found. Write to 63gamerxd@gmail.com" } }, contentAlignment = Alignment.Center) { Lucide("flag", p.muted, 19.dp) }
+      Box(Modifier.size(40.dp).clip(rs(40)).pressable { Holder.s?.deleteMsg(m) }, contentAlignment = Alignment.Center) { Lucide("trash", p.muted, 19.dp) }
       if (canRetry) Box(Modifier.size(40.dp).clip(rs(40)).pressable(onRetry), contentAlignment = Alignment.Center) { Lucide("refresh-cw", p.muted, 19.dp) }
     }
   }
