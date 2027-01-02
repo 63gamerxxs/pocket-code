@@ -111,10 +111,16 @@ object Folders {
 
   private fun docUri(tree: Uri, id: String) = DocumentsContract.buildDocumentUriUsingTree(tree, id)
 
+  /** Case/whitespace/plural-insensitive, so "Downloads" matches a folder Android itself calls "Download" (and the reverse) instead of counting as a brand-new, unshared folder every time. */
+  fun sameFolder(a: String, b: String): Boolean {
+    fun norm(x: String) = x.trim().lowercase().removeSuffix("s")
+    return norm(a) == norm(b)
+  }
+
   private fun pick(ctx: Context, s: Store, folder: String): Pair<Granted?, String?> {
     val l = alive(ctx, s)
     if (l.isEmpty()) return null to "No folder is shared yet. Name one (for example \"Downloads\") and Nexa will ask the person to pick it."
-    val g = l.firstOrNull { it.name.equals(folder, true) } ?: if (folder.isBlank() && l.size == 1) l[0] else null
+    val g = l.firstOrNull { sameFolder(it.name, folder) } ?: if (folder.isBlank() && l.size == 1) l[0] else null
     return if (g == null) null to "Choose one of these folders: " + l.joinToString { it.name } else g to null
   }
 

@@ -60,6 +60,8 @@ fun VoiceCall(st: AppState) {
   val speaking = remember { mutableStateOf(false) }
   val newText = remember { mutableStateOf<String?>(null) }
 
+  // Whatever assistant message was already last in this chat before the call started - so the call screen doesn't open showing an old reply from an earlier text conversation as if Nexa just said it.
+  val beforeCallId = remember { st.current.msgs.lastOrNull()?.takeIf { it.role == "assistant" }?.id }
   var level by remember { mutableFloatStateOf(0f) }
   val sess = remember { arrayOfNulls<Ears.Session>(1) }
   val said = remember { mutableStateOf(setOf<String>()) }
@@ -104,7 +106,8 @@ fun VoiceCall(st: AppState) {
     mode = "listening"
   }
 
-  val reply = st.current.msgs.lastOrNull()?.takeIf { it.role == "assistant" }?.text.orEmpty().replace(Regex("\\[\\[(file|img):.+?]]"), "").let { Emoji.strip(it) }.trim()
+  val lastAssistant = st.current.msgs.lastOrNull()?.takeIf { it.role == "assistant" }
+  val reply = lastAssistant?.takeIf { it.id != beforeCallId }?.text.orEmpty().replace(Regex("\\[\\[(file|img):.+?]]"), "").let { Emoji.strip(it) }.trim()
 
   Box(Modifier.fillMaxSize().background(Color(0xFF0B0B10)).nexaGlow(level)) {
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = Sp.l), horizontalAlignment = Alignment.CenterHorizontally) {

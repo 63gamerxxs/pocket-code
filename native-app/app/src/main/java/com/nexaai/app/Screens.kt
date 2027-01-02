@@ -1809,7 +1809,8 @@ fun RenderChoice(st: AppState, req: RenderReq) {
         }
       }
       Spacer(Modifier.height(Sp.xs))
-      Pill(if (sel == 0) "Run on this phone" else "Run on GitHub") { req.answer.complete(sel) }
+      // Picking one here also sets it as the standing default (Settings > "Where to run"), so Nexa stops asking and just uses it - until the person changes that setting themselves.
+      Pill(if (sel == 0) "Run on this phone" else "Run on GitHub") { st.pickRunWhere(sel + 1); req.answer.complete(sel) }
       AppTextButton({ req.answer.complete(2) }, Modifier.fillMaxWidth()) { Text("Cancel", color = p.text) }
     }
   }

@@ -171,6 +171,12 @@ class AppState(val store: Store, private val app: Context) {
     }
   }
 
+  /** Paths/tools that only exist on the phone itself - a shell_run command touching these must never be silently redirected to a GitHub runner (the default "Where should this run" choice), since GitHub has no access to the phone's storage at all and the command would just fail confusingly. */
+  private fun looksDeviceOnly(cmd: String): Boolean {
+    val c = cmd.lowercase()
+    return listOf("/storage/emulated", "/sdcard", "content://", "/data/data/", "termux", "am start", "am broadcast", "pm ", "dumpsys", "logcat", "input tap", "input keyevent").any { c.contains(it) }
+  }
+
   private suspend fun doRender(rn: Run, raw: String, sb: StringBuilder): String {
     val a = try { JSONObject(raw.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
     val script = a.optString("script"); if (script.isBlank()) return "No script was given."
@@ -344,7 +350,7 @@ class AppState(val store: Store, private val app: Context) {
   /** When a folders_* call names a folder that isn't shared yet, this is where naming it becomes the permission request: it puts up Android's own folder picker right in the chat and waits. Returns null (and rewrites args's "folder" to the name Android gave it) once access is granted, or an error message to short-circuit the call. */
   private suspend fun ensureFolder(args: JSONObject, chatId: String): String? {
     val name = args.optString("folder")
-    if (name.isBlank() || Folders.alive(app, store).any { it.name.equals(name, true) }) return null
+    if (name.isBlank() || Folders.alive(app, store).any { Folders.sameFolder(it.name, name) }) return null
     if (nobodyHere()) return "Nobody is here. Folder access cannot be asked for in a scheduled run."
     val granted = dialogLock.withLock { val a = FolderAsk(name, chatId); folderAsk = a; try { a.answer.await() } finally { folderAsk = null } }
     return if (granted == null) "The person did not share \"$name\". Ask them to share it, or pick a folder they already shared." else { args.put("folder", granted); null }
@@ -1583,7 +1589,7 @@ class AppState(val store: Store, private val app: Context) {
             var result: String
             if (call.args.isNotBlank() && try { JSONObject(call.args); false } catch (e: Exception) { true }) {
               result = "Your ${call.name} call was cut off before it finished, so nothing was changed. It was too long for one message. Do it in smaller steps: create the file with the first part, then add the next parts one at a time with files_edit or by appending. Keep each step short."
-            } else if (call.name == "render" || (call.name == "shell_run" && runWhere == 2 && ghToken.isNotBlank())) { result = doRender(rn, if (call.name == "render") call.args else JSONObject().put("script", (try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")).toString(), sb) }
+            } else if (call.name == "render" || (call.name == "shell_run" && runWhere == 2 && ghToken.isNotBlank() && !looksDeviceOnly((try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")))) { result = doRender(rn, if (call.name == "render") call.args else JSONObject().put("script", (try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }).optString("command")).toString(), sb) }
             else if (call.name == "ask_user" || call.name == "save_skill" || call.name == "run_agents" || call.name == "view_image" || call.name == "memory_search" || call.name == "memory_save" || call.name == "app_setting" || call.name == "use_skill" || call.name == "list_extensions" || call.name == "install_extension" || call.name == "project_board" || call.name == "exit_plan_mode" || call.name == "plan_tasks" || call.name == "task_done" || call.name == "run_team") {
               val args = try { JSONObject(call.args.ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
               val ti = rn.trace.size; rn.trace.add(Step("tool", Work.describe(call.name, args), "", "run")); syncTrace(rn)
